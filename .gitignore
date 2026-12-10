@@ -12,3 +12,6 @@ dist/
 *.iml
 __pycache__/
 *.pyc
+**/bin/
+**/obj/
+windows/engine-cache/

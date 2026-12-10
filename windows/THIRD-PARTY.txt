@@ -1,0 +1,13 @@
+K VPN Windows launches unmodified sing-box 1.14.8 as a separate executable.
+Copyright (C) 2022 nekohasekai. GNU GPL v3 or later, with the upstream naming/association condition in engine/LICENSE.txt.
+Exact upstream source and build instructions:
+https://github.com/SagerNet/sing-box/tree/v1.14.8
+https://sing-box.sagernet.org/installation/build-from-source/
+Upstream binary release:
+https://github.com/SagerNet/sing-box/releases/tag/v1.14.8
+Archive SHA-256: 2d92eebbfe43cba7830eabac506309a97bf7ba6b2e8ba54543dc49baf3fb84f6
+Engine SHA-256: 3d017d140f8036abbadb1d66da82511a79db26312e46b2df03f19ec89f5cec1f
+The engine is not modified, renamed or claimed to be associated with K VPN.
+The self-contained application also includes the Microsoft .NET runtime, under its redistribution licenses and third-party notices:
+https://github.com/dotnet/runtime/blob/v10.0.0/LICENSE.TXT
+https://github.com/dotnet/runtime/blob/v10.0.0/THIRD-PARTY-NOTICES.TXT

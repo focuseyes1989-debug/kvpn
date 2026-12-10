@@ -1,5 +1,14 @@
 # Changelog
 
+## Windows 1.0.0
+
+- Native Windows 10/11 x64 client with light/dark appearance and a fixed-size 3D red/blue/green power button.
+- Bundle a pinned, checksum-verified sing-box engine for full-system WireGuard/WARP, with DNS routing and reserved-byte support.
+- Provision a unique Windows identity via setup WARP; encrypt personal/imported/pending profiles with DPAPI.
+- Verify WARP through both the engine proxy and full-system tunnel before showing Connected.
+- Support configuration import, built-in profile recovery, pending-profile retries, UAC elevation, country/IP and duration.
+- Send configuration over standard input and close the owned engine with a Windows Job object on app exit.
+
 ## 1.5.4
 
 - Add a raised 3D power button with directional surface shading, upper highlight and soft shadow.

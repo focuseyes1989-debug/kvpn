@@ -118,3 +118,14 @@ Release build, Android lint and 24 JVM tests passed. Geometry tests cover the 92
 ## 1.5.4 raised button surface
 
 Release build and Android lint passed. Signed update installed on handset, and a screenshot verified dark-theme idle surface shading, upper highlight and soft shadow. Fixed circle geometry and hit-testing remain unchanged from 1.5.3, whose interaction the user confirmed works. Surface gradients are cached between animation frames and invalidated on state/theme/size changes. Live connection verification was not repeated for this visual-only change.
+
+
+## Windows 1.0.0
+
+.NET 10 WPF build passed with zero warnings/errors. Nineteen self-checks passed for all four setup identities and both proxy/TUN config schemas against pinned sing-box 1.14.8, malformed-profile rejection, DPAPI round trip, non-plaintext storage, setup engine startup and owned-process cleanup. Configuration is piped through stdin and the engine SHA-256 is checked.
+
+Physical Windows test passed: setup WARP verified on 188.114.99.1:500; a unique per-PC identity was registered, DPAPI-encrypted and then verified through the full-system TUN. The user manually accepted UAC. KVPN adapter appeared Up (sing-tun Tunnel). A no-proxy HTTPS Cloudflare trace returned warp=on, colo=BKK, loc=MM. A no-proxy DNS/HTTPS request to example.com returned HTTP 200. The app showed WARP VERIFIED, green 3D power button, country/IP and duration. The PC's Throne system proxy was disabled by the user for this check.
+
+An initial registration HTTP 400 was fixed by buffering the JSON request with a known content length. Pending identities are encrypted separately and promoted only after full-tunnel verification, so temporary TUN failures do not cause repeated registrations. Recovery cooldown applies to replacement of an existing personal identity. Test-only provisioning command was removed from the final application. Process cleanup was exercised in self-checks; manual full-system Disconnect/route-restoration verification is still pending the user's click.
+
+Windows release is separate (windows-v1.0.0), explicitly not GitHub Latest, to preserve Android in-app update discovery. Windows uses a portable, self-contained x64 ZIP; a commercial Authenticode signature is not present.
