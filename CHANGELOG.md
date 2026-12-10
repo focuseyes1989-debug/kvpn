@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.3
+
+- Use the same smaller 184 dp power button diameter in idle, connecting and connected states (clamped on narrow windows).
+- Reserve location space and stabilize supporting text heights to avoid state-driven button resizing.
+- Accept pointer presses only inside the visible circle, canceling gestures released outside it.
+
 ## 1.5.2
 
 - Use a soft red button fill and red icon/border before connection.

@@ -3,6 +3,7 @@ package com.kvpn.app;
 import android.content.Context;
 import android.graphics.*;
 import android.view.View;
+import android.view.MotionEvent;
 
 /** Code-native K branding and a large accessible touch target. */
 public final class PowerView extends View {
@@ -22,9 +23,21 @@ public final class PowerView extends View {
         this.connected = connected; this.busy = busy;
         setContentDescription(busy ? "Connecting. Tap to cancel" : connected ? "Disconnect VPN" : "Connect VPN"); invalidate();
     }
+    private float buttonRadius(){return PowerButtonGeometry.radius(getWidth(),getResources().getDisplayMetrics().density);}
+    private boolean inside(float x,float y){return PowerButtonGeometry.contains(x-getWidth()/2f,y-getHeight()/2f,buttonRadius());}
+    @Override public boolean onTouchEvent(MotionEvent event){
+        if(event.getActionMasked()==MotionEvent.ACTION_DOWN && !inside(event.getX(),event.getY()))return false;
+        if((event.getActionMasked()==MotionEvent.ACTION_MOVE || event.getActionMasked()==MotionEvent.ACTION_UP)
+                && !inside(event.getX(),event.getY())){
+            MotionEvent cancel=MotionEvent.obtain(event);cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.onTouchEvent(cancel);cancel.recycle();return true;
+        }
+        return super.onTouchEvent(event);
+    }
+    @Override public boolean performClick(){return super.performClick();}
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        float cx = getWidth()/2f, cy = getHeight()/2f, r = Math.min(getWidth(), getHeight()) * .33f;
+        float cx = getWidth()/2f, cy = getHeight()/2f, r = buttonRadius();
         int accent = busy?(dark?0xFF7DB8FF:0xFF2563EB):connected?(dark?GREEN:0xFF087A45):(dark?0xFFFFA0A8:0xFFB54752);
         paint.setStyle(Paint.Style.FILL);
         if (glow == null || glowConnected != connected || glowBusy != busy || glowRadius != r) updateGlow(cx,cy,r);

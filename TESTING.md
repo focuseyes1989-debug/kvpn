@@ -108,3 +108,8 @@ Release build and Android lint passed. Removed both outside circles; loading now
 ## 1.5.2 connection state colors
 
 Release build, Android lint, APK signature and alignment checks passed. Handset screenshots verify light-theme red idle and blue connecting states, with a rotating full blue gradient on the button edge and no outside circles. The dashboard fits without scrolling. Live connection verification passed: after initial handshake failures on other endpoints, endpoint 188.114.99.1:500 connected and WARP VERIFIED appeared with green button/badge/status. Screenshot showed country/flag/IP, connection duration, and 35.5 KB downloaded / 22.8 KB uploaded. The rotating gradient changed position between loading screenshots. Red idle, blue loading and green connected screenshots were captured on the handset.
+
+
+## 1.5.3 stable circular button
+
+Release build, Android lint and 24 JVM tests passed. Geometry tests cover the 92 dp radius cap at different display densities, narrow widths, center/edge hits, outside hits and bounding-box corner rejection. Android touch handling rejects outside ACTION_DOWN and cancels pointer moves/releases outside the same visible circle. Native performClick remains available for keyboard and accessibility. Country/IP space is reserved while disconnected; headline/subtitle/time labels retain consistent minimum heights. Signed update installed on handset; end-to-end handset touch checks are not yet verified.

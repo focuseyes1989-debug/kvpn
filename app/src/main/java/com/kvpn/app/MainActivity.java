@@ -93,10 +93,10 @@ public final class MainActivity extends Activity {
         status=text("●  NOT CONNECTED",11,MUTED,true);status.setPadding(dp(16),dp(10),dp(16),dp(10)); status.setBackground(shape(CARD,24,0));chipRow.addView(status);root.addView(chipRow);
         gap(root,10);
         title=text("Your connection.",24,TEXT,true);center(title);title.setLineSpacing(0,1);root.addView(title);
-        gap(root,6);subtitle=text("One tap to connect with free WARP.",14,MUTED,false);center(subtitle);subtitle.setLineSpacing(dp(1),1);root.addView(subtitle);
-        power=new PowerView(this);power.theme(dark);power.setMinimumHeight(dp(136));root.addView(power,new LinearLayout.LayoutParams(-1,0,1));power.setOnClickListener(v->toggle());
-        exitLocation=text("",12,GREEN,true);center(exitLocation);exitLocation.setPadding(0,0,0,dp(8));exitLocation.setVisibility(View.GONE);root.addView(exitLocation);
-        duration=text("Tap to connect",12,MUTED,false);center(duration);root.addView(duration);gap(root,12);
+        gap(root,6);subtitle=text("One tap to connect with free WARP.",14,MUTED,false);center(subtitle);subtitle.setLineSpacing(dp(1),1);subtitle.setMinLines(2);root.addView(subtitle);
+        power=new PowerView(this);power.theme(dark);power.setMinimumHeight(dp(200));root.addView(power,new LinearLayout.LayoutParams(-1,0,1));power.setOnClickListener(v->toggle());
+        exitLocation=text("",12,GREEN,true);center(exitLocation);exitLocation.setPadding(0,0,0,dp(8));exitLocation.setVisibility(View.INVISIBLE);root.addView(exitLocation,new LinearLayout.LayoutParams(-1,dp(56)));
+        duration=text("Tap to connect",12,MUTED,false);duration.setMinLines(2);center(duration);root.addView(duration);gap(root,12);
         LinearLayout connection=row();connection.setPadding(dp(14),dp(12),dp(14),dp(12));connection.setBackground(shape(CARD,20,BORDER));
         TextView network=text("↗",28,MINT,true);connection.addView(network,new LinearLayout.LayoutParams(dp(38),-2));
         LinearLayout networkCopy=column();networkCopy.addView(text("WARP network",15,TEXT,true));gap(networkCopy,4);route=text("Automatic route · WireGuard",11,MUTED,false);networkCopy.addView(route);
@@ -117,7 +117,7 @@ public final class MainActivity extends Activity {
     private void render() {
         boolean up=vpn.status==VpnController.Status.CONNECTED, busy=vpn.busy()||provisioning;
         if(busy)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        exitLocation.setVisibility(up?View.VISIBLE:View.GONE);
+        exitLocation.setVisibility(up?View.VISIBLE:View.INVISIBLE);
         exitLocation.setText(up ? vpn.exitLocation + (vpn.exitIp.isEmpty()?"":"\nVPN IP · "+vpn.exitIp) : "");
         power.state(up,busy);download.setText(bytes(vpn.rx));upload.setText(bytes(vpn.tx));
         status.setText(provisioning ? "●  CREATING PROFILE" : up ? "●  WARP VERIFIED" : vpn.status==VpnController.Status.CONNECTING ? "●  CONNECTING" : vpn.status==VpnController.Status.STOPPING ? "●  DISCONNECTING" : vpn.status==VpnController.Status.ERROR ? "●  CONNECTION FAILED" : "●  NOT CONNECTED");
