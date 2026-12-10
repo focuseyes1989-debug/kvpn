@@ -93,3 +93,8 @@ Release build, Android lint and 22 JVM tests passed. Seven recovery tests cover 
 A temporary signed QA build simulated failure of the first eight saved-profile verifications in memory, leaving stored profile data untouched. The production recovery path then used real WARP setup tunnels, real registration and real replacement-tunnel HTTPS verification. At handset log time 16:16:37.423, KVPN recorded `Personal profile recovery verified and saved`. A screenshot captured WARP VERIFIED, the saved endpoint 188.114.98.1:500, country/flag/public IP, and increasing transfer counters, with the entire dashboard visible without scrolling. The initial attempt was canceled; the second completed successfully. This validates recovery after simulated failure, not natural provider revocation.
 
 The QA APK was replaced with the unchanged public v1.4.0 release APK using install -r (Success), retaining the recovered profile. Release SHA-256: e6f4129a5021b6ca347997deeedd70a17ffb91014c3e6cca2abd6b5dbaa2a3d5. No QA code is committed or published. A normal reconnect after restoring the production APK still requires the user's Connect tap.
+
+
+## 1.5.0 light/dark appearance
+
+Release build, Android lint and all 22 existing JVM tests passed. Light navigation-bar theme resources are qualified for API 27+, retaining API 26 support. Default preference is light, and theme recreation preserves the application-scoped VPN controller. Signed update installed on the handset. Handset visual verification of both themes awaits unlock.

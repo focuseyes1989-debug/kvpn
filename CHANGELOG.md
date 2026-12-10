@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0
+
+- Default to a native Android light theme with optional dark mode.
+- Add an icon-only sun/moon theme switch with accessible labels, tooltips, native ripple and 48 dp touch targets.
+- Remember theme selection across app launches without restarting the VPN service.
+- Match system bar icon contrast, dialogs, inputs, cards and power control to the selected theme.
+
 ## 1.4.0
 
 - Automatically recover failing or unreadable built-in personal profiles when connecting.

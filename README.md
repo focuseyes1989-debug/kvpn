@@ -1,14 +1,14 @@
 # K VPN
 
-Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.4.0**. Android 8.0/API 26 or newer.
+Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.5.0**. Android 8.0/API 26 or newer.
 
 Download the signed APK from [GitHub Releases](https://github.com/focuseyes1989-debug/kvpn/releases/latest).
 
-Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.4.0 fallback if the API is unavailable.
+Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.5.0 fallback if the API is unavailable.
 
 ## Ready-made use
 
-1. Install `dist/K-VPN-1.4.0.apk`.
+1. Install `dist/K-VPN-1.5.0.apk`.
 2. Tap **Connect** and accept the first-use Cloudflare terms explanation.
 3. Approve Android's VPN connection request. No `.conf` file is required.
 4. The app finds a working setup route, creates a separate WARP identity for this device over that temporary tunnel, stores it encrypted, switches to the personal identity and verifies WARP again.
@@ -118,3 +118,7 @@ After connection, the app makes one HTTPS request over the VPN network to [ipwho
 ### Automatic built-in profile recovery
 
 On Connect, after eight failed route attempts (or after all routes when fewer are enabled), a saved built-in profile gets one recovery attempt. Unreadable built-in profiles also enter recovery. The app tries the four bundled setup identities on the saved endpoint and known fallback, registers at most one new personal identity only after setup WARP verification, verifies the new tunnel, and then atomically saves it. Failures/cancellation preserve the previous stored identity. Registration attempts have a persistent 30-minute cooldown. Imported profiles are never automatically replaced. Recovery requires an accessible setup route and registration API; it cannot overcome a network that blocks all WARP traffic. No continuous background profile regeneration is performed.
+
+### Appearance
+
+Light is the default regardless of the phone dark-mode preference. Tap the moon/sun icon in the header to change theme; the choice is saved locally. The app uses Android native dialogs, input controls and touch feedback, and adjusts status/navigation bar icon contrast to its theme. Theme changes recreate the screen without restarting the VPN service.

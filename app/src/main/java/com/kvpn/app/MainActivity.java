@@ -21,12 +21,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import android.provider.Settings;
 
 public final class MainActivity extends Activity {
-    private static final int BG=0xFF0B1018, CARD=0xFF141D28, TEXT=0xFFF4F6F8, MUTED=0xFF8B99AA, MINT=0xFFC9F96C, GREEN=0xFF39E58C;
+    private int BG=0xFF0B1018, CARD=0xFF141D28, TEXT=0xFFF4F6F8, MUTED=0xFF8B99AA, MINT=0xFFC9F96C, GREEN=0xFF39E58C;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private VpnController vpn;
     private TextView status, title, subtitle, duration, download, upload, route, profileStatus,logo,updateBanner,exitLocation;
     private PowerView power;
+    private boolean dark;
+    private int BORDER=0xFFDCE3E9, BADGE=0xFFE5F1EA;
     private boolean provisioning;
     private boolean checkingUpdate,downloadingUpdate;
     private File pendingInstall;
@@ -34,8 +36,16 @@ public final class MainActivity extends Activity {
     private final Runnable refresh = new Runnable() { public void run() { render(); handler.postDelayed(this, 1000); } };
 
     @Override public void onCreate(Bundle state) {
+        dark=getSharedPreferences("settings",0).getBoolean("dark_theme",false);
+        setTheme(dark?R.style.AppThemeDark:R.style.AppTheme);
+        if(!dark){BG=0xFFF5F7FA;CARD=0xFFFFFFFF;TEXT=0xFF17212E;MUTED=0xFF526173;MINT=0xFF176B4A;GREEN=0xFF087A45;}
+        else {BORDER=0xFF23303D;BADGE=0xFF263524;}
         super.onCreate(state); vpn=((KApplication)getApplication()).controller();
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
+        int lightBars=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        int flags=getWindow().getDecorView().getSystemUiVisibility();
+        getWindow().getDecorView().setSystemUiVisibility(dark?flags&~lightBars:flags|lightBars);
+        if(Build.VERSION.SDK_INT>=29)getWindow().getDecorView().setForceDarkAllowed(false);
         buildUi();
         if(getSharedPreferences("settings",0).getLong("update_checked_at",0)<System.currentTimeMillis()-86400000L)checkUpdates(false);
     }
@@ -52,6 +62,15 @@ public final class MainActivity extends Activity {
     private LinearLayout column() { LinearLayout v=new LinearLayout(this);v.setOrientation(LinearLayout.VERTICAL);return v; }
     private LinearLayout row() { LinearLayout v=new LinearLayout(this);v.setOrientation(LinearLayout.HORIZONTAL);v.setGravity(Gravity.CENTER_VERTICAL);return v; }
     private void center(TextView t) { t.setGravity(Gravity.CENTER); }
+    private ImageButton iconButton(int drawable,String description) {
+        ImageButton button=new ImageButton(this);button.setImageResource(drawable);
+        button.setImageTintList(android.content.res.ColorStateList.valueOf(TEXT));
+        button.setPadding(dp(12),dp(12),dp(12),dp(12));button.setContentDescription(description);button.setTooltipText(description);
+        android.util.TypedValue background=new android.util.TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless,background,true);
+        button.setBackgroundResource(background.resourceId);
+        return button;
+    }
     private void buildUi() {
         ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true);scroll.setBackgroundColor(BG); scroll.setClipToPadding(false);
         LinearLayout root=column();root.setPadding(dp(20),dp(10),dp(20),dp(8));scroll.addView(root);
@@ -63,7 +82,10 @@ public final class MainActivity extends Activity {
         header.addView(logo,new LinearLayout.LayoutParams(dp(46),dp(46)));
         LinearLayout brand=column();brand.setPadding(dp(12),0,0,0);brand.addView(text("K VPN",21,TEXT,true));gap(brand,4);brand.addView(text("A simpler way to connect",11,MUTED,false));
         header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
-        TextView settings=text("☰",26,TEXT,false);center(settings);settings.setContentDescription("Settings and WARP profile");settings.setBackground(shape(CARD,14,0));
+        ImageButton theme=iconButton(dark?R.drawable.ic_sun:R.drawable.ic_moon,dark?"Switch to light theme":"Switch to dark theme");
+        header.addView(theme,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        theme.setOnClickListener(v->{getSharedPreferences("settings",0).edit().putBoolean("dark_theme",!dark).apply();recreate();});
+        ImageButton settings=iconButton(R.drawable.ic_settings,"Settings and WARP profile");
         header.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(48)));settings.setOnClickListener(v->settings());root.addView(header);
         updateBanner=text("",13,MINT,true);updateBanner.setPadding(dp(14),dp(12),dp(14),dp(12));updateBanner.setBackground(shape(CARD,12,0));updateBanner.setVisibility(View.GONE);updateBanner.setOnClickListener(v->showUpdate(availableUpdate));root.addView(updateBanner);
         gap(root,14);
@@ -72,13 +94,13 @@ public final class MainActivity extends Activity {
         gap(root,10);
         title=text("Your connection.",24,TEXT,true);center(title);title.setLineSpacing(0,1);root.addView(title);
         gap(root,6);subtitle=text("One tap to connect with free WARP.",14,MUTED,false);center(subtitle);subtitle.setLineSpacing(dp(1),1);root.addView(subtitle);
-        power=new PowerView(this);power.setMinimumHeight(dp(136));root.addView(power,new LinearLayout.LayoutParams(-1,0,1));power.setOnClickListener(v->toggle());
+        power=new PowerView(this);power.theme(dark);power.setMinimumHeight(dp(136));root.addView(power,new LinearLayout.LayoutParams(-1,0,1));power.setOnClickListener(v->toggle());
         exitLocation=text("",12,GREEN,true);center(exitLocation);exitLocation.setPadding(0,0,0,dp(8));exitLocation.setVisibility(View.GONE);root.addView(exitLocation);
         duration=text("Tap to connect",12,MUTED,false);center(duration);root.addView(duration);gap(root,12);
-        LinearLayout connection=row();connection.setPadding(dp(14),dp(12),dp(14),dp(12));connection.setBackground(shape(CARD,20,0xFF23303D));
+        LinearLayout connection=row();connection.setPadding(dp(14),dp(12),dp(14),dp(12));connection.setBackground(shape(CARD,20,BORDER));
         TextView network=text("↗",28,MINT,true);connection.addView(network,new LinearLayout.LayoutParams(dp(38),-2));
         LinearLayout networkCopy=column();networkCopy.addView(text("WARP network",15,TEXT,true));gap(networkCopy,4);route=text("Automatic route · WireGuard",11,MUTED,false);networkCopy.addView(route);
-        connection.addView(networkCopy,new LinearLayout.LayoutParams(0,-2,1));TextView free=text("FREE",10,MINT,true);free.setPadding(dp(9),dp(6),dp(9),dp(6));free.setBackground(shape(0xFF263524,8,0));connection.addView(free);
+        connection.addView(networkCopy,new LinearLayout.LayoutParams(0,-2,1));TextView free=text("FREE",10,MINT,true);free.setPadding(dp(9),dp(6),dp(9),dp(6));free.setBackground(shape(BADGE,8,0));connection.addView(free);
         connection.setContentDescription("WARP profile and endpoint settings");connection.setOnClickListener(v->profileMenu());root.addView(connection);gap(root,8);
         LinearLayout stats=row();download=stat(stats,"↓  DOWNLOADED"); View spacer=new View(this);stats.addView(spacer,new LinearLayout.LayoutParams(dp(12),1));upload=stat(stats,"↑  UPLOADED");root.addView(stats);gap(root,10);
         profileStatus=text("✓  Built-in Free WARP · ready",12,MUTED,false);center(profileStatus);profileStatus.setPadding(0,dp(6),0,dp(6));profileStatus.setOnClickListener(v->profileMenu());root.addView(profileStatus);
