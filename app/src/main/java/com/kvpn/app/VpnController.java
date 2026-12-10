@@ -1,0 +1,152 @@
+package com.kvpn.app;
+
+import android.content.Context;
+import android.os.SystemClock;
+import com.wireguard.android.backend.*;
+import com.wireguard.config.Config;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.net.ssl.HttpsURLConnection;
+
+public final class VpnController {
+    public enum Status { IDLE, CONNECTING, CONNECTED, STOPPING, ERROR }
+    public volatile Status status = Status.IDLE;
+    public volatile String message = "Ready when you are", endpoint = "Automatic", verification = "";
+    public volatile long connectedAt = 0, rx = 0, tx = 0;
+    private final Context context;
+    public final ProfileRepository store;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final AtomicInteger generation = new AtomicInteger();
+    private GoBackend backend;
+    private WarpRelay relay;
+    private final Tunnel tunnel = new Tunnel() {
+        public String getName() { return "KVPN"; }
+        public void onStateChange(State state) {
+            if (state == State.DOWN && status == Status.CONNECTED) {
+                status = Status.IDLE; message = "VPN disconnected"; connectedAt = 0;
+            }
+        }
+    };
+    public VpnController(Context context) { this.context = context.getApplicationContext(); store = new ProfileRepository(context); }
+    private GoBackend backend() { if (backend == null) backend = new GoBackend(context); return backend; }
+    public boolean busy() { return status == Status.CONNECTING || status == Status.STOPPING; }
+    public void connect(android.net.VpnService protector) {
+        if (busy() || status == Status.CONNECTED) return;
+        int token = generation.incrementAndGet(); status = Status.CONNECTING; message = "Preparing your connection…";
+        rx = tx = connectedAt = 0; verification = "";
+        worker.execute(() -> {
+            try {
+                String original = store.load();
+                boolean needsPersonal=store.needsDeviceProfile();
+                LinkedHashSet<String> endpoints = new LinkedHashSet<>();
+                endpoints.add(ConfigTools.endpoint(original));
+                boolean auto = context.getSharedPreferences("settings", 0).getBoolean("auto_endpoint", true);
+                if (auto) {
+                    endpoints.add("188.114.98.205:4500"); endpoints.add("162.159.195.88:2408");
+                    endpoints.add("188.114.98.29:2408");
+                    // Try multiple anycast ranges and consumer WARP fallback ports.
+                    // Keep the previously verified route first so later connections stay fast.
+                    String[] hosts={"162.159.192.1","162.159.193.1","162.159.195.1","188.114.96.1","188.114.97.1","188.114.98.1","188.114.99.1"};
+                    int[] ports={500,4500,1701,2408};
+                    for(int port:ports)for(String host:hosts)endpoints.add(host+":"+port);
+                    endpoints.add("engage.cloudflareclient.com:2408");
+                }
+                int attempt = 0;
+                for (String candidate : endpoints) {
+                    if (token != generation.get()) return;
+                    if (!ConfigTools.validEndpoint(candidate)) continue;
+                    attempt++; endpoint = candidate; message = "Connecting · route " + attempt + " of " + endpoints.size();
+                    String configText = ConfigTools.withEndpoint(original, candidate);
+                    try {
+                        up(protector,configText,candidate);
+                        // A running VPN interface is not proof of a working internet connection.
+                        String trace = verify(token);
+                        if (token != generation.get()) { down(); return; }
+                        if (trace.contains("warp=on") || trace.contains("warp=plus")) {
+                            if(needsPersonal){
+                                message="Finishing your first connection…";
+                                // Public setup-only keys are never used as a user's permanent profile.
+                                // Registration travels through the verified temporary WARP tunnel.
+                                String deviceProfile;
+                                try{deviceProfile=ConfigTools.withEndpoint(WarpApi.register(),candidate);}
+                                catch(Exception error){throw new ProvisioningException();}
+                                store.savePersonalDefault(deviceProfile);
+                                original=deviceProfile;configText=deviceProfile;needsPersonal=false;
+                                if(token!=generation.get()){down();return;}
+                                down();message="Activating your personal connection…";
+                                up(protector,deviceProfile,candidate);
+                                trace=verify(token);
+                                if(token!=generation.get()){down();return;}
+                                if(!trace.contains("warp=on")&&!trace.contains("warp=plus")){down();continue;}
+                                android.util.Log.i("KVPN","Personal WARP profile activated");
+                            }
+                            verification = "WARP verified"; store.save(configText);
+                            connectedAt = SystemClock.elapsedRealtime(); status = Status.CONNECTED;
+                            message = "Your WARP connection is active"; updateStatistics(); return;
+                        }
+                    } catch (ProvisioningException error) { throw error; }
+                    catch (Exception error) { android.util.Log.w("KVPN","Route attempt failed: "+error.getClass().getSimpleName()); }
+                    down();
+                }
+                throw new IOException("No working WARP route found. Try mobile data or Wi-Fi, change the endpoint, or import another WARP profile.");
+            } catch (Exception error) {
+                down();
+                if (token == generation.get()) { status = Status.ERROR; message = safeError(error); }
+            }
+        });
+    }
+    private static final class ProvisioningException extends IOException {
+        ProvisioningException(){super("The setup route connected, but your device profile could not be created. Tap Connect to retry, or import your own configuration in Settings.");}
+    }
+    private void up(android.net.VpnService protector,String configText,String candidate)throws Exception {
+        byte[] reserved=ConfigTools.reserved(configText);
+        String transport=ConfigTools.wireguardConfig(configText);
+        if(reserved!=null){relay=new WarpRelay(protector::protect,candidate,reserved);transport=ConfigTools.withEndpoint(transport,relay.endpoint());android.util.Log.i("KVPN","WARP reserved-byte transport enabled");}
+        Config config=Config.parse(new ByteArrayInputStream(transport.getBytes(StandardCharsets.UTF_8)));
+        backend().setState(tunnel,Tunnel.State.UP,config);
+    }
+    private String verify(int token) throws Exception {
+        for (int retry = 0; retry < 2 && token == generation.get(); retry++) {
+            // The certificate covers 1.1.1.1. An IP URL avoids negative DNS caches poisoning later route attempts.
+            HttpsURLConnection connection = (HttpsURLConnection)new URL("https://1.1.1.1/cdn-cgi/trace").openConnection(Proxy.NO_PROXY);
+            connection.setConnectTimeout(4500); connection.setReadTimeout(4500); connection.setUseCaches(false);
+            connection.setRequestProperty("Connection","close");
+            try (InputStream in = connection.getInputStream()) {
+                String trace = new String(Streams.read(in, 8192), StandardCharsets.UTF_8);
+                if (trace.contains("warp=on") || trace.contains("warp=plus")) return trace;
+            } catch (IOException ignored) { }
+            finally { connection.disconnect(); }
+        }
+        return "";
+    }
+    public void disconnect() {
+        generation.incrementAndGet(); status = Status.STOPPING; message = "Disconnecting…";
+        worker.execute(() -> { down(); connectedAt = 0; verification = ""; status = Status.IDLE; message = "Ready when you are"; });
+    }
+    private void down() {
+        try { if (backend != null) backend.setState(tunnel, Tunnel.State.DOWN, null); } catch (Exception ignored) { }
+        if(relay!=null){android.util.Log.i("KVPN","WARP transport packets sent="+relay.sentPackets()+" received="+relay.receivedPackets());relay.close();relay=null;}
+    }
+    private volatile boolean polling;
+    public void updateStatistics() {
+        if (status != Status.CONNECTED || polling) return;
+        polling = true;
+        worker.execute(() -> {
+            try {
+                if (backend().getState(tunnel) != Tunnel.State.UP) { status = Status.IDLE; connectedAt = 0; return; }
+                Statistics stats = backend().getStatistics(tunnel); rx = stats.totalRx(); tx = stats.totalTx();
+            } catch(Exception ignored) { } finally { polling = false; }
+        });
+    }
+    public static String safeError(Exception error) {
+        if (error instanceof java.net.UnknownHostException) return "Cannot reach WARP. Check your internet connection or import a profile.";
+        if (error instanceof java.net.SocketTimeoutException) return "WARP request timed out. Try another network or import a profile.";
+        if (error instanceof FileNotFoundException) return "Set up your WARP profile first.";
+        if (error instanceof IOException && error.getMessage() != null && !error.getMessage().contains("PrivateKey")) return error.getMessage();
+        return "Could not connect. Check your WARP profile and internet connection.";
+    }
+}

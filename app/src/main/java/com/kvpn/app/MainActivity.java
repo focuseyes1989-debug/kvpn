@@ -1,0 +1,191 @@
+package com.kvpn.app;
+
+import android.Manifest;
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.net.VpnService;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import com.wireguard.config.Config;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.concurrent.*;
+
+public final class MainActivity extends Activity {
+    private static final int BG=0xFF0B1018, CARD=0xFF141D28, TEXT=0xFFF4F6F8, MUTED=0xFF8B99AA, MINT=0xFFC9F96C;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private VpnController vpn;
+    private TextView status, title, subtitle, duration, download, upload, route, profileStatus;
+    private PowerView power;
+    private boolean provisioning;
+    private final Runnable refresh = new Runnable() { public void run() { render(); handler.postDelayed(this, 1000); } };
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state); vpn=((KApplication)getApplication()).controller();
+        getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
+        buildUi();
+    }
+    private int dp(float value) { return Math.round(value*getResources().getDisplayMetrics().density); }
+    private GradientDrawable shape(int color, int radius, int border) {
+        GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(radius)); if(border!=0)d.setStroke(dp(1),border); return d;
+    }
+    private TextView text(String value, int size, int color, boolean bold) {
+        TextView t=new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
+        t.setTypeface(Typeface.create(bold ? "sans-serif-medium" : "sans-serif",Typeface.NORMAL));
+        t.setIncludeFontPadding(false); return t;
+    }
+    private void gap(LinearLayout layout,int h) { View v=new View(this); layout.addView(v,new LinearLayout.LayoutParams(1,dp(h))); }
+    private LinearLayout column() { LinearLayout v=new LinearLayout(this);v.setOrientation(LinearLayout.VERTICAL);return v; }
+    private LinearLayout row() { LinearLayout v=new LinearLayout(this);v.setOrientation(LinearLayout.HORIZONTAL);v.setGravity(Gravity.CENTER_VERTICAL);return v; }
+    private void center(TextView t) { t.setGravity(Gravity.CENTER); }
+    private void buildUi() {
+        ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true);scroll.setBackgroundColor(BG); scroll.setClipToPadding(false);
+        LinearLayout root=column();root.setPadding(dp(24),dp(18),dp(24),dp(20));scroll.addView(root);
+        scroll.setOnApplyWindowInsetsListener((v,insets)->{
+            v.setPadding(0,insets.getSystemWindowInsetTop(),0,insets.getSystemWindowInsetBottom());return insets.consumeSystemWindowInsets();
+        });
+        setContentView(scroll);
+        LinearLayout header=row();TextView logo=text("K",25,BG,true); center(logo);logo.setBackground(shape(MINT,14,0));
+        header.addView(logo,new LinearLayout.LayoutParams(dp(46),dp(46)));
+        LinearLayout brand=column();brand.setPadding(dp(12),0,0,0);brand.addView(text("K VPN",21,TEXT,true));gap(brand,4);brand.addView(text("A simpler way to connect",11,MUTED,false));
+        header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        TextView settings=text("☰",26,TEXT,false);center(settings);settings.setContentDescription("Settings and WARP profile");settings.setBackground(shape(CARD,14,0));
+        header.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(48)));settings.setOnClickListener(v->settings());root.addView(header);
+        gap(root,34);
+        LinearLayout chipRow=row();chipRow.setGravity(Gravity.CENTER);
+        status=text("●  NOT CONNECTED",11,MUTED,true);status.setPadding(dp(16),dp(10),dp(16),dp(10)); status.setBackground(shape(CARD,24,0));chipRow.addView(status);root.addView(chipRow);
+        gap(root,22);
+        title=text("Your internet.\nYour connection.",32,TEXT,true);center(title);title.setLineSpacing(dp(2),1);root.addView(title);
+        gap(root,12);subtitle=text("One tap to connect with free WARP.",14,MUTED,false);center(subtitle);subtitle.setLineSpacing(dp(4),1);root.addView(subtitle);
+        power=new PowerView(this);root.addView(power,new LinearLayout.LayoutParams(-1,dp(264)));power.setOnClickListener(v->toggle());
+        duration=text("Tap the button to get started",13,MUTED,false);center(duration);root.addView(duration);gap(root,26);
+        LinearLayout connection=row();connection.setPadding(dp(18),dp(18),dp(16),dp(18));connection.setBackground(shape(CARD,20,0xFF23303D));
+        TextView network=text("↗",28,MINT,true);connection.addView(network,new LinearLayout.LayoutParams(dp(38),-2));
+        LinearLayout networkCopy=column();networkCopy.addView(text("WARP network",15,TEXT,true));gap(networkCopy,7);route=text("Automatic route · WireGuard",11,MUTED,false);networkCopy.addView(route);
+        connection.addView(networkCopy,new LinearLayout.LayoutParams(0,-2,1));TextView free=text("FREE",10,MINT,true);free.setPadding(dp(9),dp(6),dp(9),dp(6));free.setBackground(shape(0xFF263524,8,0));connection.addView(free);
+        connection.setContentDescription("WARP profile and endpoint settings");connection.setOnClickListener(v->profileMenu());root.addView(connection);gap(root,12);
+        LinearLayout stats=row();download=stat(stats,"↓  DOWNLOADED"); View spacer=new View(this);stats.addView(spacer,new LinearLayout.LayoutParams(dp(12),1));upload=stat(stats,"↑  UPLOADED");root.addView(stats);gap(root,22);
+        profileStatus=text("✓  Built-in Free WARP · ready",12,MUTED,false);center(profileStatus);profileStatus.setPadding(0,dp(6),0,dp(6));profileStatus.setOnClickListener(v->profileMenu());root.addView(profileStatus);
+        gap(root,12);TextView footer=text("Independent WARP client · No VPS needed",10,0xFF607086,false);center(footer);root.addView(footer);
+    }
+    private TextView stat(LinearLayout parent,String label) {
+        LinearLayout card=column();card.setPadding(dp(18),dp(18),dp(18),dp(18));card.setBackground(shape(CARD,18,0));card.addView(text(label,10,MUTED,true));gap(card,10);
+        TextView value=text("0 B",22,TEXT,true);card.addView(value);parent.addView(card,new LinearLayout.LayoutParams(0,-2,1));return value;
+    }
+    @Override protected void onResume(){super.onResume();handler.removeCallbacks(refresh);handler.post(refresh);}
+    @Override protected void onPause(){handler.removeCallbacks(refresh);super.onPause();}
+    @Override protected void onDestroy(){io.shutdown();super.onDestroy();}
+    private void render() {
+        boolean up=vpn.status==VpnController.Status.CONNECTED, busy=vpn.busy()||provisioning;
+        if(busy)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        power.state(up,busy);download.setText(bytes(vpn.rx));upload.setText(bytes(vpn.tx));
+        status.setText(provisioning ? "●  CREATING PROFILE" : up ? "●  WARP VERIFIED" : vpn.status==VpnController.Status.CONNECTING ? "●  CONNECTING" : vpn.status==VpnController.Status.STOPPING ? "●  DISCONNECTING" : vpn.status==VpnController.Status.ERROR ? "●  CONNECTION FAILED" : "●  NOT CONNECTED");
+        status.setTextColor(up?MINT:MUTED);
+        title.setText(up ? "Connected.\nKeep exploring." : busy ? "Finding your\nway online." : "Your internet.\nYour connection.");
+        subtitle.setText(provisioning ? "Creating a profile for this device…" : vpn.status==VpnController.Status.ERROR ? vpn.message : busy ? vpn.message : up ? "Your internet is routed through WARP." : "One tap to connect with free WARP.");
+        duration.setText(up ? "CONNECTED FOR  " + elapsed(SystemClock.elapsedRealtime()-vpn.connectedAt) : busy ? "Please keep K VPN open while connecting" : "Tap the button to get started");
+        route.setText(up||vpn.busy() ? vpn.endpoint : "Automatic route · WireGuard");
+        profileStatus.setText(vpn.store.usingDefault() ? vpn.store.hasPersonalDefault()?"✓  Built-in Free WARP · personal profile":"✓  Built-in Free WARP · ready" : "✓  Imported configuration · active");
+        if(up) vpn.updateStatistics();
+    }
+    static String bytes(long value) {
+        if(value<1024)return value+" B";if(value<1024*1024)return String.format(Locale.US,"%.1f KB",value/1024d);
+        if(value<1024L*1024*1024)return String.format(Locale.US,"%.1f MB",value/(1024d*1024));return String.format(Locale.US,"%.2f GB",value/(1024d*1024*1024));
+    }
+    static String elapsed(long ms){long s=Math.max(0,ms/1000);return String.format(Locale.US,"%02d:%02d:%02d",s/3600,(s/60)%60,s%60);}
+    private void toggle() {
+        if(provisioning)return;
+        if(vpn.status==VpnController.Status.CONNECTED || vpn.status==VpnController.Status.CONNECTING){vpn.disconnect();render();return;}
+        if(vpn.status==VpnController.Status.STOPPING)return;
+        if(vpn.store.usingDefault()&&!getSharedPreferences("settings",0).getBoolean("warp_terms_accepted",false)){readyDialog();return;}
+        if(!vpn.store.exists()){profileMenu();return;}
+        requestConnection();
+    }
+    private void readyDialog(){
+        new AlertDialog.Builder(this).setTitle("Connect with Free WARP")
+            .setMessage("K VPN is ready to connect. On your first connection it automatically creates and saves a personal profile for this device. No configuration file is needed.\n\nBy continuing, you accept Cloudflare's consumer terms and privacy policy. K VPN is an independent app.")
+            .setNeutralButton("Read terms",(d,w)->open("https://www.cloudflare.com/application/terms/"))
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Agree & connect",(d,w)->{getSharedPreferences("settings",0).edit().putBoolean("warp_terms_accepted",true).apply();requestConnection();}).show();
+    }
+    private void requestConnection(){
+        Intent consent=VpnService.prepare(this);
+        if(consent!=null) startActivityForResult(consent,101);else startConnection();
+    }
+    private void startConnection(){
+        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},303);
+        startForegroundService(new Intent(this,TunnelService.class));
+    }
+    @Override protected void onActivityResult(int code,int result,Intent data){
+        super.onActivityResult(code,result,data);
+        if(code==101){if(result==RESULT_OK)startConnection();else notice("VPN permission needed","K VPN can only connect after you approve Android's VPN connection request.");}
+        if(code==202 && result==RESULT_OK && data!=null && data.getData()!=null)importUri(data.getData());
+    }
+    private void settings(){new AlertDialog.Builder(this).setTitle("K VPN settings")
+        .setItems(new String[]{"Connection profile", "Endpoint & route", "About & privacy"},(d,which)->{if(which==0)profileMenu();else if(which==1)endpointDialog();else about();}).setNegativeButton("Close",null).show();}
+    private void profileMenu(){
+        if(vpn.busy()||vpn.status==VpnController.Status.CONNECTED||provisioning){notice("Disconnect first","Disconnect K VPN before changing your profile or route.");return;}
+        new AlertDialog.Builder(this).setTitle(vpn.store.usingDefault()?"Built-in Free WARP · selected":"Imported configuration · selected")
+            .setItems(new String[]{"Use built-in Free WARP (default)", "Import a WireGuard .conf file", "Paste a WARP configuration"},(d,which)->{
+                if(which==0){vpn.store.useDefault();render();}else if(which==1){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,202);}else pasteDialog();
+            }).setNegativeButton("Cancel",null).show();
+    }
+    private void importUri(Uri uri){
+        provisioning=true;render();io.execute(()->{
+            try(InputStream input=getContentResolver().openInputStream(uri)){
+                if(input==null)throw new IOException("Cannot open this file.");
+                byte[] content=Streams.read(input,65537);if(content.length>65536)throw new IOException("Choose a WireGuard .conf file smaller than 64 KB.");
+                saveImported(new String(content,StandardCharsets.UTF_8));
+            }catch(Exception e){runOnUiThread(()->{provisioning=false;render();notice("Import failed","Choose a valid WARP WireGuard .conf file with one peer and full IPv4 and IPv6 routes.");});}
+        });
+    }
+    private void pasteDialog(){
+        EditText field=new EditText(this);field.setTextColor(TEXT);field.setHintTextColor(MUTED);field.setHint("[Interface]\nPrivateKey = …\nAddress = …\n\n[Peer]\n…");field.setMinLines(7);field.setMaxLines(12);field.setGravity(Gravity.TOP);field.setTextSize(12);field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        new AlertDialog.Builder(this).setTitle("Paste WARP .conf").setView(field).setNegativeButton("Cancel",null).setPositiveButton("Import",(d,w)->{
+            String value=field.getText().toString();provisioning=true;render();io.execute(()->{try{saveImported(value);}catch(Exception e){runOnUiThread(()->{provisioning=false;render();notice("Invalid profile","Use a standard WARP WireGuard .conf with one peer and full IPv4 and IPv6 routes.");});}});
+        }).show();
+    }
+    private void validate(String text)throws Exception{
+        ConfigTools.reserved(text);
+        Config config=Config.parse(new ByteArrayInputStream(ConfigTools.wireguardConfig(text).getBytes(StandardCharsets.UTF_8)));
+        if(config.getPeers().size()!=1 || !ConfigTools.validEndpoint(ConfigTools.endpoint(text)))throw new IOException("One peer with a valid endpoint is required.");
+        boolean v4=false,v6=false;
+        for(var ip:config.getPeers().get(0).getAllowedIps()){if(ip.toString().equals("0.0.0.0/0"))v4=true;if(ip.getMask()==0 && ip.getAddress() instanceof java.net.Inet6Address)v6=true;}
+        if(!v4||!v6||config.getInterface().getAddresses().isEmpty()||config.getInterface().getDnsServers().isEmpty()||!config.getInterface().getExcludedApplications().isEmpty()||!config.getInterface().getIncludedApplications().isEmpty())throw new IOException("Full IPv4 and IPv6 routes, an address and DNS are required; split tunneling is not supported.");
+    }
+    private void saveImported(String raw)throws Exception{
+        String normalized=ConfigTools.normalize(raw);validate(normalized);vpn.store.saveImported(normalized);
+        runOnUiThread(()->{if(isFinishing()||isDestroyed())return;provisioning=false;render();notice("Profile imported","Profile saved securely, including WARP reserved bytes when present. Amnezia extensions are not supported. Tap Connect to verify WARP access on your network.");});
+    }
+    private void endpointDialog(){
+        if(vpn.status==VpnController.Status.CONNECTED||vpn.busy()){notice("Disconnect first","Disconnect before changing the route.");return;}
+        if(!vpn.store.exists()){profileMenu();return;}
+        EditText field=new EditText(this);field.setTextColor(TEXT);field.setSingleLine(true);field.setHint("host:port");
+        io.execute(()->{try{String endpoint=ConfigTools.endpoint(vpn.store.load());runOnUiThread(()->field.setText(endpoint));}catch(Exception ignored){}});
+        CheckBox automatic=new CheckBox(this);automatic.setText(R.string.auto_route);automatic.setTextColor(TEXT);automatic.setChecked(getSharedPreferences("settings",0).getBoolean("auto_endpoint",true));
+        LinearLayout content=column();content.setPadding(dp(24),dp(8),dp(24),dp(8));content.addView(field);gap(content,10);content.addView(automatic);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Endpoint & route").setView(content).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
+        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String endpoint=field.getText().toString().trim();if(!ConfigTools.validEndpoint(endpoint)){field.setError("Use host:port (port 1–65535)");return;}
+            boolean auto=automatic.isChecked();
+            io.execute(()->{try{vpn.store.save(ConfigTools.withEndpoint(vpn.store.load(),endpoint));getSharedPreferences("settings",0).edit().putBoolean("auto_endpoint",auto).apply();runOnUiThread(()->{dialog.dismiss();notice("Route saved","K VPN will verify WARP connectivity before showing Connected.");});}catch(Exception e){runOnUiThread(()->notice("Could not save","Import your WARP profile again."));}});
+        }));dialog.show();
+    }
+    private void about(){
+        new AlertDialog.Builder(this).setTitle("K VPN · 1.1.0")
+            .setMessage("Independent Android WARP client using WireGuard. Not affiliated with Cloudflare.\n\nFree WARP is built in. Temporary shared setup routes are used only to create your device's own profile, then the app switches to that personal profile. Personal and imported profiles are encrypted with Android Keystore and excluded from backups.\n\nNo ads, analytics or developer account. Cloudflare processes VPN traffic under its own policies. Connected means an HTTPS trace confirmed WARP. Network availability can change; no country selector or always-on kill switch is promised.")
+            .setPositiveButton("Done",null).setNeutralButton("Cloudflare privacy",(d,w)->open("https://www.cloudflare.com/application/privacypolicy/")).show();
+    }
+    private void open(String url){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(ActivityNotFoundException e){notice("Open in browser",url);}}
+    private void notice(String title,String message){if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show();}
+}
