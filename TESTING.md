@@ -145,3 +145,12 @@ After the user closed Windows 1.0.0, no K VPN process or KVPN adapter remained a
 Build passed with zero warnings/errors. Forty-eight self-checks passed, including stable Windows channel selection, Android/draft/prerelease exclusion, digest requirements, numeric version comparisons, hostile URLs, path traversal/unexpected files, simulated locked-file rollback, preserving unmanaged files, successful replacement, and unpacking an actual published-layout Windows ZIP with product/version checks. Engine/config/DPAPI/process cleanup checks continue to pass. A real UI download/helper/restart test against the public release is pending publication.
 
 The hidden helper re-fetches official release metadata and verifies the archive independently of the local plan. It checks the parent process path/start time/hash and its own copied executable hash, waits for a ready/approval handshake and the parent process to exit, and only replaces whitelisted application files. Personal/imported profiles and settings are not part of the update package. No shell scripts or command strings are used for installation.
+
+
+### Windows 1.1.0 real update result
+
+The user activated Download & install after the update offer was prepared. The helper cache records `Updated to 1.1.0`, with ready and apply-approved handshakes present. The replaced bootstrap EXE SHA-256 exactly matches the public 1.1.0 executable. Theme, profile selection and terms preferences are preserved. The personal encrypted profile remains present; its encrypted bytes changed during the intervening use/reconnect, so byte-for-byte profile preservation is not asserted. Update code only replaces the whitelisted application files outside the profile directory.
+
+## Windows 1.1.1 system tray
+
+Build/publish passed with zero warnings/errors; all 48 existing checks passed including package validation. Close now cancels window closure and hides it without disposing the controller/engine. Explicit Exit, updater handoff and UAC restart request real shutdown; session ending allows normal shutdown and idempotent cleanup. NotifyIcon owns and disposes its K icon and native menu. Hidden windows keep connection monitoring and stop loading animation. Physical tray interaction checks are waiting for the user to dismiss a Windows Firewall permission dialog; no security prompt was automated.

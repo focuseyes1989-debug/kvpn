@@ -8,7 +8,7 @@ public sealed class PowerButton:Button {
     public bool Dark {get;set;}
     public VpnController.State Status {get;set;}
     private double phase;
-    public PowerButton(){Template=new ControlTemplate(typeof(Button)){VisualTree=new FrameworkElementFactory(typeof(Border))};Effect=new DropShadowEffect{BlurRadius=18,ShadowDepth=6,Opacity=.22};var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(30)};timer.Tick+=(_,_)=>{if(Status==VpnController.State.Connecting){phase=(phase+4)%360;InvalidateVisual();}};Loaded+=(_,_)=>timer.Start();Unloaded+=(_,_)=>timer.Stop();}
+    public PowerButton(){Template=new ControlTemplate(typeof(Button)){VisualTree=new FrameworkElementFactory(typeof(Border))};Effect=new DropShadowEffect{BlurRadius=18,ShadowDepth=6,Opacity=.22};var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(30)};timer.Tick+=(_,_)=>{if(IsVisible&&Status==VpnController.State.Connecting){phase=(phase+4)%360;InvalidateVisual();}};Loaded+=(_,_)=>timer.Start();Unloaded+=(_,_)=>timer.Stop();IsVisibleChanged+=(_,_)=>{if(IsVisible)timer.Start();else timer.Stop();};}
     protected override HitTestResult? HitTestCore(PointHitTestParameters parameters){var p=parameters.HitPoint;double r=Math.Min(ActualWidth,ActualHeight)/2;return Math.Pow(p.X-ActualWidth/2,2)+Math.Pow(p.Y-ActualHeight/2,2)<=r*r?new PointHitTestResult(this,p):null;}
     protected override void OnRender(DrawingContext dc){
         bool busy=Status==VpnController.State.Connecting,up=Status==VpnController.State.Connected;

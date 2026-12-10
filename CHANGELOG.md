@@ -1,5 +1,13 @@
 # Changelog
 
+## Windows 1.1.1
+
+- Close (×) hides the window to the system tray while preserving its VPN connection and monitoring.
+- Add tray Open, Connect/Disconnect, Check for updates and explicit Exit actions with connection status.
+- Restore the hidden window from the tray or a second same-permission launch.
+- Exit, Windows session shutdown, UAC restart and update installation still perform real cleanup.
+- Stop loading-animation timers while the window is hidden.
+
 ## Windows 1.1.0
 
 - Add Windows-only update checks from Settings, the version button and a quiet daily update banner.

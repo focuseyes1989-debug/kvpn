@@ -24,7 +24,7 @@ public sealed class UpdateDialog:Window {
                 downloading=false;installing=true;later.IsEnabled=false;status.Text="Download verified. Preparing installation…";progress.IsIndeterminate=true;
                 using var helper=await WindowsUpdater.PrepareInstaller(cache,release);
                 File.WriteAllText(Path.Combine(cache,"apply-approved"),"install");
-                installing=false;Close();Application.Current.Shutdown();
+                installing=false;Close();owner.ExitForUpdate();
             }catch(Exception error){
                 downloading=installing=false;later.Content="Close";later.IsEnabled=true;install.Visibility=Visibility.Collapsed;progress.IsIndeterminate=false;
                 status.Text=error is OperationCanceledException?"Update canceled. Your installed app was kept.":error is IOException?error.Message:"Could not download or install the update. Your installed app was kept. Check your internet connection and try again.";
