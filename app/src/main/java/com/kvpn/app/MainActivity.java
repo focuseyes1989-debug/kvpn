@@ -25,7 +25,7 @@ public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private VpnController vpn;
-    private TextView status, title, subtitle, duration, download, upload, route, profileStatus,logo,updateBanner;
+    private TextView status, title, subtitle, duration, download, upload, route, profileStatus,logo,updateBanner,exitLocation;
     private PowerView power;
     private boolean provisioning;
     private boolean checkingUpdate,downloadingUpdate;
@@ -73,6 +73,7 @@ public final class MainActivity extends Activity {
         title=text("Your internet.\nYour connection.",32,TEXT,true);center(title);title.setLineSpacing(dp(2),1);root.addView(title);
         gap(root,12);subtitle=text("One tap to connect with free WARP.",14,MUTED,false);center(subtitle);subtitle.setLineSpacing(dp(4),1);root.addView(subtitle);
         power=new PowerView(this);root.addView(power,new LinearLayout.LayoutParams(-1,dp(264)));power.setOnClickListener(v->toggle());
+        exitLocation=text("",14,GREEN,true);center(exitLocation);exitLocation.setPadding(0,0,0,dp(16));exitLocation.setVisibility(View.GONE);root.addView(exitLocation);
         duration=text("Tap the button to get started",13,MUTED,false);center(duration);root.addView(duration);gap(root,26);
         LinearLayout connection=row();connection.setPadding(dp(18),dp(18),dp(16),dp(18));connection.setBackground(shape(CARD,20,0xFF23303D));
         TextView network=text("↗",28,MINT,true);connection.addView(network,new LinearLayout.LayoutParams(dp(38),-2));
@@ -94,6 +95,8 @@ public final class MainActivity extends Activity {
     private void render() {
         boolean up=vpn.status==VpnController.Status.CONNECTED, busy=vpn.busy()||provisioning;
         if(busy)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        exitLocation.setVisibility(up?View.VISIBLE:View.GONE);
+        exitLocation.setText(up ? vpn.exitLocation + (vpn.exitIp.isEmpty()?"":"\nVPN IP · "+vpn.exitIp) : "");
         power.state(up,busy);download.setText(bytes(vpn.rx));upload.setText(bytes(vpn.tx));
         status.setText(provisioning ? "●  CREATING PROFILE" : up ? "●  WARP VERIFIED" : vpn.status==VpnController.Status.CONNECTING ? "●  CONNECTING" : vpn.status==VpnController.Status.STOPPING ? "●  DISCONNECTING" : vpn.status==VpnController.Status.ERROR ? "●  CONNECTION FAILED" : "●  NOT CONNECTED");
         status.setTextColor(up?GREEN:MUTED);logo.setBackground(shape(up?GREEN:MINT,14,0));
@@ -191,7 +194,7 @@ public final class MainActivity extends Activity {
     }
     private void about(){
         new AlertDialog.Builder(this).setTitle("K VPN · "+BuildConfig.VERSION_NAME)
-            .setMessage("Independent Android WARP client using WireGuard. Not affiliated with Cloudflare.\n\nFree WARP is built in. Temporary shared setup routes are used only to create your device's own profile, then the app switches to that personal profile. Personal and imported profiles are encrypted with Android Keystore and excluded from backups.\n\nNo ads, analytics or developer account. Cloudflare processes VPN traffic under its own policies. Connected means an HTTPS trace confirmed WARP. Network availability can change; no country selector or always-on kill switch is promised.")
+            .setMessage("Independent Android WARP client using WireGuard. Not affiliated with Cloudflare.\n\nFree WARP is built in. Temporary shared setup routes are used only to create your device's own profile, then the app switches to that personal profile. Personal and imported profiles are encrypted with Android Keystore and excluded from backups.\n\nThe country display makes one HTTPS request per connection to ipwho.is through the VPN. That service sees the VPN exit IP. IP-based country estimates may differ between websites and are not the physical server location.\n\nNo ads, analytics or developer account. Cloudflare processes VPN traffic under its own policies. Connected means an HTTPS trace confirmed WARP. Network availability can change; no country selector or always-on kill switch is promised.")
             .setPositiveButton("Done",null).setNeutralButton("Cloudflare privacy",(d,w)->open("https://www.cloudflare.com/application/privacypolicy/")).show();
     }
     private void checkUpdates(boolean manual){

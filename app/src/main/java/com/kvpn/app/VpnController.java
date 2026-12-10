@@ -19,6 +19,8 @@ public final class VpnController {
     public volatile long connectedAt = 0, rx = 0, tx = 0;
     private final Context context;
     public final ProfileRepository store;
+    public volatile String exitLocation = "", exitIp = "";
+    private final ExecutorService locationWorker = Executors.newSingleThreadExecutor();
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AtomicInteger generation = new AtomicInteger();
     private GoBackend backend;
@@ -37,7 +39,7 @@ public final class VpnController {
     public void connect(android.net.VpnService protector) {
         if (busy() || status == Status.CONNECTED) return;
         int token = generation.incrementAndGet(); status = Status.CONNECTING; message = "Preparing your connection…";
-        rx = tx = connectedAt = 0; verification = "";
+        rx = tx = connectedAt = 0; verification = ""; exitLocation = ""; exitIp = "";
         worker.execute(() -> {
             try {
                 String original = store.load();
@@ -86,7 +88,7 @@ public final class VpnController {
                             }
                             verification = "WARP verified"; store.save(configText);
                             connectedAt = SystemClock.elapsedRealtime(); status = Status.CONNECTED;
-                            message = "Your WARP connection is active"; updateStatistics(); return;
+                            message = "Your WARP connection is active"; lookupExitLocation(token); updateStatistics(); return;
                         }
                     } catch (ProvisioningException error) { throw error; }
                     catch (Exception error) { android.util.Log.w("KVPN","Route attempt failed: "+error.getClass().getSimpleName()); }
@@ -122,6 +124,37 @@ public final class VpnController {
             finally { connection.disconnect(); }
         }
         return "";
+    }
+    private void lookupExitLocation(int token) {
+        exitLocation = "Checking VPN IP location…";
+        locationWorker.execute(() -> {
+            String label = "IP location unavailable", ip = "";
+            HttpsURLConnection connection = null;
+            try {
+                if (token != generation.get() || status != Status.CONNECTED) return;
+                // Unprotected request follows the VPN; never use the WireGuard endpoint's location.
+                android.net.ConnectivityManager connectivity = (android.net.ConnectivityManager)context.getSystemService(Context.CONNECTIVITY_SERVICE);
+                android.net.Network vpnNetwork = null;
+                for (android.net.Network network : connectivity.getAllNetworks()) {
+                    android.net.NetworkCapabilities caps = connectivity.getNetworkCapabilities(network);
+                    if (caps != null && caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) { vpnNetwork=network; break; }
+                }
+                if (vpnNetwork == null) throw new IOException("VPN network unavailable");
+                connection = (HttpsURLConnection)vpnNetwork.openConnection(new URL("https://ipwho.is/?fields=success,ip,country_code"),Proxy.NO_PROXY);
+                connection.setConnectTimeout(5000); connection.setReadTimeout(5000); connection.setUseCaches(false);
+                try (InputStream in = connection.getInputStream()) {
+                    org.json.JSONObject data = new org.json.JSONObject(new String(Streams.read(in,8192),StandardCharsets.UTF_8));
+                    if (data.optBoolean("success",false)) {
+                        String code = data.optString("country_code","");
+                        label = ExitCountry.label(code);
+                        ip = data.optString("ip","");
+                        if (label.isEmpty() || !ip.matches("[0-9a-fA-F:.]{3,45}")) { label="IP location unavailable"; ip=""; }
+                    }
+                }
+            } catch (Exception ignored) { }
+            finally { if (connection != null) connection.disconnect(); }
+            if (token == generation.get() && status == Status.CONNECTED) { exitIp=ip; exitLocation=label; }
+        });
     }
     public void disconnect() {
         generation.incrementAndGet(); status = Status.STOPPING; message = "Disconnecting…";

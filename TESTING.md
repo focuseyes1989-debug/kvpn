@@ -71,3 +71,8 @@ Personal/imported runtime profiles and release signing material are excluded fro
 ## 1.2.1 connected ring adjustment
 
 Both outer circles are now drawn only while disconnected or connecting. The green center button remains visible when connected. Release build, Android lint and all 13 JVM tests passed. Physical-device visual verification has not been repeated for this release.
+
+
+## 1.3.0 exit IP country
+
+Release build, Android lint and 15 JVM tests passed, including country flag formatting and invalid country rejection. The country request is bound to an Android VPN Network, uses HTTPS, is time limited and cannot delay the connected state. Generation guards discard stale results after disconnect or reconnect; disconnected UI hides location. No current handset visual/network check: USB device absent.

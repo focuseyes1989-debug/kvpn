@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+
+- Show the VPN public IP, estimated country and country flag after connecting.
+- Look up the exit IP through the VPN without delaying connection; lookup failure does not disconnect it.
+- Generate flag icons offline and hide location when disconnected.
+- Explain the ipwho.is lookup in About and privacy information.
+
 ## 1.2.1
 
 - Hide both outer rings when connected, keeping the green power button and its border.
