@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1
+
+- Hide both outer rings when connected, keeping the green power button and its border.
+- Keep the rotating full-circle loading ring while connecting.
+
 ## 1.2.0
 
 - Check for stable GitHub updates in the app, with an optional update banner and user-approved APK installation.

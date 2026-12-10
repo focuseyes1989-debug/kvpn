@@ -66,3 +66,8 @@ Personal/imported runtime profiles and release signing material are excluded fro
 - The user approved Android's installer. PackageManager then reported code 7 / name 1.2.0 installed by the system package installer, rather than an ADB replacement.
 - The personal profile was still present after the update; no new .conf import was requested.
 - This completes the real in-app download-to-installer update test. The temporary QA build is not distributed; the public release asset is code 7 / version 1.2.0.
+
+
+## 1.2.1 connected ring adjustment
+
+Both outer circles are now drawn only while disconnected or connecting. The green center button remains visible when connected. Release build, Android lint and all 13 JVM tests passed. Physical-device visual verification has not been repeated for this release.

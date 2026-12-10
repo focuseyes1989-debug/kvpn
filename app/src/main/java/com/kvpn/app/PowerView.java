@@ -29,17 +29,20 @@ public final class PowerView extends View {
         if (glow == null || glowConnected != connected || glowRadius != r) updateGlow(cx,cy,r);
         paint.setShader(glow);
         canvas.drawCircle(cx, cy, r*1.6f, paint); paint.setShader(null);
-        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.5f * getResources().getDisplayMetrics().density);
-        paint.setColor(0xFF24312D); canvas.drawCircle(cx, cy, r*1.30f, paint);
-        paint.setColor(0xFF19272A); canvas.drawCircle(cx, cy, r*1.10f, paint);
-        paint.setColor(accent); paint.setStrokeCap(Paint.Cap.ROUND);
-        if(busy){
-            if(spinner==null||spinnerRadius!=r)updateSpinner(cx,cy,r);
-            rotation.setRotate(phase,cx,cy);spinner.setLocalMatrix(rotation);paint.setShader(spinner);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        if (!connected) {
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.5f * getResources().getDisplayMetrics().density);
+            paint.setColor(0xFF24312D); canvas.drawCircle(cx, cy, r*1.30f, paint);
+            paint.setColor(0xFF19272A); canvas.drawCircle(cx, cy, r*1.10f, paint);
+            paint.setColor(accent); paint.setStrokeCap(Paint.Cap.ROUND);
+            if(busy){
+                if(spinner==null||spinnerRadius!=r)updateSpinner(cx,cy,r);
+                rotation.setRotate(phase,cx,cy);spinner.setLocalMatrix(rotation);paint.setShader(spinner);
+            }
+            // Keep the complete loading ring until the connection is verified.
+            paint.setColor(busy?0xFFC9F96C:0xFF35432C);
+            canvas.drawCircle(cx,cy,r*1.30f,paint);paint.setShader(null);
         }
-        // A complete circle in every state: no missing section while connecting or connected.
-        paint.setColor(connected?GREEN:busy?0xFFC9F96C:0xFF35432C);
-        canvas.drawCircle(cx,cy,r*1.30f,paint);paint.setShader(null);
         paint.setStyle(Paint.Style.FILL); paint.setColor(connected ? 0xFF102D21 : 0xFF18251F);
         canvas.drawCircle(cx, cy, r, paint);
         paint.setStyle(Paint.Style.STROKE); paint.setColor(connected ? accent : 0xFF91AE70); paint.setStrokeWidth(1.2f*getResources().getDisplayMetrics().density);
