@@ -1,5 +1,12 @@
 # Changelog
 
+## Windows 1.1.0
+
+- Add Windows-only update checks from Settings, the version button and a quiet daily update banner.
+- Download with progress/cancellation and verify official source, size, SHA-256, archive paths, required files and executable identity/version.
+- Apply updates after app shutdown with a revalidating helper, application-file backups and rollback on copy failure, then restart.
+- Keep encrypted profiles and settings; request Windows elevation only when the installation folder requires it.
+
 ## Windows 1.0.1
 
 - Replace theme/settings font glyphs with matching 20 px outline vectors in compact 36 px icon-only buttons.

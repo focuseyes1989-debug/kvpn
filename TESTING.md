@@ -138,3 +138,10 @@ After the user closed Windows 1.0.0, no K VPN process or KVPN adapter remained a
 ## Windows 1.0.1 compact icons
 
 .NET build/publish passed with zero warnings/errors. Physical desktop visual checks confirmed the embedded K icon in the native title bar, crisp moon/sun/settings vectors, no persistent white button tiles, light/dark theme switching and Settings menu opening. Accessibility exposes only named theme/settings buttons without separate glyph text nodes. Tooltips and names change to the target theme. Restored Light after testing and left the updated app open. VPN engine/profile code is unchanged; a new VPN registration/connection test was not needed for the icon-only change.
+
+
+## Windows 1.1.0 updater
+
+Build passed with zero warnings/errors. Forty-eight self-checks passed, including stable Windows channel selection, Android/draft/prerelease exclusion, digest requirements, numeric version comparisons, hostile URLs, path traversal/unexpected files, simulated locked-file rollback, preserving unmanaged files, successful replacement, and unpacking an actual published-layout Windows ZIP with product/version checks. Engine/config/DPAPI/process cleanup checks continue to pass. A real UI download/helper/restart test against the public release is pending publication.
+
+The hidden helper re-fetches official release metadata and verifies the archive independently of the local plan. It checks the parent process path/start time/hash and its own copied executable hash, waits for a ready/approval handshake and the parent process to exit, and only replaces whitelisted application files. Personal/imported profiles and settings are not part of the update package. No shell scripts or command strings are used for installation.

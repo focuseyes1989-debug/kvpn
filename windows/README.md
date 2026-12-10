@@ -13,3 +13,12 @@ The Windows EXE currently has no commercial code-signing certificate. Do not byp
 Build with the .NET 10 SDK: `powershell -File windows/build-windows.ps1`. The script downloads the pinned upstream engine and checks the official GitHub release digest. The Windows package is separate from Android APK releases. Run `K VPN.exe --self-test` to validate config schemas, profile parsing, DPAPI storage and engine process cleanup. It writes a summary beside the executable and makes no system-route changes.
 
 Source: https://github.com/focuseyes1989-debug/kvpn/tree/main/windows
+
+
+## In-app updates
+
+Use Settings > Check for updates, or the version button at the bottom. The app checks the stable Windows release channel (not Android), shows the available version and download size, and offers Download & install. A quiet daily check can show an update banner.
+
+The download is streamed with progress/cancellation, limited in size and verified against GitHub's SHA-256 digest. ZIP paths, allowed files and executable product/version are checked. A copy of the current app runs a hidden update helper outside the installation directory. It checks the published digest again, waits for the app to approve and exit (disconnecting its VPN), backs up only known application files, installs and restarts. Failed copying restores the old files; user profiles and preferences remain outside the installation directory. Windows may request UAC if the app folder is protected. No unverified update is executed. SHA-256 validation is source/transport integrity; it is not an Authenticode publisher signature.
+
+The helper keeps its result and previous application files in `%LOCALAPPDATA%\K VPN\updates\<id>` for diagnostics/rollback. Versions 1.0.x need one manual upgrade to 1.1.0 before this feature is available.

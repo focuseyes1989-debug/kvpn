@@ -1,6 +1,6 @@
 # K VPN
 
-Windows desktop app: **Windows 1.0.1**, Windows 10/11 x64. See [Windows build and usage](windows/README.md). The Android and Windows release channels are separate.
+Windows desktop app: **Windows 1.1.0**, Windows 10/11 x64. See [Windows build and usage](windows/README.md). The Android and Windows release channels are separate.
 
 Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.5.4**. Android 8.0/API 26 or newer.
 

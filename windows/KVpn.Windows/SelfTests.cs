@@ -20,6 +20,8 @@ public static class SelfTests {
         var vault=new ProfileVault();string slot="self-test-"+Guid.NewGuid().ToString("N");string path=Path.Combine(ProfileVault.DirectoryPath,slot+".bin");var original=Profile.Parse(ProfileVault.Bootstrap(0));
         try{vault.Save(slot,original);Check(vault.Load(slot).PrivateKey==original.PrivateKey,"DPAPI round trip");Check(!System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(path)).Contains(original.PrivateKey),"Profile is not plaintext");count+=2;}finally{if(File.Exists(path))File.Delete(path);}
         using(var engine=new Engine()){engine.Start(original,false,CancellationToken.None).GetAwaiter().GetResult();Check(engine.Alive,"Setup engine runs without TUN");engine.Stop();Check(!engine.Alive,"Owned engine cleanup");count+=2;}
-        File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"self-test-results.txt"),count+" checks passed: config schemas, profile validation, DPAPI and engine process cleanup.");
+        count+=WindowsUpdateTests.Run();
+        string? package=Environment.GetEnvironmentVariable("KVPN_TEST_PACKAGE");if(!string.IsNullOrEmpty(package)){WindowsUpdater.Extract(package,Path.Combine(AppContext.BaseDirectory,"self-test-package-"+Guid.NewGuid().ToString("N")),WindowsUpdater.CurrentVersion);count++;}
+        File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"self-test-results.txt"),count+" checks passed: config schemas, profile validation, DPAPI, engine cleanup and Windows update selection/security/rollback.");
     }
 }
