@@ -4,6 +4,8 @@ Native Android app with K branding, one connect button, built-in Free WARP, opti
 
 Download the signed APK from [GitHub Releases](https://github.com/focuseyes1989-debug/kvpn/releases/latest).
 
+Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.1.0 fallback if the API is unavailable.
+
 ## Ready-made use
 
 1. Install `dist/K-VPN-1.1.0.apk`.

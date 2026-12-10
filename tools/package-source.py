@@ -6,7 +6,7 @@ output = root / 'dist' / 'K-VPN-source.zip'
 output.parent.mkdir(exist_ok=True)
 root_files = ['.gitignore','.gitattributes','settings.gradle','build.gradle','gradle.properties','gradlew','gradlew.bat','build-apk.ps1','create-signing-key.ps1','README.md','CHANGELOG.md','TESTING.md','THIRD_PARTY_NOTICES.md']
 files = [root / name for name in root_files]
-for folder in ['app/src', 'gradle', 'LICENSES', 'tools']:
+for folder in ['app/src', 'gradle', 'LICENSES', 'tools', 'docs']:
     files += [p for p in (root / folder).rglob('*') if p.is_file() and '__pycache__' not in p.parts]
 files.append(root / 'app/build.gradle')
 with ZipFile(output, 'w', compression=ZIP_DEFLATED) as archive:
