@@ -25,15 +25,15 @@ public final class PowerView extends View {
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         float cx = getWidth()/2f, cy = getHeight()/2f, r = Math.min(getWidth(), getHeight()) * .33f;
-        int accent = busy?(dark?0xFF7DB8FF:0xFF2563EB):connected?(dark?GREEN:0xFF087A45):(dark?Color.rgb(201,249,108):0xFF176B4A);
+        int accent = busy?(dark?0xFF7DB8FF:0xFF2563EB):connected?(dark?GREEN:0xFF087A45):(dark?0xFFFFA0A8:0xFFB54752);
         paint.setStyle(Paint.Style.FILL);
         if (glow == null || glowConnected != connected || glowBusy != busy || glowRadius != r) updateGlow(cx,cy,r);
         paint.setShader(glow);
         canvas.drawCircle(cx, cy, r*1.6f, paint); paint.setShader(null);
         paint.setStrokeCap(Paint.Cap.ROUND);
-        paint.setStyle(Paint.Style.FILL); paint.setColor(dark?(connected ? 0xFF102D21 : 0xFF18251F):(connected?0xFFE3F4E9:0xFFEEF4F0));
+        paint.setStyle(Paint.Style.FILL); paint.setColor(busy?(dark?0xFF14253E:0xFFE9F1FF):dark?(connected?0xFF102D21:0xFF321D26):(connected?0xFFE3F4E9:0xFFFFEBEE));
         canvas.drawCircle(cx, cy, r, paint);
-        paint.setStyle(Paint.Style.STROKE); paint.setColor(connected ? accent : (dark?0xFF91AE70:0xFF78A58A));
+        paint.setStyle(Paint.Style.STROKE); paint.setColor(accent);
         paint.setStrokeWidth((busy?3f:1.2f)*getResources().getDisplayMetrics().density);
         // The loading ring follows the button's own edge; no separate outer rings.
         if(busy){
@@ -50,7 +50,7 @@ public final class PowerView extends View {
         if (busy) { phase = (phase+3)%360; postInvalidateDelayed(24); }
     }
     private void updateGlow(float cx,float cy,float r) {
-        glow=new RadialGradient(cx,cy,r*1.6f,busy?0x202563EB:(dark?(connected?0x3539E58C:0x16C9F96C):0x18087A45),busy?0x002563EB:(dark?(connected?0x0039E58C:0x00C9F96C):0x00087A45),Shader.TileMode.CLAMP);
+        glow=new RadialGradient(cx,cy,r*1.6f,busy?0x202563EB:(connected?(dark?0x3539E58C:0x18087A45):0x20E97885),busy?0x002563EB:(connected?0x00087A45:0x00E97885),Shader.TileMode.CLAMP);
         glowConnected=connected;glowBusy=busy;glowRadius=r;
     }
     private void updateSpinner(float cx,float cy,float r){spinner=new SweepGradient(cx,cy,dark?new int[]{0xFF243955,0xFF477DB8,0xFF7DB8FF,0xFF243955}:new int[]{0xFFCADAF4,0xFF83A6EF,0xFF2563EB,0xFFCADAF4},null);spinnerRadius=r;}

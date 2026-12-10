@@ -121,7 +121,8 @@ public final class MainActivity extends Activity {
         exitLocation.setText(up ? vpn.exitLocation + (vpn.exitIp.isEmpty()?"":"\nVPN IP · "+vpn.exitIp) : "");
         power.state(up,busy);download.setText(bytes(vpn.rx));upload.setText(bytes(vpn.tx));
         status.setText(provisioning ? "●  CREATING PROFILE" : up ? "●  WARP VERIFIED" : vpn.status==VpnController.Status.CONNECTING ? "●  CONNECTING" : vpn.status==VpnController.Status.STOPPING ? "●  DISCONNECTING" : vpn.status==VpnController.Status.ERROR ? "●  CONNECTION FAILED" : "●  NOT CONNECTED");
-        status.setTextColor(up?GREEN:MUTED);logo.setBackground(shape(up?GREEN:MINT,14,0));
+        int stateColor=up?GREEN:busy?(dark?0xFF7DB8FF:0xFF2563EB):(dark?0xFFFFA0A8:0xFFB54752);
+        status.setTextColor(stateColor);logo.setBackground(shape(stateColor,14,0));
         title.setText(up ? "Connected" : busy ? "Connecting…" : "Your connection.");
         subtitle.setText(provisioning ? "Creating a profile for this device…" : vpn.status==VpnController.Status.ERROR ? vpn.message : busy ? vpn.message : up ? "Your internet is routed through WARP." : "One tap to connect with free WARP.");
         duration.setText(up ? "CONNECTED FOR  " + elapsed(SystemClock.elapsedRealtime()-vpn.connectedAt) : busy ? vpn.store.needsDeviceProfile()?"First setup takes longer. Later connections reuse your profile.":"Keep K VPN open while connecting" : "Tap to connect");

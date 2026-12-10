@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.2
+
+- Use a soft red button fill and red icon/border before connection.
+- Keep the button-edge loading ring blue and verified connection green.
+- Match the status chip and K badge to the three connection states in both themes.
+
 ## 1.5.1
 
 - Remove the separate rings outside the power button in every state.

@@ -103,3 +103,8 @@ Release build, Android lint and all 22 existing JVM tests passed. Light navigati
 ## 1.5.1 button-edge loading ring
 
 Release build and Android lint passed. Removed both outside circles; loading now draws a rotating blue gradient at the same radius as the button border, with a 3 dp stroke. Idle/connected retain their normal border; connected green and both themes remain supported. Signed update installed successfully. Handset is locked, so visual verification has not been repeated.
+
+
+## 1.5.2 connection state colors
+
+Release build, Android lint, APK signature and alignment checks passed. Handset screenshots verify light-theme red idle and blue connecting states, with a rotating full blue gradient on the button edge and no outside circles. The dashboard fits without scrolling. Live connection verification passed: after initial handshake failures on other endpoints, endpoint 188.114.99.1:500 connected and WARP VERIFIED appeared with green button/badge/status. Screenshot showed country/flag/IP, connection duration, and 35.5 KB downloaded / 22.8 KB uploaded. The rotating gradient changed position between loading screenshots. Red idle, blue loading and green connected screenshots were captured on the handset.
