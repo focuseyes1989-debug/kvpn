@@ -1,5 +1,12 @@
 # Changelog
 
+## Windows 1.0.1
+
+- Replace theme/settings font glyphs with matching 20 px outline vectors in compact 36 px icon-only buttons.
+- Remove permanent white button tiles; retain hover, pressed and keyboard focus feedback.
+- Update sun/moon tooltips and accessible names with the selected theme.
+- Embed and explicitly set the K application/window icon for native title bars.
+
 ## Windows 1.0.0
 
 - Native Windows 10/11 x64 client with light/dark appearance and a fixed-size 3D red/blue/green power button.

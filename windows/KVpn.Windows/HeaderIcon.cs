@@ -1,0 +1,20 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+namespace KVpn.Windows;
+
+/// <summary>Resolution-independent outline icons; no font or emoji dependency.</summary>
+public sealed class HeaderIcon:Control {
+    public static readonly DependencyProperty KindProperty=DependencyProperty.Register(nameof(Kind),typeof(string),typeof(HeaderIcon),new FrameworkPropertyMetadata("moon",FrameworkPropertyMetadataOptions.AffectsRender));
+    public string Kind {get=>(string)GetValue(KindProperty);set=>SetValue(KindProperty,value);}
+    private static readonly Geometry Moon=Geometry.Parse("M20.9,13.1 A9,9 0 0 1 10.9,3.1 A9,9 0 1 0 20.9,13.1 Z");
+    private static readonly Geometry Sun=Geometry.Parse("M12,8 A4,4 0 1 0 12,16 A4,4 0 1 0 12,8 M12,2 L12,4 M12,20 L12,22 M2,12 L4,12 M20,12 L22,12 M4.9,4.9 L6.3,6.3 M17.7,17.7 L19.1,19.1 M4.9,19.1 L6.3,17.7 M17.7,6.3 L19.1,4.9");
+    private static readonly Geometry Settings=Geometry.Parse("M12,8 A4,4 0 1 0 12,16 A4,4 0 1 0 12,8 M9,3 L15,3 15.5,5.3 17.5,6.5 19.7,5.8 22,10 20.3,11.5 20.3,12.5 22,14 19.7,18.2 17.5,17.5 15.5,18.7 15,21 9,21 8.5,18.7 6.5,17.5 4.3,18.2 2,14 3.7,12.5 3.7,11.5 2,10 4.3,5.8 6.5,6.5 8.5,5.3 Z");
+    public HeaderIcon(){IsHitTestVisible=false;Focusable=false;}
+    protected override void OnRender(DrawingContext dc){
+        base.OnRender(dc);double scale=Math.Min(ActualWidth,ActualHeight)/24;
+        dc.PushTransform(new TranslateTransform((ActualWidth-24*scale)/2,(ActualHeight-24*scale)/2));dc.PushTransform(new ScaleTransform(scale,scale));
+        var pen=new Pen(Foreground,1.7){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round,LineJoin=PenLineJoin.Round};
+        dc.DrawGeometry(null,pen,Kind=="settings"?Settings:Kind=="sun"?Sun:Moon);dc.Pop();dc.Pop();
+    }
+}

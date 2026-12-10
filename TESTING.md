@@ -129,3 +129,12 @@ Physical Windows test passed: setup WARP verified on 188.114.99.1:500; a unique 
 An initial registration HTTP 400 was fixed by buffering the JSON request with a known content length. Pending identities are encrypted separately and promoted only after full-tunnel verification, so temporary TUN failures do not cause repeated registrations. Recovery cooldown applies to replacement of an existing personal identity. Test-only provisioning command was removed from the final application. Process cleanup was exercised in self-checks; manual full-system Disconnect/route-restoration verification is still pending the user's click.
 
 Windows release is separate (windows-v1.0.0), explicitly not GitHub Latest, to preserve Android in-app update discovery. Windows uses a portable, self-contained x64 ZIP; a commercial Authenticode signature is not present.
+
+
+### Windows full-system shutdown observation
+
+After the user closed Windows 1.0.0, no K VPN process or KVPN adapter remained and a direct no-proxy trace returned warp=off. This completes the previous pending app-exit/route restoration check.
+
+## Windows 1.0.1 compact icons
+
+.NET build/publish passed with zero warnings/errors. Physical desktop visual checks confirmed the embedded K icon in the native title bar, crisp moon/sun/settings vectors, no persistent white button tiles, light/dark theme switching and Settings menu opening. Accessibility exposes only named theme/settings buttons without separate glyph text nodes. Tooltips and names change to the target theme. Restored Light after testing and left the updated app open. VPN engine/profile code is unchanged; a new VPN registration/connection test was not needed for the icon-only change.
