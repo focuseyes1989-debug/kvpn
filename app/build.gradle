@@ -12,8 +12,8 @@ android {
         applicationId 'com.kvpn.app'
         minSdk 26
         targetSdk 35
-        versionCode 6
-        versionName '1.1.0'
+        versionCode providers.gradleProperty('kvpnVersionCode').map { it.toInteger() }.getOrElse(7)
+        versionName providers.gradleProperty('kvpnVersionName').getOrElse('1.2.0')
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
     }
     compileOptions {
@@ -21,6 +21,7 @@ android {
         targetCompatibility JavaVersion.VERSION_17
         coreLibraryDesugaringEnabled true
     }
+    buildFeatures { buildConfig true }
     signingConfigs {
         if (signingFile.exists()) {
             release {

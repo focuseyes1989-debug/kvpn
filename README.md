@@ -1,6 +1,6 @@
 # K VPN
 
-Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.1.0**. Android 8.0/API 26 or newer.
+Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.2.0**. Android 8.0/API 26 or newer.
 
 Download the signed APK from [GitHub Releases](https://github.com/focuseyes1989-debug/kvpn/releases/latest).
 
@@ -8,7 +8,7 @@ Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static sourc
 
 ## Ready-made use
 
-1. Install `dist/K-VPN-1.1.0.apk`.
+1. Install `dist/K-VPN-1.2.0.apk`.
 2. Tap **Connect** and accept the first-use Cloudflare terms explanation.
 3. Approve Android's VPN connection request. No `.conf` file is required.
 4. The app finds a working setup route, creates a separate WARP identity for this device over that temporary tunnel, stores it encrypted, switches to the personal identity and verifies WARP again.
@@ -17,6 +17,20 @@ Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static sourc
 Connected is shown only after a certificate-validated HTTPS request through the selected tunnel confirms WARP. The temporary shared setup connection is never presented as a finished personal connection.
 
 No VPS, payment card, developer account, ads or analytics are required. Cloudflare handles the VPN traffic under its own terms and policies. K VPN is independent and is not endorsed by Cloudflare or WireGuard.
+
+## App updates
+
+Open **Settings → Check for updates**, or tap the version at the bottom of the home screen. A quiet daily check can also show an update banner. The app checks stable releases in this GitHub repository, then downloads the APK only after you choose **Download & install**.
+
+The download's size and SHA-256 digest are checked against GitHub release metadata. The APK must have the same package name and signing certificate as the installed K VPN, with a higher version code. Invalid, foreign or older APKs are not sent to the installer. A read-only content provider grants Android's installer temporary access to the verified update file only.
+
+Android may ask you to allow updates from K VPN once. You must choose that permission and approve installation yourself; the app does not install silently. Normal signed updates preserve local profiles and settings. Installation can stop the active VPN connection, which you can reconnect afterward. GitHub Releases remains available as a browser fallback.
+
+## Connected appearance and first-use setup
+
+The in-app K badge, power icon and verified status turn green only after WARP is verified. The outer ring is a full circle when connected; while connecting, a complete gradient ring rotates instead of a partial arc.
+
+The first connection takes longer because it finds a usable setup route, registers a private device identity, then switches to and verifies that personal connection. The UI labels these three steps. Later connections reuse the encrypted identity and saved endpoint, avoiding registration and the temporary setup tunnel. Network latency and endpoint filtering still affect timing. Settings includes **Why is first connection slower?** for this explanation.
 
 ## Optional import and default profile
 
@@ -84,6 +98,7 @@ The archive includes intentionally public setup assets, and excludes device prof
 - WarpRelay: protected UDP transport with WARP reserved-byte translation.
 - TunnelService: foreground lifecycle and disconnect notification.
 - WarpApi: device-specific consumer registration.
+- AppUpdater / UpdatePolicy / UpdateFileProvider: validated release downloads and user-approved Android update installation.
 
 See TESTING.md for the exact build/device checks and their limits.
 

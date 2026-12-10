@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0
+
+- Check for stable GitHub updates in the app, with an optional update banner and user-approved APK installation.
+- Validate update source, version, SHA-256, package name and signing certificate before opening Android's installer.
+- Turn the in-app K badge, power icon and verified status green when connected.
+- Draw a complete outer circle in connected and connecting states, with a rotating gradient during connection.
+- Explain the three first-use setup stages and why saved-profile reconnects are faster.
+
+Validation: 13 JVM tests, Android lint, signed APK checks and handset visual/connection checks. The update-installer integration check is recorded in TESTING.md.
+
 ## 1.1.0
 
 - Built-in Free WARP: connect without manually importing a configuration.

@@ -1,3 +1,28 @@
+# K VPN 1.2.0 validation
+
+10 December 2026. Public APK version code 7, version name 1.2.0.
+
+## Update checks
+
+- Signed release build, 13 JVM tests and Android lint passed.
+- Update-policy tests cover numeric version comparison, invalid version labels, non-official/insecure download URLs, URL credentials/traversal/ports and complete SHA-256 digest requirements.
+- APK metadata was checked independently: com.kvpn.app, code 7, version 1.2.0, min SDK 26.
+- v1.2.0 and v1.1.0 have the same release signing certificate, allowing normal profile-preserving updates.
+- The update implementation downloads only on user request, verifies metadata/digest/size/package/version/certificate, and uses a read-only single-file content URI for Android's installer.
+- Android must approve the per-source install permission and final installation. Interactive installer integration verification follows publication of the stable update feed; it must not be claimed complete from unit checks alone.
+
+## Connected visuals
+
+- A signed update-flow QA build containing the new code was installed with old version metadata solely to exercise the real stable update path. This QA APK stays under ignored work/ and is not a release asset.
+- On the physical handset, saved personal profile reconnection returned WARP VERIFIED at 188.114.98.1:500.
+- Screenshot confirmed the in-app K badge, power glyph and verified text are green and the outer ring is a complete circle. The status icon provided by Android can retain system-controlled styling.
+- Traffic counters increased and the personal profile remained present across signed updates.
+
+## First-connection explanation
+
+The initial setup verifies a temporary WARP route, creates a device-specific identity, then switches to and verifies the personal tunnel. Reconnects reuse the encrypted identity and saved endpoint. The UI now labels setup steps 1/3, 2/3 and 3/3 and includes a Settings explanation. This improves clarity; it does not skip verification or promise a fixed connection time.
+
+---
 # K VPN validation record
 
 10 December 2026. Current release: 1.1.0, version code 6.

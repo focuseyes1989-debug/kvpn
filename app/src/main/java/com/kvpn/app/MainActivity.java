@@ -17,21 +17,27 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import android.provider.Settings;
 
 public final class MainActivity extends Activity {
-    private static final int BG=0xFF0B1018, CARD=0xFF141D28, TEXT=0xFFF4F6F8, MUTED=0xFF8B99AA, MINT=0xFFC9F96C;
+    private static final int BG=0xFF0B1018, CARD=0xFF141D28, TEXT=0xFFF4F6F8, MUTED=0xFF8B99AA, MINT=0xFFC9F96C, GREEN=0xFF39E58C;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private VpnController vpn;
-    private TextView status, title, subtitle, duration, download, upload, route, profileStatus;
+    private TextView status, title, subtitle, duration, download, upload, route, profileStatus,logo,updateBanner;
     private PowerView power;
     private boolean provisioning;
+    private boolean checkingUpdate,downloadingUpdate;
+    private File pendingInstall;
+    private AppUpdater.Release availableUpdate;
     private final Runnable refresh = new Runnable() { public void run() { render(); handler.postDelayed(this, 1000); } };
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state); vpn=((KApplication)getApplication()).controller();
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
         buildUi();
+        if(getSharedPreferences("settings",0).getLong("update_checked_at",0)<System.currentTimeMillis()-86400000L)checkUpdates(false);
     }
     private int dp(float value) { return Math.round(value*getResources().getDisplayMetrics().density); }
     private GradientDrawable shape(int color, int radius, int border) {
@@ -53,12 +59,13 @@ public final class MainActivity extends Activity {
             v.setPadding(0,insets.getSystemWindowInsetTop(),0,insets.getSystemWindowInsetBottom());return insets.consumeSystemWindowInsets();
         });
         setContentView(scroll);
-        LinearLayout header=row();TextView logo=text("K",25,BG,true); center(logo);logo.setBackground(shape(MINT,14,0));
+        LinearLayout header=row();logo=text("K",25,BG,true); center(logo);logo.setBackground(shape(MINT,14,0));
         header.addView(logo,new LinearLayout.LayoutParams(dp(46),dp(46)));
         LinearLayout brand=column();brand.setPadding(dp(12),0,0,0);brand.addView(text("K VPN",21,TEXT,true));gap(brand,4);brand.addView(text("A simpler way to connect",11,MUTED,false));
         header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
         TextView settings=text("☰",26,TEXT,false);center(settings);settings.setContentDescription("Settings and WARP profile");settings.setBackground(shape(CARD,14,0));
         header.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(48)));settings.setOnClickListener(v->settings());root.addView(header);
+        updateBanner=text("",13,MINT,true);updateBanner.setPadding(dp(14),dp(12),dp(14),dp(12));updateBanner.setBackground(shape(CARD,12,0));updateBanner.setVisibility(View.GONE);updateBanner.setOnClickListener(v->showUpdate(availableUpdate));root.addView(updateBanner);
         gap(root,34);
         LinearLayout chipRow=row();chipRow.setGravity(Gravity.CENTER);
         status=text("●  NOT CONNECTED",11,MUTED,true);status.setPadding(dp(16),dp(10),dp(16),dp(10)); status.setBackground(shape(CARD,24,0));chipRow.addView(status);root.addView(chipRow);
@@ -75,12 +82,13 @@ public final class MainActivity extends Activity {
         LinearLayout stats=row();download=stat(stats,"↓  DOWNLOADED"); View spacer=new View(this);stats.addView(spacer,new LinearLayout.LayoutParams(dp(12),1));upload=stat(stats,"↑  UPLOADED");root.addView(stats);gap(root,22);
         profileStatus=text("✓  Built-in Free WARP · ready",12,MUTED,false);center(profileStatus);profileStatus.setPadding(0,dp(6),0,dp(6));profileStatus.setOnClickListener(v->profileMenu());root.addView(profileStatus);
         gap(root,12);TextView footer=text("Independent WARP client · No VPS needed",10,0xFF607086,false);center(footer);root.addView(footer);
+        TextView version=text("K VPN "+BuildConfig.VERSION_NAME+" · Check for updates",12,MUTED,false);center(version);version.setPadding(0,dp(16),0,dp(6));version.setOnClickListener(v->checkUpdates(true));root.addView(version);
     }
     private TextView stat(LinearLayout parent,String label) {
         LinearLayout card=column();card.setPadding(dp(18),dp(18),dp(18),dp(18));card.setBackground(shape(CARD,18,0));card.addView(text(label,10,MUTED,true));gap(card,10);
         TextView value=text("0 B",22,TEXT,true);card.addView(value);parent.addView(card,new LinearLayout.LayoutParams(0,-2,1));return value;
     }
-    @Override protected void onResume(){super.onResume();handler.removeCallbacks(refresh);handler.post(refresh);}
+    @Override protected void onResume(){super.onResume();handler.removeCallbacks(refresh);handler.post(refresh);if(pendingInstall!=null&&getPackageManager().canRequestPackageInstalls())installPendingUpdate();}
     @Override protected void onPause(){handler.removeCallbacks(refresh);super.onPause();}
     @Override protected void onDestroy(){io.shutdown();super.onDestroy();}
     private void render() {
@@ -88,10 +96,10 @@ public final class MainActivity extends Activity {
         if(busy)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         power.state(up,busy);download.setText(bytes(vpn.rx));upload.setText(bytes(vpn.tx));
         status.setText(provisioning ? "●  CREATING PROFILE" : up ? "●  WARP VERIFIED" : vpn.status==VpnController.Status.CONNECTING ? "●  CONNECTING" : vpn.status==VpnController.Status.STOPPING ? "●  DISCONNECTING" : vpn.status==VpnController.Status.ERROR ? "●  CONNECTION FAILED" : "●  NOT CONNECTED");
-        status.setTextColor(up?MINT:MUTED);
+        status.setTextColor(up?GREEN:MUTED);logo.setBackground(shape(up?GREEN:MINT,14,0));
         title.setText(up ? "Connected.\nKeep exploring." : busy ? "Finding your\nway online." : "Your internet.\nYour connection.");
         subtitle.setText(provisioning ? "Creating a profile for this device…" : vpn.status==VpnController.Status.ERROR ? vpn.message : busy ? vpn.message : up ? "Your internet is routed through WARP." : "One tap to connect with free WARP.");
-        duration.setText(up ? "CONNECTED FOR  " + elapsed(SystemClock.elapsedRealtime()-vpn.connectedAt) : busy ? "Please keep K VPN open while connecting" : "Tap the button to get started");
+        duration.setText(up ? "CONNECTED FOR  " + elapsed(SystemClock.elapsedRealtime()-vpn.connectedAt) : busy ? vpn.store.needsDeviceProfile()?"First setup takes longer. Later connections reuse your profile.":"Please keep K VPN open while connecting" : "Tap the button to get started");
         route.setText(up||vpn.busy() ? vpn.endpoint : "Automatic route · WireGuard");
         profileStatus.setText(vpn.store.usingDefault() ? vpn.store.hasPersonalDefault()?"✓  Built-in Free WARP · personal profile":"✓  Built-in Free WARP · ready" : "✓  Imported configuration · active");
         if(up) vpn.updateStatistics();
@@ -131,7 +139,7 @@ public final class MainActivity extends Activity {
         if(code==202 && result==RESULT_OK && data!=null && data.getData()!=null)importUri(data.getData());
     }
     private void settings(){new AlertDialog.Builder(this).setTitle("K VPN settings")
-        .setItems(new String[]{"Connection profile", "Endpoint & route", "About & privacy"},(d,which)->{if(which==0)profileMenu();else if(which==1)endpointDialog();else about();}).setNegativeButton("Close",null).show();}
+        .setItems(new String[]{"Connection profile", "Endpoint & route", "Check for updates", "Why is first connection slower?", "About & privacy"},(d,which)->{if(which==0)profileMenu();else if(which==1)endpointDialog();else if(which==2)checkUpdates(true);else if(which==3)notice("First connection setup","The first connection finds a working WARP route, creates your device's personal profile, then reconnects and verifies that new profile.\n\nLater connections reuse the encrypted profile and saved endpoint, so they are faster. Timing also depends on your network.");else about();}).setNegativeButton("Close",null).show();}
     private void profileMenu(){
         if(vpn.busy()||vpn.status==VpnController.Status.CONNECTED||provisioning){notice("Disconnect first","Disconnect K VPN before changing your profile or route.");return;}
         new AlertDialog.Builder(this).setTitle(vpn.store.usingDefault()?"Built-in Free WARP · selected":"Imported configuration · selected")
@@ -182,9 +190,50 @@ public final class MainActivity extends Activity {
         }));dialog.show();
     }
     private void about(){
-        new AlertDialog.Builder(this).setTitle("K VPN · 1.1.0")
+        new AlertDialog.Builder(this).setTitle("K VPN · "+BuildConfig.VERSION_NAME)
             .setMessage("Independent Android WARP client using WireGuard. Not affiliated with Cloudflare.\n\nFree WARP is built in. Temporary shared setup routes are used only to create your device's own profile, then the app switches to that personal profile. Personal and imported profiles are encrypted with Android Keystore and excluded from backups.\n\nNo ads, analytics or developer account. Cloudflare processes VPN traffic under its own policies. Connected means an HTTPS trace confirmed WARP. Network availability can change; no country selector or always-on kill switch is promised.")
             .setPositiveButton("Done",null).setNeutralButton("Cloudflare privacy",(d,w)->open("https://www.cloudflare.com/application/privacypolicy/")).show();
+    }
+    private void checkUpdates(boolean manual){
+        if(checkingUpdate||downloadingUpdate){if(manual)notice("Update in progress","Please wait for the current update operation.");return;}
+        checkingUpdate=true;if(manual)android.widget.Toast.makeText(this,"Checking GitHub for updates…",android.widget.Toast.LENGTH_SHORT).show();
+        io.execute(()->{
+            try{AppUpdater.Release release=AppUpdater.latest();boolean newer=UpdatePolicy.compareVersions(release.version,BuildConfig.VERSION_NAME)>0;
+                getSharedPreferences("settings",0).edit().putLong("update_checked_at",System.currentTimeMillis()).apply();
+                runOnUiThread(()->{if(isFinishing()||isDestroyed())return;checkingUpdate=false;availableUpdate=newer?release:null;
+                    updateBanner.setVisibility(newer?View.VISIBLE:View.GONE);if(newer)updateBanner.setText(getString(R.string.update_available_banner,release.version));
+                    if(manual){if(newer)showUpdate(release);else notice("You're up to date","K VPN "+BuildConfig.VERSION_NAME+" is the latest stable version.");}
+                });
+            }catch(Exception error){runOnUiThread(()->{if(isFinishing()||isDestroyed())return;checkingUpdate=false;if(manual)new AlertDialog.Builder(this).setTitle("Update check unavailable").setMessage("Check your internet connection and try again. You can also download the latest APK from GitHub Releases.").setPositiveButton("GitHub Releases",(d,w)->open(AppUpdater.RELEASES)).setNegativeButton("Close",null).show();});}
+        });
+    }
+    private void showUpdate(AppUpdater.Release release){
+        if(release==null)return;
+        new AlertDialog.Builder(this).setTitle("K VPN "+release.version+" is available")
+            .setMessage("Installed: "+BuildConfig.VERSION_NAME+"\nDownload: "+String.format(Locale.US,"%.1f MB",release.size/1000000d)+"\n\nYour profiles and settings stay on this device. Android will ask you to approve installation.")
+            .setPositiveButton("Download & install",(d,w)->downloadUpdate(release)).setNeutralButton("Release notes",(d,w)->open(AppUpdater.RELEASES)).setNegativeButton("Later",null).show();
+    }
+    @SuppressWarnings("deprecation") private void downloadUpdate(AppUpdater.Release release){
+        if(downloadingUpdate)return;downloadingUpdate=true;AtomicBoolean canceled=new AtomicBoolean();
+        ProgressDialog progress=new ProgressDialog(this);progress.setTitle("Downloading K VPN update");progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);progress.setMax(100);progress.setCancelable(false);progress.setButton(DialogInterface.BUTTON_NEGATIVE,"Cancel",(d,w)->canceled.set(true));progress.show();
+        io.execute(()->{
+            try{File file=AppUpdater.download(getApplicationContext(),release,value->runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())progress.setProgress(value);}),canceled);
+                runOnUiThread(()->{if(isFinishing()||isDestroyed())return;downloadingUpdate=false;progress.dismiss();pendingInstall=file;installPendingUpdate();});
+            }catch(Exception error){runOnUiThread(()->{if(isFinishing()||isDestroyed())return;downloadingUpdate=false;progress.dismiss();if(!canceled.get())notice("Update not installed",error instanceof IOException?error.getMessage():"Could not verify this update. Try again or use GitHub Releases.");});}
+        });
+    }
+    @SuppressWarnings("deprecation") private void installPendingUpdate(){
+        if(pendingInstall==null)return;
+        if(!getPackageManager().canRequestPackageInstalls()){
+            new AlertDialog.Builder(this).setTitle("Allow K VPN updates")
+                .setMessage("Android needs your permission for K VPN to open the update installer. Enable Allow from this source on the next screen, then return here. You will still approve the update in Android's installer.")
+                .setPositiveButton("Open Android settings",(d,w)->{try{startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));}catch(ActivityNotFoundException e){notice("Settings unavailable","Open Android Settings to allow app updates from K VPN, or download the APK from GitHub Releases.");}})
+                .setNegativeButton("Later",(d,w)->pendingInstall=null).show();return;
+        }
+        File file=pendingInstall;pendingInstall=null;
+        try{AppUpdater.validateApk(this,file);Uri uri=new Uri.Builder().scheme("content").authority(getPackageName()+".updates").path("/apk").build();
+            Intent install=new Intent(Intent.ACTION_INSTALL_PACKAGE).setDataAndType(uri,"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);install.setClipData(ClipData.newRawUri("K VPN update",uri));startActivity(install);
+        }catch(Exception error){notice("Update not installed","Android could not open this verified update. Please use GitHub Releases.");}
     }
     private void open(String url){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(ActivityNotFoundException e){notice("Open in browser",url);}}
     private void notice(String title,String message){if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show();}

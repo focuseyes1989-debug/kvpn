@@ -59,7 +59,7 @@ public final class VpnController {
                 for (String candidate : endpoints) {
                     if (token != generation.get()) return;
                     if (!ConfigTools.validEndpoint(candidate)) continue;
-                    attempt++; endpoint = candidate; message = "Connecting · route " + attempt + " of " + endpoints.size();
+                    attempt++; endpoint = candidate; message = (needsPersonal?"First setup · 1/3 · finding a route ":"Connecting · route ") + attempt + " of " + endpoints.size();
                     String configText = ConfigTools.withEndpoint(original, candidate);
                     try {
                         up(protector,configText,candidate);
@@ -68,7 +68,7 @@ public final class VpnController {
                         if (token != generation.get()) { down(); return; }
                         if (trace.contains("warp=on") || trace.contains("warp=plus")) {
                             if(needsPersonal){
-                                message="Finishing your first connection…";
+                                message="First setup · 2/3 · creating your device profile…";
                                 // Public setup-only keys are never used as a user's permanent profile.
                                 // Registration travels through the verified temporary WARP tunnel.
                                 String deviceProfile;
@@ -77,7 +77,7 @@ public final class VpnController {
                                 store.savePersonalDefault(deviceProfile);
                                 original=deviceProfile;configText=deviceProfile;needsPersonal=false;
                                 if(token!=generation.get()){down();return;}
-                                down();message="Activating your personal connection…";
+                                down();message="First setup · 3/3 · verifying your personal connection…";
                                 up(protector,deviceProfile,candidate);
                                 trace=verify(token);
                                 if(token!=generation.get()){down();return;}
