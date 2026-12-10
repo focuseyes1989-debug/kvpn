@@ -42,7 +42,13 @@ public final class VpnController {
         rx = tx = connectedAt = 0; verification = ""; exitLocation = ""; exitIp = "";
         worker.execute(() -> {
             try {
-                String original = store.load();
+                String original;
+                try { original=store.load(); }
+                catch(Exception unreadable) {
+                    if(store.usingDefault() && store.hasPersonalDefault() && recoverProfile(protector,token,"188.114.98.1:500"))return;
+                    if(token!=generation.get())return;
+                    throw new IOException("Could not read the saved profile or recover it. The saved profile was kept. Try another network or import a configuration.");
+                }
                 boolean needsPersonal=store.needsDeviceProfile();
                 LinkedHashSet<String> endpoints = new LinkedHashSet<>();
                 endpoints.add(ConfigTools.endpoint(original));
@@ -57,6 +63,7 @@ public final class VpnController {
                     for(int port:ports)for(String host:hosts)endpoints.add(host+":"+port);
                     endpoints.add("engage.cloudflareclient.com:2408");
                 }
+                boolean recoveryTried=false;
                 int attempt = 0;
                 for (String candidate : endpoints) {
                     if (token != generation.get()) return;
@@ -76,7 +83,6 @@ public final class VpnController {
                                 String deviceProfile;
                                 try{deviceProfile=ConfigTools.withEndpoint(WarpApi.register(),candidate);}
                                 catch(Exception error){throw new ProvisioningException();}
-                                store.savePersonalDefault(deviceProfile);
                                 original=deviceProfile;configText=deviceProfile;needsPersonal=false;
                                 if(token!=generation.get()){down();return;}
                                 down();message="First setup · 3/3 · verifying your personal connection…";
@@ -86,20 +92,70 @@ public final class VpnController {
                                 if(!trace.contains("warp=on")&&!trace.contains("warp=plus")){down();continue;}
                                 android.util.Log.i("KVPN","Personal WARP profile activated");
                             }
-                            verification = "WARP verified"; store.save(configText);
+                            if(store.usingDefault())store.savePersonalDefault(configText);else store.save(configText);
+                            verification = "WARP verified";
                             connectedAt = SystemClock.elapsedRealtime(); status = Status.CONNECTED;
                             message = "Your WARP connection is active"; lookupExitLocation(token); updateStatistics(); return;
                         }
                     } catch (ProvisioningException error) { throw error; }
                     catch (Exception error) { android.util.Log.w("KVPN","Route attempt failed: "+error.getClass().getSimpleName()); }
                     down();
+                    // After the saved route and several alternatives fail, try one bounded repair.
+                    if(attempt>=8 && !recoveryTried && store.usingDefault() && store.hasPersonalDefault()) {
+                        recoveryTried=true;
+                        if(recoverProfile(protector,token,ConfigTools.endpoint(original)))return;
+                        if(token!=generation.get())return;
+                    }
                 }
-                throw new IOException("No working WARP route found. Try mobile data or Wi-Fi, change the endpoint, or import another WARP profile.");
+                if(!recoveryTried && store.usingDefault() && store.hasPersonalDefault()) {
+                    if(recoverProfile(protector,token,ConfigTools.endpoint(original)))return;
+                    if(token!=generation.get())return;
+                }
+                throw new IOException("No working WARP route found. Your saved profile was kept. Try mobile data or Wi-Fi, change the endpoint, or import another WARP profile.");
             } catch (Exception error) {
                 down();
                 if (token == generation.get()) { status = Status.ERROR; message = safeError(error); }
             }
         });
+    }
+    private boolean recoverProfile(android.net.VpnService protector,int token,String savedEndpoint) {
+        if(!store.recoveryAllowed()) { android.util.Log.i("KVPN","Profile recovery cooldown active"); return false; }
+        try {
+            LinkedHashSet<String> routes=new LinkedHashSet<>();
+            routes.add(savedEndpoint);routes.add("188.114.98.1:500");
+            List<String> setup=new ArrayList<>();
+            for(String candidate:routes)for(int slot=0;slot<4;slot++)setup.add(ConfigTools.withEndpoint(store.setupProfile(slot),candidate));
+            message="Recovery · checking setup routes…";
+            final String[] verifiedEndpoint={savedEndpoint};
+            boolean recovered=ProfileRecovery.recover(setup,new ProfileRecovery.Steps(){
+                public boolean active(){return token==generation.get() && status==Status.CONNECTING;}
+                public boolean verify(String config)throws Exception {
+                    if(!active())return false;
+                    down();endpoint=ConfigTools.endpoint(config);
+                    try {
+                        up(protector,config,endpoint);
+                        String trace=VpnController.this.verify(token);
+                        boolean valid=trace.contains("warp=on")||trace.contains("warp=plus");
+                        if(valid)verifiedEndpoint[0]=endpoint;
+                        return valid;
+                    }catch(Exception error){down();return false;}
+                }
+                public boolean beginRegistration(){return active() && store.beginRecoveryRegistration();}
+                public String register()throws Exception {
+                    message="Recovery · creating a new personal profile…";
+                    String replacement=ConfigTools.withEndpoint(WarpApi.register(),verifiedEndpoint[0]);
+                    message="Recovery · verifying the new profile…";
+                    return replacement;
+                }
+                public void commit(String config)throws Exception {store.savePersonalDefault(config);}
+            });
+            if(recovered && token==generation.get()) {
+                verification="WARP verified";connectedAt=SystemClock.elapsedRealtime();status=Status.CONNECTED;
+                message="Personal profile recovered";lookupExitLocation(token);updateStatistics();
+                android.util.Log.i("KVPN","Personal profile recovery verified and saved");return true;
+            }
+        }catch(Exception error){android.util.Log.w("KVPN","Profile recovery failed: "+error.getClass().getSimpleName());}
+        down();return false;
     }
     private static final class ProvisioningException extends IOException {
         ProvisioningException(){super("The setup route connected, but your device profile could not be created. Tap Connect to retry, or import your own configuration in Settings.");}

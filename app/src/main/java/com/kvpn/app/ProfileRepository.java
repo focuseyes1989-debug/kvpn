@@ -35,6 +35,19 @@ public final class ProfileRepository {
         String endpoint=preferences.getString("bootstrap_endpoint","");
         return ConfigTools.validEndpoint(endpoint)?ConfigTools.withEndpoint(text,endpoint):text;
     }
+    /** Read a public setup identity without touching either saved profile slot. */
+    public String setupProfile(int slot)throws Exception {
+        try(InputStream input=context.getAssets().open("warp-bootstrap-"+slot+".conf")) {
+            return new String(Streams.read(input,65537),StandardCharsets.UTF_8);
+        }
+    }
+    public boolean recoveryAllowed() {
+        long last=preferences.getLong("recovery_registration_at",0), now=System.currentTimeMillis();
+        return last==0 || now-last>=30*60*1000L;
+    }
+    public boolean beginRecoveryRegistration() {
+        return recoveryAllowed() && preferences.edit().putLong("recovery_registration_at",System.currentTimeMillis()).commit();
+    }
     /** Update the selected slot. Editing an initial route must never promote a public bootstrap key. */
     public synchronized void save(String config)throws Exception {
         if(!usingDefault()){imported.save(config);return;}

@@ -81,3 +81,8 @@ Release build, Android lint and 15 JVM tests passed, including country flag form
 ## 1.3.1 compact dashboard
 
 Release build and Android lint passed. The fixed 264 dp power area is replaced with remaining-height allocation, with a 136 dp minimum. Heading, gaps and cards are compact; scroll remains available for large text and short windows. Update installed successfully on the connected handset. Visual fit verification is pending phone unlock.
+
+
+## 1.4.0 automatic profile recovery
+
+Release build, Android lint and 22 JVM tests passed. Seven recovery tests cover verified replacement ordering, blocked setup network (no registration), failed replacement (old identity retained, one registration), cooldown, registration failure, cancellation during registration and cancellation before networking. Recovery is limited to saved built-in profiles; imported profiles are excluded at both entry points. Recovery uses temporary setup tunnels and never saves their keys as personal profiles. First-use identities now also wait for verification before storage. APK installed on handset; real failed-profile recovery has not been exercised on the handset (locked).

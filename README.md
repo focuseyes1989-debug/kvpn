@@ -1,14 +1,14 @@
 # K VPN
 
-Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.3.1**. Android 8.0/API 26 or newer.
+Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.4.0**. Android 8.0/API 26 or newer.
 
 Download the signed APK from [GitHub Releases](https://github.com/focuseyes1989-debug/kvpn/releases/latest).
 
-Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.3.1 fallback if the API is unavailable.
+Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.4.0 fallback if the API is unavailable.
 
 ## Ready-made use
 
-1. Install `dist/K-VPN-1.3.1.apk`.
+1. Install `dist/K-VPN-1.4.0.apk`.
 2. Tap **Connect** and accept the first-use Cloudflare terms explanation.
 3. Approve Android's VPN connection request. No `.conf` file is required.
 4. The app finds a working setup route, creates a separate WARP identity for this device over that temporary tunnel, stores it encrypted, switches to the personal identity and verifies WARP again.
@@ -114,3 +114,7 @@ See THIRD_PARTY_NOTICES.md and LICENSES for dependency attribution.
 ### VPN IP country display
 
 After connection, the app makes one HTTPS request over the VPN network to [ipwho.is](https://ipwhois.io/documentation) for the public exit IP and estimated country. The provider sees the VPN exit IP; the result is kept in memory and is hidden on disconnect. Flags are generated offline. Lookup failure does not interrupt the VPN. IP country estimates may differ from other websites and do not identify the physical WARP server.
+
+### Automatic built-in profile recovery
+
+On Connect, after eight failed route attempts (or after all routes when fewer are enabled), a saved built-in profile gets one recovery attempt. Unreadable built-in profiles also enter recovery. The app tries the four bundled setup identities on the saved endpoint and known fallback, registers at most one new personal identity only after setup WARP verification, verifies the new tunnel, and then atomically saves it. Failures/cancellation preserve the previous stored identity. Registration attempts have a persistent 30-minute cooldown. Imported profiles are never automatically replaced. Recovery requires an accessible setup route and registration API; it cannot overcome a network that blocks all WARP traffic. No continuous background profile regeneration is performed.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+
+- Automatically recover failing or unreadable built-in personal profiles when connecting.
+- Verify a setup tunnel, create at most one replacement, verify its tunnel and save only after success.
+- Keep saved profiles on failure or cancellation; never automatically replace imported configurations.
+- Persist a 30-minute cooldown between recovery registration attempts.
+- Save first-use identities only after their own connection is verified.
+
 ## 1.3.1
 
 - Compact the phone dashboard with a single-line heading and smaller card spacing.
