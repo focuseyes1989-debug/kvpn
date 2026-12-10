@@ -76,3 +76,8 @@ Both outer circles are now drawn only while disconnected or connecting. The gree
 ## 1.3.0 exit IP country
 
 Release build, Android lint and 15 JVM tests passed, including country flag formatting and invalid country rejection. The country request is bound to an Android VPN Network, uses HTTPS, is time limited and cannot delay the connected state. Generation guards discard stale results after disconnect or reconnect; disconnected UI hides location. No current handset visual/network check: USB device absent.
+
+
+## 1.3.1 compact dashboard
+
+Release build and Android lint passed. The fixed 264 dp power area is replaced with remaining-height allocation, with a 136 dp minimum. Heading, gaps and cards are compact; scroll remains available for large text and short windows. Update installed successfully on the connected handset. Visual fit verification is pending phone unlock.

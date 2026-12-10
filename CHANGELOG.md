@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1
+
+- Compact the phone dashboard with a single-line heading and smaller card spacing.
+- Size the power control to the available height so status, country/IP, statistics and update access fit together.
+- Retain scrolling as an accessibility fallback for unusually large fonts or short windows.
+
 ## 1.3.0
 
 - Show the VPN public IP, estimated country and country flag after connecting.

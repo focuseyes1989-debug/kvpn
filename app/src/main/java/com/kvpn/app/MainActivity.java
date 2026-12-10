@@ -54,7 +54,7 @@ public final class MainActivity extends Activity {
     private void center(TextView t) { t.setGravity(Gravity.CENTER); }
     private void buildUi() {
         ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true);scroll.setBackgroundColor(BG); scroll.setClipToPadding(false);
-        LinearLayout root=column();root.setPadding(dp(24),dp(18),dp(24),dp(20));scroll.addView(root);
+        LinearLayout root=column();root.setPadding(dp(20),dp(10),dp(20),dp(8));scroll.addView(root);
         scroll.setOnApplyWindowInsetsListener((v,insets)->{
             v.setPadding(0,insets.getSystemWindowInsetTop(),0,insets.getSystemWindowInsetBottom());return insets.consumeSystemWindowInsets();
         });
@@ -66,28 +66,28 @@ public final class MainActivity extends Activity {
         TextView settings=text("☰",26,TEXT,false);center(settings);settings.setContentDescription("Settings and WARP profile");settings.setBackground(shape(CARD,14,0));
         header.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(48)));settings.setOnClickListener(v->settings());root.addView(header);
         updateBanner=text("",13,MINT,true);updateBanner.setPadding(dp(14),dp(12),dp(14),dp(12));updateBanner.setBackground(shape(CARD,12,0));updateBanner.setVisibility(View.GONE);updateBanner.setOnClickListener(v->showUpdate(availableUpdate));root.addView(updateBanner);
-        gap(root,34);
+        gap(root,14);
         LinearLayout chipRow=row();chipRow.setGravity(Gravity.CENTER);
         status=text("●  NOT CONNECTED",11,MUTED,true);status.setPadding(dp(16),dp(10),dp(16),dp(10)); status.setBackground(shape(CARD,24,0));chipRow.addView(status);root.addView(chipRow);
-        gap(root,22);
-        title=text("Your internet.\nYour connection.",32,TEXT,true);center(title);title.setLineSpacing(dp(2),1);root.addView(title);
-        gap(root,12);subtitle=text("One tap to connect with free WARP.",14,MUTED,false);center(subtitle);subtitle.setLineSpacing(dp(4),1);root.addView(subtitle);
-        power=new PowerView(this);root.addView(power,new LinearLayout.LayoutParams(-1,dp(264)));power.setOnClickListener(v->toggle());
-        exitLocation=text("",14,GREEN,true);center(exitLocation);exitLocation.setPadding(0,0,0,dp(16));exitLocation.setVisibility(View.GONE);root.addView(exitLocation);
-        duration=text("Tap the button to get started",13,MUTED,false);center(duration);root.addView(duration);gap(root,26);
-        LinearLayout connection=row();connection.setPadding(dp(18),dp(18),dp(16),dp(18));connection.setBackground(shape(CARD,20,0xFF23303D));
+        gap(root,10);
+        title=text("Your connection.",24,TEXT,true);center(title);title.setLineSpacing(0,1);root.addView(title);
+        gap(root,6);subtitle=text("One tap to connect with free WARP.",14,MUTED,false);center(subtitle);subtitle.setLineSpacing(dp(1),1);root.addView(subtitle);
+        power=new PowerView(this);power.setMinimumHeight(dp(136));root.addView(power,new LinearLayout.LayoutParams(-1,0,1));power.setOnClickListener(v->toggle());
+        exitLocation=text("",12,GREEN,true);center(exitLocation);exitLocation.setPadding(0,0,0,dp(8));exitLocation.setVisibility(View.GONE);root.addView(exitLocation);
+        duration=text("Tap to connect",12,MUTED,false);center(duration);root.addView(duration);gap(root,12);
+        LinearLayout connection=row();connection.setPadding(dp(14),dp(12),dp(14),dp(12));connection.setBackground(shape(CARD,20,0xFF23303D));
         TextView network=text("↗",28,MINT,true);connection.addView(network,new LinearLayout.LayoutParams(dp(38),-2));
-        LinearLayout networkCopy=column();networkCopy.addView(text("WARP network",15,TEXT,true));gap(networkCopy,7);route=text("Automatic route · WireGuard",11,MUTED,false);networkCopy.addView(route);
+        LinearLayout networkCopy=column();networkCopy.addView(text("WARP network",15,TEXT,true));gap(networkCopy,4);route=text("Automatic route · WireGuard",11,MUTED,false);networkCopy.addView(route);
         connection.addView(networkCopy,new LinearLayout.LayoutParams(0,-2,1));TextView free=text("FREE",10,MINT,true);free.setPadding(dp(9),dp(6),dp(9),dp(6));free.setBackground(shape(0xFF263524,8,0));connection.addView(free);
-        connection.setContentDescription("WARP profile and endpoint settings");connection.setOnClickListener(v->profileMenu());root.addView(connection);gap(root,12);
-        LinearLayout stats=row();download=stat(stats,"↓  DOWNLOADED"); View spacer=new View(this);stats.addView(spacer,new LinearLayout.LayoutParams(dp(12),1));upload=stat(stats,"↑  UPLOADED");root.addView(stats);gap(root,22);
+        connection.setContentDescription("WARP profile and endpoint settings");connection.setOnClickListener(v->profileMenu());root.addView(connection);gap(root,8);
+        LinearLayout stats=row();download=stat(stats,"↓  DOWNLOADED"); View spacer=new View(this);stats.addView(spacer,new LinearLayout.LayoutParams(dp(12),1));upload=stat(stats,"↑  UPLOADED");root.addView(stats);gap(root,10);
         profileStatus=text("✓  Built-in Free WARP · ready",12,MUTED,false);center(profileStatus);profileStatus.setPadding(0,dp(6),0,dp(6));profileStatus.setOnClickListener(v->profileMenu());root.addView(profileStatus);
-        gap(root,12);TextView footer=text("Independent WARP client · No VPS needed",10,0xFF607086,false);center(footer);root.addView(footer);
-        TextView version=text("K VPN "+BuildConfig.VERSION_NAME+" · Check for updates",12,MUTED,false);center(version);version.setPadding(0,dp(16),0,dp(6));version.setOnClickListener(v->checkUpdates(true));root.addView(version);
+        
+        TextView version=text("K VPN "+BuildConfig.VERSION_NAME+" · Check for updates",12,MUTED,false);center(version);version.setPadding(0,dp(10),0,dp(10));version.setMinHeight(dp(48));version.setOnClickListener(v->checkUpdates(true));root.addView(version);
     }
     private TextView stat(LinearLayout parent,String label) {
-        LinearLayout card=column();card.setPadding(dp(18),dp(18),dp(18),dp(18));card.setBackground(shape(CARD,18,0));card.addView(text(label,10,MUTED,true));gap(card,10);
-        TextView value=text("0 B",22,TEXT,true);card.addView(value);parent.addView(card,new LinearLayout.LayoutParams(0,-2,1));return value;
+        LinearLayout card=column();card.setPadding(dp(14),dp(12),dp(14),dp(12));card.setBackground(shape(CARD,18,0));card.addView(text(label,10,MUTED,true));gap(card,6);
+        TextView value=text("0 B",20,TEXT,true);card.addView(value);parent.addView(card,new LinearLayout.LayoutParams(0,-2,1));return value;
     }
     @Override protected void onResume(){super.onResume();handler.removeCallbacks(refresh);handler.post(refresh);if(pendingInstall!=null&&getPackageManager().canRequestPackageInstalls())installPendingUpdate();}
     @Override protected void onPause(){handler.removeCallbacks(refresh);super.onPause();}
@@ -100,9 +100,9 @@ public final class MainActivity extends Activity {
         power.state(up,busy);download.setText(bytes(vpn.rx));upload.setText(bytes(vpn.tx));
         status.setText(provisioning ? "●  CREATING PROFILE" : up ? "●  WARP VERIFIED" : vpn.status==VpnController.Status.CONNECTING ? "●  CONNECTING" : vpn.status==VpnController.Status.STOPPING ? "●  DISCONNECTING" : vpn.status==VpnController.Status.ERROR ? "●  CONNECTION FAILED" : "●  NOT CONNECTED");
         status.setTextColor(up?GREEN:MUTED);logo.setBackground(shape(up?GREEN:MINT,14,0));
-        title.setText(up ? "Connected.\nKeep exploring." : busy ? "Finding your\nway online." : "Your internet.\nYour connection.");
+        title.setText(up ? "Connected" : busy ? "Connecting…" : "Your connection.");
         subtitle.setText(provisioning ? "Creating a profile for this device…" : vpn.status==VpnController.Status.ERROR ? vpn.message : busy ? vpn.message : up ? "Your internet is routed through WARP." : "One tap to connect with free WARP.");
-        duration.setText(up ? "CONNECTED FOR  " + elapsed(SystemClock.elapsedRealtime()-vpn.connectedAt) : busy ? vpn.store.needsDeviceProfile()?"First setup takes longer. Later connections reuse your profile.":"Please keep K VPN open while connecting" : "Tap the button to get started");
+        duration.setText(up ? "CONNECTED FOR  " + elapsed(SystemClock.elapsedRealtime()-vpn.connectedAt) : busy ? vpn.store.needsDeviceProfile()?"First setup takes longer. Later connections reuse your profile.":"Keep K VPN open while connecting" : "Tap to connect");
         route.setText(up||vpn.busy() ? vpn.endpoint : "Automatic route · WireGuard");
         profileStatus.setText(vpn.store.usingDefault() ? vpn.store.hasPersonalDefault()?"✓  Built-in Free WARP · personal profile":"✓  Built-in Free WARP · ready" : "✓  Imported configuration · active");
         if(up) vpn.updateStatistics();
