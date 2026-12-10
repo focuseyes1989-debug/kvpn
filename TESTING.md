@@ -86,3 +86,10 @@ Release build and Android lint passed. The fixed 264 dp power area is replaced w
 ## 1.4.0 automatic profile recovery
 
 Release build, Android lint and 22 JVM tests passed. Seven recovery tests cover verified replacement ordering, blocked setup network (no registration), failed replacement (old identity retained, one registration), cooldown, registration failure, cancellation during registration and cancellation before networking. Recovery is limited to saved built-in profiles; imported profiles are excluded at both entry points. Recovery uses temporary setup tunnels and never saves their keys as personal profiles. First-use identities now also wait for verification before storage. APK installed on handset; real failed-profile recovery has not been exercised on the handset (locked).
+
+
+### Physical handset recovery verification (2026-12-10)
+
+A temporary signed QA build simulated failure of the first eight saved-profile verifications in memory, leaving stored profile data untouched. The production recovery path then used real WARP setup tunnels, real registration and real replacement-tunnel HTTPS verification. At handset log time 16:16:37.423, KVPN recorded `Personal profile recovery verified and saved`. A screenshot captured WARP VERIFIED, the saved endpoint 188.114.98.1:500, country/flag/public IP, and increasing transfer counters, with the entire dashboard visible without scrolling. The initial attempt was canceled; the second completed successfully. This validates recovery after simulated failure, not natural provider revocation.
+
+The QA APK was replaced with the unchanged public v1.4.0 release APK using install -r (Success), retaining the recovered profile. Release SHA-256: e6f4129a5021b6ca347997deeedd70a17ffb91014c3e6cca2abd6b5dbaa2a3d5. No QA code is committed or published. A normal reconnect after restoring the production APK still requires the user's Connect tap.
