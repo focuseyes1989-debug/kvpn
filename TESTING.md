@@ -98,3 +98,8 @@ The QA APK was replaced with the unchanged public v1.4.0 release APK using insta
 ## 1.5.0 light/dark appearance
 
 Release build, Android lint and all 22 existing JVM tests passed. Light navigation-bar theme resources are qualified for API 27+, retaining API 26 support. Default preference is light, and theme recreation preserves the application-scoped VPN controller. Signed update installed on the handset. Handset visual verification of both themes awaits unlock.
+
+
+## 1.5.1 button-edge loading ring
+
+Release build and Android lint passed. Removed both outside circles; loading now draws a rotating blue gradient at the same radius as the button border, with a 3 dp stroke. Idle/connected retain their normal border; connected green and both themes remain supported. Signed update installed successfully. Handset is locked, so visual verification has not been repeated.

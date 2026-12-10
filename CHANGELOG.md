@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.1
+
+- Remove the separate rings outside the power button in every state.
+- Place the rotating blue loading ring directly on the button border.
+- Use blue loading accents in both themes, while connected stays green.
+
 ## 1.5.0
 
 - Default to a native Android light theme with optional dark mode.
