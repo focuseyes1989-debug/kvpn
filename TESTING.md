@@ -57,3 +57,12 @@ The user clarified that PC and phone Wi-Fi were different. In 1.0.4, expanding f
 The bootstrap pool is intended for temporary setup and is not a high-concurrency provisioning service. Fresh registration depends on Cloudflare's unofficial API and a reachable setup route. WARP endpoint filtering, revocation, concurrent bootstrap use or upstream rate limits may prevent setup. Retry or optional personal WARP config import remain available.
 
 Personal/imported runtime profiles and release signing material are excluded from the source ZIP and APK. Dedicated public setup assets are intentionally included. Imported configs remain WARP WireGuard configs; arbitrary other VPN providers, MASQUE and Amnezia are not supported.
+
+## Completed handset update integration — 1.2.0
+
+- An update-flow QA installation with old metadata (code 6 / name 1.1.0), signed by the normal release key, checked the live stable release feed and offered v1.2.0.
+- The user selected Download & install. The app downloaded and validated the public release APK.
+- Activity logs confirmed Android's per-source installation settings were opened by K VPN, then ACTION_INSTALL_PACKAGE was launched by K VPN with content://com.kvpn.app.updates/ and a temporary read grant.
+- The user approved Android's installer. PackageManager then reported code 7 / name 1.2.0 installed by the system package installer, rather than an ADB replacement.
+- The personal profile was still present after the update; no new .conf import was requested.
+- This completes the real in-app download-to-installer update test. The temporary QA build is not distributed; the public release asset is code 7 / version 1.2.0.
