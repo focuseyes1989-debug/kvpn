@@ -112,4 +112,9 @@ Release build, Android lint, APK signature and alignment checks passed. Handset 
 
 ## 1.5.3 stable circular button
 
-Release build, Android lint and 24 JVM tests passed. Geometry tests cover the 92 dp radius cap at different display densities, narrow widths, center/edge hits, outside hits and bounding-box corner rejection. Android touch handling rejects outside ACTION_DOWN and cancels pointer moves/releases outside the same visible circle. Native performClick remains available for keyboard and accessibility. Country/IP space is reserved while disconnected; headline/subtitle/time labels retain consistent minimum heights. Signed update installed on handset; end-to-end handset touch checks are not yet verified.
+Release build, Android lint and 24 JVM tests passed. Geometry tests cover the 92 dp radius cap at different display densities, narrow widths, center/edge hits, outside hits and bounding-box corner rejection. Android touch handling rejects outside ACTION_DOWN and cancels pointer moves/releases outside the same visible circle. Native performClick remains available for keyboard and accessibility. Country/IP space is reserved while disconnected; headline/subtitle/time labels retain consistent minimum heights. Signed update installed on handset; the user confirmed that the corrected button interaction works.
+
+
+## 1.5.4 raised button surface
+
+Release build and Android lint passed. Signed update installed on handset, and a screenshot verified dark-theme idle surface shading, upper highlight and soft shadow. Fixed circle geometry and hit-testing remain unchanged from 1.5.3, whose interaction the user confirmed works. Surface gradients are cached between animation frames and invalidated on state/theme/size changes. Live connection verification was not repeated for this visual-only change.

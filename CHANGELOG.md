@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.4
+
+- Add a raised 3D power button with directional surface shading, upper highlight and soft shadow.
+- Preserve the fixed 184 dp diameter, circular hit area and red/blue/green states.
+
 ## 1.5.3
 
 - Use the same smaller 184 dp power button diameter in idle, connecting and connected states (clamped on narrow windows).

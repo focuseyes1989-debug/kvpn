@@ -16,13 +16,17 @@ public final class PowerView extends View {
     private final Matrix rotation=new Matrix();
     private SweepGradient spinner;
     private float spinnerRadius;
+    private LinearGradient surfaceShader;
+    private boolean surfaceBusy,surfaceConnected;
+    private float surfaceRadius;
     private static final int GREEN=0xFF39E58C;
     public PowerView(Context context) { super(context); setLayerType(View.LAYER_TYPE_SOFTWARE, null); setFocusable(true); setClickable(true); }
-    public void theme(boolean dark){this.dark=dark;glow=null;spinner=null;invalidate();}
+    public void theme(boolean dark){this.dark=dark;glow=null;spinner=null;surfaceShader=null;invalidate();}
     public void state(boolean connected, boolean busy) {
         this.connected = connected; this.busy = busy;
         setContentDescription(busy ? "Connecting. Tap to cancel" : connected ? "Disconnect VPN" : "Connect VPN"); invalidate();
     }
+    @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);glow=null;spinner=null;surfaceShader=null;}
     private float buttonRadius(){return PowerButtonGeometry.radius(getWidth(),getResources().getDisplayMetrics().density);}
     private boolean inside(float x,float y){return PowerButtonGeometry.contains(x-getWidth()/2f,y-getHeight()/2f,buttonRadius());}
     @Override public boolean onTouchEvent(MotionEvent event){
@@ -44,8 +48,22 @@ public final class PowerView extends View {
         paint.setShader(glow);
         canvas.drawCircle(cx, cy, r*1.6f, paint); paint.setShader(null);
         paint.setStrokeCap(Paint.Cap.ROUND);
-        paint.setStyle(Paint.Style.FILL); paint.setColor(busy?(dark?0xFF14253E:0xFFE9F1FF):dark?(connected?0xFF102D21:0xFF321D26):(connected?0xFFE3F4E9:0xFFFFEBEE));
-        canvas.drawCircle(cx, cy, r, paint);
+        // Raised surface: soft contact shadow, directional shading and a fine upper highlight.
+        float density=getResources().getDisplayMetrics().density;
+        if(surfaceShader==null || surfaceBusy!=busy || surfaceConnected!=connected || surfaceRadius!=r){
+            int[] surface=dark
+                    ? busy?new int[]{0xFF254465,0xFF14253E,0xFF0C1829}:connected?new int[]{0xFF1D5139,0xFF102D21,0xFF091A14}:new int[]{0xFF54313C,0xFF321D26,0xFF211219}
+                    : busy?new int[]{0xFFF4F8FF,0xFFE0EAFF,0xFFB6CDF5}:connected?new int[]{0xFFF1FFF5,0xFFDDF3E6,0xFFA5CDB7}:new int[]{0xFFFFF5F6,0xFFFFE3E8,0xFFE6B7C1};
+            surfaceShader=new LinearGradient(cx,cy-r,cx,cy+r,surface,new float[]{0,.48f,1},Shader.TileMode.CLAMP);
+            surfaceBusy=busy;surfaceConnected=connected;surfaceRadius=r;
+        }
+        paint.setStyle(Paint.Style.FILL);paint.setColor(dark?0xFF14202B:0xFFE4E9EF);
+        paint.setShadowLayer(9*density,0,6*density,dark?0x90000000:0x40344050);
+        canvas.drawCircle(cx,cy,r,paint);paint.clearShadowLayer();
+        paint.setShader(surfaceShader);canvas.drawCircle(cx,cy,r,paint);paint.setShader(null);
+        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.5f*density);paint.setColor(dark?0x55FFFFFF:0xD9FFFFFF);
+        float inset=3*density;
+        canvas.drawArc(cx-r+inset,cy-r+inset,cx+r-inset,cy+r-inset,205,130,false,paint);
         paint.setStyle(Paint.Style.STROKE); paint.setColor(accent);
         paint.setStrokeWidth((busy?3f:1.2f)*getResources().getDisplayMetrics().density);
         // The loading ring follows the button's own edge; no separate outer rings.
