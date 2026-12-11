@@ -15,6 +15,19 @@
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
+  <Style x:Key="NetworkCardButton" TargetType="Button">
+   <Setter Property="Background" Value="{DynamicResource Card}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="16,12"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="14" Padding="{TemplateBinding Padding}" BorderThickness="1" BorderBrush="Transparent"><ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/></Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource IconHover}"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource IconPressed}"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource Muted}"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
  </Window.Resources>
  <Grid Margin="28,20"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -22,7 +35,14 @@
   <StackPanel Grid.Row="1" Margin="0,22,0,0"><Button x:Name="UpdateBanner" Visibility="Collapsed" FontSize="12" Margin="0,0,0,10" Click="UpdatesClick"/><Border Background="{DynamicResource Card}" CornerRadius="18" Padding="14,8" HorizontalAlignment="Center"><TextBlock x:Name="StatusLabel" Text="●  NOT CONNECTED" FontSize="12" Foreground="#B54752"/></Border><TextBlock x:Name="Heading" Text="Your connection." FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,14,0,4"/><TextBlock x:Name="MessageLabel" Text="One tap to connect with free WARP." TextAlignment="Center" TextWrapping="Wrap" MinHeight="44" Foreground="{DynamicResource Muted}"/></StackPanel>
   <local:PowerButton x:Name="Power" Grid.Row="2" Width="184" Height="184" HorizontalAlignment="Center" VerticalAlignment="Center" Click="PowerClick" AutomationProperties.Name="Connect VPN"/>
   <StackPanel Grid.Row="3"><TextBlock x:Name="LocationLabel" MinHeight="44" TextAlignment="Center" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/><TextBlock x:Name="DurationLabel" Text="Tap to connect" HorizontalAlignment="Center" FontSize="12" Margin="0,4,0,12" Foreground="{DynamicResource Muted}"/></StackPanel>
-  <Button Click="NetworkClick" ToolTip="Choose WARP or a free VPN country" AutomationProperties.Name="Choose VPN mode and country" Grid.Row="4" Padding="0"><Border Background="{DynamicResource Card}" CornerRadius="18" Padding="18,14"><DockPanel><Image x:Name="SelectedFlag" Width="24" Height="18" Margin="0,0,10,0" DockPanel.Dock="Left" Visibility="Collapsed"/><TextBlock Text="FREE" DockPanel.Dock="Right" Foreground="#168255" FontSize="11" VerticalAlignment="Center"/><StackPanel><TextBlock x:Name="NetworkLabel" Text="WARP network" FontWeight="SemiBold" FontSize="15"/><TextBlock x:Name="RouteLabel" Text="Automatic route · WireGuard" FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,5,0,0"/></StackPanel></DockPanel></Border></Button>
-  <StackPanel Grid.Row="5" Margin="0,12,0,0"><TextBlock x:Name="ProfileLabel" Text="Built-in Free WARP · personal profile" FontSize="12" TextAlignment="Center" Foreground="{DynamicResource Muted}"/><Button x:Name="UpdateButton" Content="Check for updates" HorizontalAlignment="Center" Margin="0,10,0,0" FontSize="11" Click="UpdatesClick"/></StackPanel>
+  <Button Click="NetworkClick" Style="{StaticResource NetworkCardButton}" ToolTip="Choose VPN mode and country" ToolTipService.InitialShowDelay="1200" AutomationProperties.Name="Choose VPN mode and country" Grid.Row="4">
+   <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <Image x:Name="SelectedFlag" Width="24" Height="18" Margin="0,0,10,0" Visibility="Collapsed"/>
+    <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock x:Name="NetworkLabel" Text="WARP network" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="RouteLabel" Text="Automatic route · WireGuard" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/></StackPanel>
+    <Border Grid.Column="2" CornerRadius="6" Padding="7,3" Margin="10,0,12,0" VerticalAlignment="Center" Background="{DynamicResource BadgeBg}"><TextBlock Text="FREE" Foreground="{DynamicResource BadgeInk}" FontSize="10" FontWeight="SemiBold"/></Border>
+    <TextBlock Grid.Column="3" Text="›" FontSize="21" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+   </Grid>
+  </Button>
+  <StackPanel Grid.Row="5" Margin="0,8,0,0"><TextBlock x:Name="ProfileLabel" Text="Built-in WARP · personal profile" FontSize="11" TextAlignment="Center" Foreground="{DynamicResource Muted}"/><Button x:Name="UpdateButton" Style="{StaticResource NetworkCardButton}" Background="Transparent" HorizontalAlignment="Center" Padding="10,5" Margin="0,3,0,0" FontSize="10" Foreground="{DynamicResource Muted}" Click="UpdatesClick" AutomationProperties.Name="Check for updates"/></StackPanel>
  </Grid>
 </Window>

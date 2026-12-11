@@ -1,5 +1,11 @@
 # Changelog
 
+## Windows 1.2.3
+
+- Compact network card and country picker with rounded rows, aligned flags and server counts.
+- Show an animated loading indicator while fetching countries; cancel the request when the dialog closes.
+- Use theme-aware card, text, FREE badge, loading and action colors in light and dark modes.
+
 ## Windows 1.2.2
 
 - Show the green K system-tray icon only while Connected; use gray for disconnected, connecting and failed states.
