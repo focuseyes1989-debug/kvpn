@@ -6,14 +6,15 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 namespace KVpn.Windows;
 public sealed class NetworkDialog:Window {
-    public bool Free {get;private set;}public string Country {get;private set;}
-    readonly ListBox list;readonly TextBlock status;readonly Button choose;readonly FrameworkElement loading;
+    public bool Free {get;private set;}public bool Automatic {get;private set;}public string Country {get;private set;}
+    readonly ListBox list;readonly TextBlock status;readonly FrameworkElement loading;
     readonly CancellationTokenSource cancellation=new();
+    bool refreshing,populating;string selected;
     public NetworkDialog(MainWindow owner,Preferences prefs){
         Owner=owner;Title="Choose network";Width=370;Height=510;MinWidth=340;MinHeight=420;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;ShowInTaskbar=false;
         Background=(Brush)owner.Resources["Bg"];Foreground=(Brush)owner.Resources["Ink"];
-        FontFamily=new FontFamily("Segoe UI");FontSize=13;Country=prefs.FreeCountry;
+        FontFamily=new FontFamily("Segoe UI");FontSize=13;Country=prefs.FreeCountry;selected=prefs.FreeAuto?"AUTO":Country;
         Resources.MergedDictionaries.Add(owner.Resources);
         var root=(Grid)XamlReader.Parse("""
 <Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Margin="18,16">
@@ -35,33 +36,52 @@ public sealed class NetworkDialog:Window {
    </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
   </Style>
  </Grid.Resources>
- <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+ <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
  <Button x:Name="Warp" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Use WARP automatic location"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="WARP" FontWeight="SemiBold" FontSize="14"/><TextBlock Text="Automatic location" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,3,0,0"/></StackPanel><TextBlock Grid.Column="1" Text="›" FontSize="22" VerticalAlignment="Center" Margin="100,0,0,0"/></Grid></Button>
  <StackPanel Grid.Row="1" Margin="1,16,1,10"><TextBlock Text="Free VPN" FontSize="17" FontWeight="SemiBold"/><TextBlock x:Name="Status" Text="Finding available countries…" FontSize="11" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"/></StackPanel>
  <Border Grid.Row="2" Background="{DynamicResource Card}" CornerRadius="12" Padding="3"><Grid>
   <ListBox x:Name="Countries" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Available countries"/>
   <StackPanel x:Name="Loading" VerticalAlignment="Center" HorizontalAlignment="Center" Width="180"><TextBlock Text="Loading countries" HorizontalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12"/><ProgressBar IsIndeterminate="True" Height="3" Margin="10,12,10,0" Foreground="{DynamicResource Action}" Background="{DynamicResource Bg}" BorderThickness="0"/></StackPanel>
  </Grid></Border>
- <TextBlock Grid.Row="3" Text="Volunteer servers · availability varies. Connection logs are retained. Location is approximate." Foreground="{DynamicResource Muted}" FontSize="10" TextWrapping="Wrap" Margin="2,10,2,10"/>
- <Button Grid.Row="4" x:Name="Choose" Content="Choose a country" Background="{DynamicResource Action}" Foreground="{DynamicResource ActionInk}" IsEnabled="False"/>
 </Grid>
 """);
-        Content=root;list=(ListBox)root.FindName("Countries");status=(TextBlock)root.FindName("Status");choose=(Button)root.FindName("Choose");loading=(FrameworkElement)root.FindName("Loading");
+        Content=root;list=(ListBox)root.FindName("Countries");status=(TextBlock)root.FindName("Status");loading=(FrameworkElement)root.FindName("Loading");
         ((Button)root.FindName("Warp")).Click+=(_,_)=>{Free=false;DialogResult=true;};
-        choose.Click+=(_,_)=>{if(list.SelectedItem is ListBoxItem item){Free=true;Country=(string)item.Tag;DialogResult=true;}};
-        list.SelectionChanged+=(_,_)=>{choose.IsEnabled=list.SelectedItem!=null;choose.Content=list.SelectedItem is ListBoxItem item?"Use "+new RegionInfo((string)item.Tag).EnglishName:"Choose a country";};
+        list.SelectionChanged+=(_,_)=>{if(!populating&&list.SelectedItem is ListBoxItem item)selected=(string)item.Tag;};
+        list.PreviewMouseLeftButtonUp+=(_,e)=>{if(e.OriginalSource is DependencyObject target&&ItemsControl.ContainerFromElement(list,target) is ListBoxItem item)CommitSelection(item);};
+        list.KeyDown+=(_,e)=>{if(e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space&&list.SelectedItem is ListBoxItem item){e.Handled=true;CommitSelection(item);}};
+        status.Cursor=System.Windows.Input.Cursors.Hand;status.ToolTip="Direct TCP samples do not measure VPN download speed. Click to test again.";status.MouseLeftButtonUp+=async(_,_)=>await Refresh();
         Loaded+=async(_,_)=>await Refresh();Closed+=(_,_)=>cancellation.Cancel();
     }
     public static Image? Flag(string code){try{return new Image{Source=new BitmapImage(new Uri("pack://application:,,,/Assets/Flags/"+code.ToLowerInvariant()+".png")),Width=24,Height=18,Margin=new Thickness(0,0,10,0)};}catch{return null;}}
-    async Task Refresh(){try{
-        var servers=await GateDirectory.Fetch(cancellation.Token);if(!IsVisible)return;
-        foreach(var group in servers.GroupBy(x=>x.Country).OrderBy(x=>new RegionInfo(x.Key).EnglishName)){
+    void CommitSelection(ListBoxItem item){
+        if(!IsVisible||populating)return;Free=true;Automatic=(string)item.Tag=="AUTO";if(!Automatic)Country=(string)item.Tag;DialogResult=true;
+    }
+    void Populate(IReadOnlyList<GateServer> servers,GateQualityResult? quality){
+        populating=true;
+        try{
+        if(list.SelectedItem is ListBoxItem current)selected=(string)current.Tag;
+        list.Items.Clear();list.Items.Add(new ListBoxItem{Tag="AUTO",Content=new TextBlock{Text="⚡ Auto · Best available",FontWeight=FontWeights.SemiBold}});
+        var groups=servers.GroupBy(x=>x.Country).OrderBy(group=>quality?.Best(group.Key,servers)??long.MaxValue).ThenBy(group=>new RegionInfo(group.Key).EnglishName);
+        foreach(var group in groups){
             var row=new DockPanel{LastChildFill=true};var flag=Flag(group.Key);if(flag!=null){DockPanel.SetDock(flag,Dock.Left);row.Children.Add(flag);}
-            int count=group.Count();var countLabel=new TextBlock{Text=count+" "+(count==1?"server":"servers"),FontSize=11,Foreground=(Brush)Resources["Muted"],VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(countLabel,Dock.Right);row.Children.Add(countLabel);
+            int count=group.Count();var counts=new TextBlock{Text=(quality?.Label(group.Key,servers)??"Testing TCP…")+"\n"+count+" "+(count==1?"server":"servers"),TextAlignment=TextAlignment.Right,FontSize=10,Foreground=(Brush)Resources["Muted"],VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(counts,Dock.Right);row.Children.Add(counts);
             row.Children.Add(new TextBlock{Text=new RegionInfo(group.Key).EnglishName,FontWeight=FontWeights.Medium,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,Margin=new Thickness(0,0,8,0)});
-            var item=new ListBoxItem{Content=row,Tag=group.Key};list.Items.Add(item);if(group.Key==Country)list.SelectedItem=item;
+            list.Items.Add(new ListBoxItem{Content=row,Tag=group.Key});
         }
-        status.Text=servers.Count>0?list.Items.Count+" countries · select one below":"No servers available. You can still use WARP.";
-    }catch(OperationCanceledException){}catch{if(IsVisible)status.Text="Countries unavailable. Reopen to retry or use WARP.";}
-    finally{loading.Visibility=Visibility.Collapsed;}}
+        foreach(ListBoxItem item in list.Items)if((string)item.Tag==selected){list.SelectedItem=item;break;}
+        }finally{populating=false;}
+    }
+    async Task Refresh(){
+        if(refreshing)return;refreshing=true;loading.Visibility=Visibility.Visible;status.Text="Loading directory…";
+        try{
+            var directory=await GateDirectory.Load(cancellation.Token);if(!IsVisible)return;
+            Populate(directory.Servers,null);loading.Visibility=Visibility.Collapsed;status.Text="Testing TCP · "+directory.Source;
+            var quality=await GateQuality.Scan(directory.Servers,null,cancellation.Token);if(!IsVisible)return;Populate(directory.Servers,quality);
+            string? best=directory.Servers.Select(s=>s.Country).Distinct().OrderBy(code=>quality.Best(code,directory.Servers)).FirstOrDefault();
+            string summary=best!=null&&quality.Best(best,directory.Servers)!=long.MaxValue?"Fastest TCP: "+new RegionInfo(best).EnglishName:"No TCP result · directory ranking";
+            status.Text=summary+" · "+quality.CheckedAt.ToString("HH:mm")+" · Tap to retest";
+        }catch(OperationCanceledException){}catch{if(IsVisible)status.Text="Countries unavailable. Tap to retry or use WARP.";}
+        finally{loading.Visibility=Visibility.Collapsed;refreshing=false;}
+    }
 }

@@ -25,7 +25,21 @@ public sealed record GateServer(string Ip,string Country,long Score,string Confi
     internal static bool IsPublicIp(string value){if(!IPAddress.TryParse(value,out var ip)||ip.AddressFamily!=System.Net.Sockets.AddressFamily.InterNetwork)return false;var b=ip.GetAddressBytes();return b[0]!=0&&b[0]!=10&&b[0]!=127&&b[0]<224&&!(b[0]==169&&b[1]==254)&&!(b[0]==172&&b[1]>=16&&b[1]<=31)&&!(b[0]==192&&b[1]==168)&&!(b[0]==100&&b[1]>=64&&b[1]<=127);}
     public string EngineConfig(int port,bool tun){var root=JsonNode.Parse(Profile.Parse(ProfileVault.Bootstrap(0)).EngineConfig(port,tun))!;root["log"]!["level"]="debug";root["route"]!["auto_detect_interface"]=tun;root["endpoints"]=JsonSerializer.SerializeToNode(new[]{Endpoint()});root["route"]!["final"]="free-vpn";root["dns"]!["servers"]![0]!["detour"]="free-vpn";root["dns"]!["strategy"]="ipv4_only";return root.ToJsonString();}
 }
+public sealed record GateDirectoryResult(List<GateServer> Servers,string Source);
 public static class GateDirectory {
+    private static GateDirectoryResult? recent;
+    public static async Task<GateDirectoryResult> Load(CancellationToken token){
+        using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);deadline.CancelAfter(TimeSpan.FromSeconds(10));
+        try{var servers=await Fetch(deadline.Token).ConfigureAwait(false);if(servers.Count==0)throw new IOException("Empty directory.");return recent=new(servers,"Live directory");}
+        catch(Exception error)when(!token.IsCancellationRequested&&(error is IOException or HttpRequestException or OperationCanceledException)){
+            if(recent!=null)return new(recent.Servers,"Cached directory (this session)");
+            var assembly=typeof(GateDirectory).Assembly;
+            using var csv=new StreamReader(assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(n=>n.EndsWith("vpngate-directory.csv")))!);
+            using var stamp=new StreamReader(assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(n=>n.EndsWith("vpngate-directory-time.txt")))!);
+            var servers=Parse(await csv.ReadToEndAsync(token));if(servers.Count==0)throw new IOException("No cached servers.");
+            return new(servers,"Cached directory · "+(await stamp.ReadToEndAsync(token)).Trim()[..10]);
+        }
+    }
     public static async Task<List<GateServer>> Fetch(CancellationToken token){using var client=new HttpClient(new HttpClientHandler{UseProxy=false}){Timeout=TimeSpan.FromSeconds(20)};using var response=await client.GetAsync("https://www.vpngate.net/api/iphone/",HttpCompletionOption.ResponseHeadersRead,token);response.EnsureSuccessStatusCode();using var stream=await response.Content.ReadAsStreamAsync(token);using var memory=new MemoryStream();byte[] buffer=new byte[8192];int n;while((n=await stream.ReadAsync(buffer,token))>0){if(memory.Length+n>8*1024*1024)throw new IOException("Server directory is too large.");memory.Write(buffer,0,n);}return Parse(Encoding.UTF8.GetString(memory.ToArray()));}
     public static List<GateServer> Parse(string csv){if(csv.Length>8*1024*1024)throw new FormatException("Oversized directory.");var result=new List<GateServer>();foreach(string line in csv.Split('\n')){if(line.StartsWith('*')||line.StartsWith('#')||string.IsNullOrWhiteSpace(line))continue;var row=Csv(line.TrimEnd('\r'));if(row.Count!=15||!Regex.IsMatch(row[6],"^[A-Z]{2}$")||!GateServer.IsPublicIp(row[1])||row[14].Length>90000)continue;try{_ =new RegionInfo(row[6]);var server=new GateServer(row[1],row[6],long.TryParse(row[2],out long score)?score:0,Encoding.UTF8.GetString(Convert.FromBase64String(row[14])));server.Endpoint();result.Add(server);}catch(Exception e)when(e is FormatException or ArgumentException){}if(result.Count>=2000)break;}return result.DistinctBy(x=>x.Ip).ToList();}
     internal static List<string> Csv(string line){var fields=new List<string>();var value=new StringBuilder();bool quoted=false;for(int i=0;i<line.Length;i++){char c=line[i];if(c=='"'){if(quoted&&i+1<line.Length&&line[i+1]=='"'){value.Append('"');i++;}else quoted=!quoted;}else if(c==','&&!quoted){fields.Add(value.ToString());value.Clear();}else value.Append(c);}if(quoted)return [];fields.Add(value.ToString());return fields;}

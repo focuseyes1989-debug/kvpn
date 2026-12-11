@@ -17,7 +17,7 @@ public sealed class VpnController:IDisposable {
     private readonly SemaphoreSlim gate=new(1,1);
     private int generation;
     public bool Busy=>Status==State.Connecting;
-    private void Notify(){try{Directory.CreateDirectory(ProfileVault.DirectoryPath);File.WriteAllText(Path.Combine(ProfileVault.DirectoryPath,"connection-status.json"),JsonSerializer.Serialize(new{at=DateTimeOffset.UtcNow,state=Status.ToString(),mode=Preferences.FreeVpn?"free-vpn":"warp",country=Preferences.FreeVpn?Preferences.FreeCountry:null,reason=engine.FailureCode,engineAlive=engine.Alive}));}catch(IOException){}catch(UnauthorizedAccessException){}Changed?.Invoke();}
+    private void Notify(){try{Directory.CreateDirectory(ProfileVault.DirectoryPath);File.WriteAllText(Path.Combine(ProfileVault.DirectoryPath,"connection-status.json"),JsonSerializer.Serialize(new{at=DateTimeOffset.UtcNow,state=Status.ToString(),mode=Preferences.FreeVpn?"free-vpn":"warp",country=Preferences.FreeVpn?(Preferences.FreeAuto?"AUTO":Preferences.FreeCountry):null,reason=engine.FailureCode,engineAlive=engine.Alive}));}catch(IOException){}catch(UnauthorizedAccessException){}Changed?.Invoke();}
     private void Stage(string message){Message=message;Notify();}
     private static IEnumerable<string> Routes(string? first)=>new[]{first,"188.114.99.1:500","188.114.98.1:500","188.114.98.205:4500","162.159.192.1:500","162.159.193.1:500","162.159.195.1:500","188.114.97.1:500"}.Where(x=>!string.IsNullOrEmpty(x)).Select(x=>x!).Distinct();
     private async Task<Profile?> TryProfile(Profile profile,bool tun,CancellationToken token){
@@ -67,17 +67,20 @@ public sealed class VpnController:IDisposable {
     }
     public bool CheckAlive(){if(Status==State.Connected&&!engine.Alive){Status=State.Error;Message="The VPN engine stopped. Reconnect to restore protection.";Location="";Notify();return false;}return true;}
     public async Task Disconnect(){Interlocked.Increment(ref generation);cancellation?.Cancel();await gate.WaitAsync();try{engine.Stop();Status=State.Idle;Message=Preferences.FreeVpn?"Choose a country and connect with Free VPN.":"One tap to connect with free WARP.";Location="";Notify();}finally{gate.Release();}}
-    public void SelectMode(bool free,string country){if(Busy||Status==State.Connected)throw new IOException("Disconnect before changing networks.");Preferences.FreeVpn=free;Preferences.FreeCountry=country;Message=free?"Choose a country and connect with Free VPN.":"One tap to connect with free WARP.";Preferences.Save();Notify();}
+    public void SelectMode(bool free,string country,bool automatic=false){if(Busy||Status==State.Connected)throw new IOException("Disconnect before changing networks.");Preferences.FreeVpn=free;Preferences.FreeCountry=country;Preferences.FreeAuto=automatic;Message=free?"Choose a country and connect with Free VPN.":"One tap to connect with free WARP.";Preferences.Save();Notify();}
     private async Task ConnectFree(int run,CancellationToken token){
-        Stage("Refreshing community servers…");var servers=(await GateDirectory.Fetch(token)).Where(x=>x.Country==Preferences.FreeCountry).OrderByDescending(x=>x.Score).Take(5).ToList();
+        Stage("Refreshing community servers…");var directory=await GateDirectory.Load(token);
+        Stage(Preferences.FreeAuto?"Auto · checking available countries…":"Checking country servers…");
+        var quality=await GateQuality.Scan(directory.Servers,Preferences.FreeAuto?null:Preferences.FreeCountry,token);
+        var servers=quality.Ordered(directory.Servers,Preferences.FreeAuto?null:Preferences.FreeCountry,5);
         if(servers.Count==0)throw new IOException("No compatible servers are available in this country. Select another country or WARP.");
-        foreach(var server in servers){token.ThrowIfCancellationRequested();Endpoint=server.Name+" · "+server.Ip;Stage("Connecting · community server "+(servers.IndexOf(server)+1)+" / "+servers.Count+"…");
+        foreach(var server in servers){token.ThrowIfCancellationRequested();Endpoint=server.Name+" · "+server.Ip;Stage("Connecting · "+server.Name+" · server "+(servers.IndexOf(server)+1)+" / "+servers.Count+"…");
             try{await engine.StartConfig(port=>server.EngineConfig(port,true),token);using var attempt=CancellationTokenSource.CreateLinkedTokenSource(token);attempt.CancelAfter(TimeSpan.FromSeconds(35));
                 using var client=engine.Client();client.Timeout=TimeSpan.FromSeconds(30);string trace="";while(!attempt.IsCancellationRequested){try{trace=await client.GetStringAsync("https://1.1.1.1/cdn-cgi/trace",attempt.Token);break;}catch(HttpRequestException){if(engine.FailureCode is "authentication-failed" or "network-access-denied")throw new IOException("Community server connection was rejected.");await Task.Delay(1500,attempt.Token);}}attempt.Token.ThrowIfCancellationRequested();string? ip=trace.Split('\n').FirstOrDefault(x=>x.StartsWith("ip="))?[3..].Trim();if(!GateServer.IsPublicIp(ip??""))throw new IOException("No verified VPN address.");
                 using var direct=engine.Client(false);string systemTrace=await direct.GetStringAsync("https://1.1.1.1/cdn-cgi/trace",attempt.Token);if(!systemTrace.Split('\n').Any(x=>x.Trim()=="ip="+ip))throw new IOException("System tunnel verification failed.");
                 token.ThrowIfCancellationRequested();Status=State.Connected;ConnectedAt=DateTimeOffset.UtcNow;Message="Community VPN connected. Selected server: "+server.Name+".";Location="VPN IP · "+ip;Notify();_=Locate(run,token);return;
             }catch(OperationCanceledException)when(token.IsCancellationRequested){throw;}catch(Exception error)when(error is IOException or HttpRequestException or OperationCanceledException or System.Net.Sockets.SocketException){}bool denied=engine.NetworkAccessDenied;engine.Stop();if(denied)throw new IOException("Windows denied the VPN engine socket/interface operation. Retry using the administrator launch. If it persists, review app network permissions. WARP profiles were kept.");
-        }throw new IOException("Servers in this country did not respond. Try another country or WARP. Your WARP profile was kept.");
+        }throw new IOException("No tested community server responded. Try another country or WARP. Your WARP profile was kept.");
     }
     public void Import(string text){if(Busy||Status==State.Connected)throw new IOException("Disconnect before changing profiles.");vault.Save("imported",Profile.Parse(text));Preferences.Imported=true;Preferences.FreeVpn=false;Preferences.Save();Notify();}
     public void UseDefault(){if(Busy||Status==State.Connected)throw new IOException("Disconnect before changing profiles.");Preferences.Imported=false;Preferences.FreeVpn=false;Preferences.Save();Notify();}

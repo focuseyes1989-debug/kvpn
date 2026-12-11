@@ -12,7 +12,7 @@ final class NativeVpnIpc {
  }
  static String start(Context c){
   var p=c.getSharedPreferences("settings",0);String session=UUID.randomUUID().toString();
-  Intent i=new Intent(c,FreeVpnService.class).setAction(CONNECT).putExtra("session",session).putExtra("country",p.getString("free_country","JP")).putExtra("free_consent",p.getBoolean("free_terms_accepted",false)).putExtra("warp_consent",p.getBoolean("warp_terms_accepted",false)).putExtra("prefer_warp",p.getBoolean("free_prefer_warp",false));
+  Intent i=new Intent(c,FreeVpnService.class).setAction(CONNECT).putExtra("session",session).putExtra("country",p.getString("free_country","JP")).putExtra("auto",p.getBoolean("free_auto",false)).putExtra("free_consent",p.getBoolean("free_terms_accepted",false)).putExtra("warp_consent",p.getBoolean("warp_terms_accepted",false)).putExtra("prefer_warp",p.getBoolean("free_prefer_warp",false));
   c.startForegroundService(i);return session;
  }
  static void stop(Context c,String session){c.startService(new Intent(c,FreeVpnService.class).setAction(TunnelService.STOP).putExtra("session",session));}

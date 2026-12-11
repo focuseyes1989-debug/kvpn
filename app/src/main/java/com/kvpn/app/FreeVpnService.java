@@ -24,7 +24,7 @@ public final class FreeVpnService extends VpnService {
   else if(intent!=null&&NativeVpnIpc.CONNECT.equals(intent.getAction())){
    if(!intent.getBooleanExtra("free_consent",false)){stopSelf();return START_NOT_STICKY;}
    session=intent.getStringExtra("session");String country=intent.getStringExtra("country");if(country==null||!java.util.Arrays.asList(java.util.Locale.getISOCountries()).contains(country)){stopSelf();return START_NOT_STICKY;}
-   getSharedPreferences("free-settings",0).edit().putBoolean("free_vpn",true).putString("free_country",country).putBoolean("free_terms_accepted",true).putBoolean("warp_terms_accepted",intent.getBooleanExtra("warp_consent",false)).putBoolean("free_prefer_warp",intent.getBooleanExtra("prefer_warp",false)).commit();
+   getSharedPreferences("free-settings",0).edit().putBoolean("free_vpn",true).putString("free_country",country).putBoolean("free_auto",intent.getBooleanExtra("auto",false)).putBoolean("free_terms_accepted",true).putBoolean("warp_terms_accepted",intent.getBooleanExtra("warp_consent",false)).putBoolean("free_prefer_warp",intent.getBooleanExtra("prefer_warp",false)).commit();
    startForeground(8,notification());connectingWake.acquire(240000);controller.connect(this);
   }else{stopSelf();return START_NOT_STICKY;}
   handler.removeCallbacks(monitor);handler.postDelayed(monitor,500);return START_NOT_STICKY;

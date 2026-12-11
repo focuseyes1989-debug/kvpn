@@ -2,15 +2,15 @@
 
 Windows desktop app: **Windows 1.2.1**, Windows 10/11 x64. See [Windows build and usage](windows/README.md). The Android and Windows release channels are separate.
 
-Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.6.6**. Android 8.0/API 26 or newer.
+Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.7.1**. Android 8.0/API 26 or newer.
 
 Download the signed APK from [GitHub Releases](https://github.com/focuseyes1989-debug/kvpn/releases/latest).
 
-Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.6.6 fallback if the API is unavailable.
+Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.7.1 fallback if the API is unavailable.
 
 ## Ready-made use
 
-1. Install `dist/K-VPN-1.6.6.apk`.
+1. Install `dist/K-VPN-1.7.1.apk`.
 2. Tap **Connect** and accept the first-use Cloudflare terms explanation.
 3. Approve Android's VPN connection request. No `.conf` file is required.
 4. The app finds a working setup route, creates a separate WARP identity for this device over that temporary tunnel, stores it encrypted, switches to the personal identity and verifies WARP again.
@@ -133,3 +133,6 @@ Tap the network card to choose WARP (automatic location) or Free VPN (live VPN G
 Free VPN asks for community logging consent before its first connection. VPN Gate logs connections for 3+ months and volunteer servers retain packet-header logs for 2+ weeks. Country availability, speed and IP geolocation can change. It is not a no-logs service. The country picker tries the live directory with a deadline, then a dated cache; connecting uses the validated cached list without waiting on a blocked API. Public directory caches are shared atomically between the UI and VPN processes. IP-country lookup goes through the VPN. DNS is tunneled, community IPv6 egress is blocked, and HTTPS verification is explicitly bound to the app-owned Android VPN network. Reconnect if the underlying Wi-Fi/mobile network changes. Traffic counters are unavailable in this community mode.
 
 Build the native AAR as documented in android-engine/README.md, copy it into app/libs/, then run build-apk.ps1. This combined Android build is GPL-3.0-or-later; source and notices are included. Physical-device tests verified Japan Free VPN, WARP, and Japan → WARP → Japan switching. Free VPN uses signature-protected internal control and status messages; no profile key is sent over IPC.
+
+
+Android 1.7.1 and Windows 1.3.1 add Free VPN Auto selection, country TCP-response samples and immediate country selection with a single tap/click. Samples are not VPN throughput tests. Android also includes a compact two-column landscape screen and an icon-only header. WARP and existing profiles remain available.

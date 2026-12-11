@@ -31,7 +31,8 @@ public final class VpnController {
     private FreeVpnService freeService;
     public boolean freeMode(){return context.getSharedPreferences("settings",0).getBoolean("free_vpn",false);}
     public String freeCountry(){return context.getSharedPreferences("settings",0).getString("free_country","JP");}
-    public String freeCountryName(){return new Locale("",freeCountry()).getDisplayCountry(Locale.ENGLISH);}
+    public boolean freeAuto(){return context.getSharedPreferences("settings",0).getBoolean("free_auto",false);}
+    public String freeCountryName(){return freeAuto()?"Auto":new Locale("",freeCountry()).getDisplayCountry(Locale.ENGLISH);}
     private WarpRelay relay;
     private final Tunnel tunnel = new Tunnel() {
         public String getName() { return "KVPN"; }
@@ -136,7 +137,11 @@ public final class VpnController {
     private void connectFree(android.net.VpnService protector,int token)throws Exception {
         if(!(protector instanceof FreeVpnService))throw new IOException("Restart Free VPN from the app.");
         freeService=(FreeVpnService)protector;message="Refreshing community servers…";
-        List<GateDirectory.Server> servers=GateDirectory.candidates(GateRepository.forConnection(context).servers,freeCountry(),5);
+        List<GateDirectory.Server> directory=GateRepository.forConnection(context).servers;
+        message=freeAuto()?"Auto · checking available countries…":"Checking country servers…";
+        GateQuality.Result quality=GateQuality.scan(directory,freeAuto()?null:freeCountry(),(GateQuality.Protector)protector::protect,()->token!=generation.get());
+        if(token!=generation.get())return;
+        List<GateDirectory.Server> servers=quality.ordered(directory,freeAuto()?null:freeCountry(),5);
         if(servers.isEmpty())throw new IOException("No compatible servers in this country. Choose another country or WARP.");
         String transport=null;var prefs=context.getSharedPreferences("settings",0);
         if(prefs.getBoolean("warp_terms_accepted",false)&&store.hasPersonalDefault()){try{transport=store.personalTransportProfile();}catch(Exception ignored){}}
@@ -145,7 +150,7 @@ public final class VpnController {
             boolean chained=transport!=null&&(preferWarp?phase==0:phase==1);
             int count=Math.min(chained||transport==null?5:2,servers.size());
             for(int i=0;i<count;i++){
-                if(token!=generation.get())return;GateDirectory.Server server=servers.get(i);usingWarpTransport=chained;endpoint=server.name()+" · "+server.ip;message=(chained?"Via WARP transport":"Connecting")+" · community server "+(i+1)+" / "+count;
+                if(token!=generation.get())return;GateDirectory.Server server=servers.get(i);usingWarpTransport=chained;endpoint=server.name()+" · "+server.ip;message=(chained?"Via WARP transport":"Connecting")+" · "+server.name()+" · server "+(i+1)+" / "+count;
                 try{freeService.startEngine(server,chained?transport:null);long until=SystemClock.elapsedRealtime()+(chained||transport==null?35000:20000);
                     while(token==generation.get()&&SystemClock.elapsedRealtime()<until){
                         String trace=freeTrace();String ip="",country="";for(String line:trace.split("\n")){if(line.startsWith("ip="))ip=line.substring(3).trim();if(line.startsWith("loc="))country=line.substring(4).trim();}
@@ -156,7 +161,7 @@ public final class VpnController {
                 freeService.stopEngine();
             }
         }
-        if(token==generation.get())throw new IOException("No server in this country responded. Choose another country or connect WARP to refresh its transport. Your profiles were kept.");
+        if(token==generation.get())throw new IOException("No tested community server responded. Choose another country or connect WARP to refresh its transport. Your profiles were kept.");
     }
     private String freeTrace(){
         android.net.ConnectivityManager cm=(android.net.ConnectivityManager)context.getSystemService(Context.CONNECTIVITY_SERVICE);

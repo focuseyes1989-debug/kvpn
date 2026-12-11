@@ -1,5 +1,16 @@
 # Changelog
 
+## Android 1.7.1 / Windows 1.3.1 (2026-12-11)
+
+- Add Auto Free VPN selection, direct TCP response samples by country, check times and retest. These samples do not measure VPN throughput or guarantee VPN handshakes.
+- Re-rank candidates on Connect. Auto can retry across countries; manual selections stay within their country. Connected still requires tunneled egress verification.
+- Expand country lists by removing the picker footer text and confirmation button. A single country/Auto tap or click saves the selection and closes the picker; it does not start a connection.
+- Keep Windows refresh/preselection from committing choices automatically; support keyboard Enter/Space.
+- Add a dated public directory fallback on Windows when the live API is unavailable.
+- Add a compact, inset-aware two-column Android landscape screen and rebuild presentation on rotation without restarting the VPN.
+- Remove the Android in-app header title/logo and align the themed network picker's section titles, loading and country rows.
+- Preserve WARP, profile storage, preferences, themes, tray behavior and resumable verified updates.
+
 ## Android 1.6.6 / Windows 1.2.4 (2026-12-11)
 
 - Retain interrupted update downloads and retry up to four attempts using validated HTTP byte ranges.

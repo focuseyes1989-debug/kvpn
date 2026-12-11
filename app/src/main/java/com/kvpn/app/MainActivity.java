@@ -25,8 +25,9 @@ public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private VpnController vpn;
-    private TextView status, title, subtitle, duration, download, upload, route, profileStatus,logo,updateBanner,exitLocation,networkLabel;
+    private TextView status, title, subtitle, duration, download, upload, route, profileStatus,updateBanner,exitLocation,networkLabel;
     private PowerView power;
+    private AlertDialog networkPicker;
     private boolean dark;
     private int BORDER=0xFFDCE3E9, BADGE=0xFFE5F1EA;
     private boolean provisioning;
@@ -48,6 +49,10 @@ public final class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=29)getWindow().getDecorView().setForceDarkAllowed(false);
         buildUi();
         if(getSharedPreferences("settings",0).getLong("update_checked_at",0)<System.currentTimeMillis()-86400000L)checkUpdates(false);
+    }
+    @Override public void onConfigurationChanged(android.content.res.Configuration configuration){
+        super.onConfigurationChanged(configuration);if(networkPicker!=null)networkPicker.dismiss();buildUi();render();
+        if(availableUpdate!=null){updateBanner.setText("Update "+availableUpdate.version+" available · Tap to install");updateBanner.setVisibility(View.VISIBLE);}
     }
     private int dp(float value) { return Math.round(value*getResources().getDisplayMetrics().density); }
     private GradientDrawable shape(int color, int radius, int border) {
@@ -78,10 +83,7 @@ public final class MainActivity extends Activity {
             v.setPadding(0,insets.getSystemWindowInsetTop(),0,insets.getSystemWindowInsetBottom());return insets.consumeSystemWindowInsets();
         });
         setContentView(scroll);
-        LinearLayout header=row();logo=text("K",25,BG,true); center(logo);logo.setBackground(shape(MINT,14,0));
-        header.addView(logo,new LinearLayout.LayoutParams(dp(46),dp(46)));
-        LinearLayout brand=column();brand.setPadding(dp(12),0,0,0);brand.addView(text("K VPN",21,TEXT,true));gap(brand,4);brand.addView(text("A simpler way to connect",11,MUTED,false));
-        header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout header=row();header.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
         ImageButton theme=iconButton(dark?R.drawable.ic_sun:R.drawable.ic_moon,dark?"Switch to light theme":"Switch to dark theme");
         header.addView(theme,new LinearLayout.LayoutParams(dp(48),dp(48)));
         theme.setOnClickListener(v->{getSharedPreferences("settings",0).edit().putBoolean("dark_theme",!dark).apply();recreate();});
@@ -106,6 +108,31 @@ public final class MainActivity extends Activity {
         profileStatus=text("✓  Built-in Free WARP · ready",12,MUTED,false);center(profileStatus);profileStatus.setPadding(0,dp(6),0,dp(6));profileStatus.setOnClickListener(v->profileMenu());root.addView(profileStatus);
         
         TextView version=text("K VPN "+BuildConfig.VERSION_NAME+" · Check for updates",12,MUTED,false);center(version);version.setPadding(0,dp(10),0,dp(10));version.setMinHeight(dp(48));version.setOnClickListener(v->checkUpdates(true));root.addView(version);
+        if(getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+            buildLandscape(header,chipRow,connection,stats,version);
+    }
+    private void detach(View view){if(view.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)view.getParent()).removeView(view);}
+    private void buildLandscape(LinearLayout header,LinearLayout chip,LinearLayout connection,LinearLayout stats,TextView version){
+        // Two columns use the available height directly; rotation does not restart the VPN.
+        LinearLayout page=column();page.setBackgroundColor(BG);page.setPadding(dp(16),dp(4),dp(16),dp(4));
+        for(View view:new View[]{header,chip,title,subtitle,power,exitLocation,duration,connection,stats,profileStatus,version,updateBanner})detach(view);
+        page.addView(header,new LinearLayout.LayoutParams(-1,dp(48)));
+        LinearLayout body=row();body.setGravity(Gravity.CENTER_VERTICAL);page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout control=column();control.setGravity(Gravity.CENTER);LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,-1,0.42f);left.setMarginEnd(dp(16));body.addView(control,left);
+        status.setTextSize(10);status.setPadding(dp(12),dp(6),dp(12),dp(6));control.addView(chip);
+        power.setMinimumHeight(0);control.addView(power,new LinearLayout.LayoutParams(-1,0,1));
+        duration.setTextSize(10);duration.setMinLines(1);duration.setMaxLines(2);duration.setEllipsize(android.text.TextUtils.TruncateAt.END);control.addView(duration,new LinearLayout.LayoutParams(-1,dp(28)));
+        LinearLayout details=column();details.setGravity(Gravity.CENTER_VERTICAL);body.addView(details,new LinearLayout.LayoutParams(0,-1,0.58f));
+        title.setVisibility(View.GONE);details.addView(title);
+        subtitle.setTextSize(11);subtitle.setMinLines(1);subtitle.setMaxLines(2);subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);subtitle.setGravity(Gravity.START);LinearLayout.LayoutParams sub=new LinearLayout.LayoutParams(-1,dp(30));sub.topMargin=dp(3);details.addView(subtitle,sub);
+        exitLocation.setTextSize(10);exitLocation.setMaxLines(2);exitLocation.setPadding(0,0,0,0);exitLocation.setGravity(Gravity.START);details.addView(exitLocation,new LinearLayout.LayoutParams(-1,dp(30)));
+        connection.setPadding(dp(10),dp(6),dp(10),dp(6));route.setSingleLine(true);route.setEllipsize(android.text.TextUtils.TruncateAt.END);networkLabel.setTextSize(13);details.addView(connection,new LinearLayout.LayoutParams(-1,dp(48)));
+        for(int i=0;i<stats.getChildCount();i++)if(stats.getChildAt(i) instanceof LinearLayout)stats.getChildAt(i).setPadding(dp(10),dp(6),dp(10),dp(6));
+        download.setTextSize(16);upload.setTextSize(16);LinearLayout.LayoutParams counters=new LinearLayout.LayoutParams(-1,dp(49));counters.topMargin=dp(6);details.addView(stats,counters);
+        profileStatus.setTextSize(10);profileStatus.setSingleLine(true);profileStatus.setEllipsize(android.text.TextUtils.TruncateAt.END);profileStatus.setPadding(0,dp(4),0,0);details.addView(profileStatus,new LinearLayout.LayoutParams(-1,dp(19)));
+        FrameLayout footer=new FrameLayout(this);version.setTextSize(10);version.setMinHeight(0);version.setPadding(0,0,0,0);footer.addView(version,new FrameLayout.LayoutParams(-1,-1));updateBanner.setTextSize(11);updateBanner.setPadding(dp(6),dp(4),dp(6),dp(4));footer.addView(updateBanner,new FrameLayout.LayoutParams(-1,-1));details.addView(footer,new LinearLayout.LayoutParams(-1,dp(32)));
+        page.setOnApplyWindowInsetsListener((v,insets)->{v.setPadding(dp(16)+insets.getSystemWindowInsetLeft(),dp(4)+insets.getSystemWindowInsetTop(),dp(16)+insets.getSystemWindowInsetRight(),dp(4)+insets.getSystemWindowInsetBottom());return insets.consumeSystemWindowInsets();});
+        setContentView(page);page.requestApplyInsets();
     }
     private TextView stat(LinearLayout parent,String label) {
         LinearLayout card=column();card.setPadding(dp(14),dp(12),dp(14),dp(12));card.setBackground(shape(CARD,18,0));card.addView(text(label,10,MUTED,true));gap(card,6);
@@ -113,21 +140,21 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();vpn.refreshRemote();handler.removeCallbacks(refresh);handler.post(refresh);if(pendingInstall!=null&&getPackageManager().canRequestPackageInstalls())installPendingUpdate();}
     @Override protected void onPause(){handler.removeCallbacks(refresh);super.onPause();}
-    @Override protected void onDestroy(){io.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){if(networkPicker!=null)networkPicker.dismiss();io.shutdown();super.onDestroy();}
     private void render() {
         vpn.checkRemote();
         boolean up=vpn.status==VpnController.Status.CONNECTED, busy=vpn.busy()||provisioning;
         if(busy)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        exitLocation.setVisibility(up?View.VISIBLE:View.INVISIBLE);
+        exitLocation.setVisibility(up?View.VISIBLE:getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE?View.GONE:View.INVISIBLE);
         exitLocation.setText(up ? vpn.exitLocation + (vpn.exitIp.isEmpty()?"":"\nVPN IP · "+vpn.exitIp) : "");
         power.state(up,busy);download.setText(vpn.freeMode()?"—":bytes(vpn.rx));upload.setText(vpn.freeMode()?"—":bytes(vpn.tx));
         status.setText(provisioning ? "●  CREATING PROFILE" : up ? (vpn.freeMode()?"●  VPN VERIFIED":"●  WARP VERIFIED") : vpn.status==VpnController.Status.CONNECTING ? "●  CONNECTING" : vpn.status==VpnController.Status.STOPPING ? "●  DISCONNECTING" : vpn.status==VpnController.Status.ERROR ? "●  CONNECTION FAILED" : "●  NOT CONNECTED");
         int stateColor=up?GREEN:busy?(dark?0xFF7DB8FF:0xFF2563EB):(dark?0xFFFFA0A8:0xFFB54752);
-        status.setTextColor(stateColor);logo.setBackground(shape(stateColor,14,0));
+        status.setTextColor(stateColor);
         title.setText(up ? "Connected" : busy ? "Connecting…" : "Your connection.");
         subtitle.setText(provisioning ? "Creating a profile for this device…" : vpn.status==VpnController.Status.ERROR ? vpn.message : busy ? vpn.message : up ? (vpn.freeMode()?"Your community VPN connection is active.":"Your internet is routed through WARP.") : vpn.freeMode()?"Choose a country and connect for free.":"One tap to connect with free WARP.");
         duration.setText(up ? "CONNECTED FOR  " + elapsed(SystemClock.elapsedRealtime()-vpn.connectedAt) : busy ? !vpn.freeMode()&&vpn.store.needsDeviceProfile()?"First setup takes longer. Later connections reuse your profile.":"Keep K VPN open while connecting" : "Tap to connect");
-        networkLabel.setText(vpn.freeMode()?ExitCountry.label(vpn.freeCountry())+"  ›":"WARP network  ›");
+        networkLabel.setText(vpn.freeMode()?(vpn.freeAuto()?"Auto · Best available":ExitCountry.label(vpn.freeCountry()))+"  ›":"WARP network  ›");
         route.setText(up||vpn.busy() ? vpn.endpoint : vpn.freeMode()?"Community servers · OpenVPN":"Automatic route · WireGuard");
         profileStatus.setText(vpn.freeMode()?(vpn.usingWarpTransport?"VPN Gate · WARP transport":"VPN Gate · volunteer servers"):vpn.store.usingDefault() ? vpn.store.hasPersonalDefault()?"✓  Built-in Free WARP · personal profile":"✓  Built-in Free WARP · ready" : "✓  Imported configuration · active");
         if(up) vpn.updateStatistics();
@@ -173,13 +200,46 @@ public final class MainActivity extends Activity {
         .setPositiveButton("Agree & connect",(d,w)->{getSharedPreferences("settings",0).edit().putBoolean("free_terms_accepted",true).apply();requestConnection();}).show();}
     private void networkMenu(){
         if(vpn.busy()||vpn.status==VpnController.Status.CONNECTED){notice("Disconnect first","Disconnect before changing VPN mode or country.");return;}
-        new AlertDialog.Builder(this).setTitle("Choose network").setItems(new String[]{"WARP · automatic location","Free VPN · choose a country"},(d,w)->{if(w==0){getSharedPreferences("settings",0).edit().putBoolean("free_vpn",false).apply();render();}else countryMenu();}).setNegativeButton("Cancel",null).show();
-    }
-    private void countryMenu(){
-        AlertDialog loading=new AlertDialog.Builder(this).setTitle("Free VPN countries").setMessage("Loading live VPN Gate servers…").setNegativeButton("Cancel",null).create();loading.show();
-        io.execute(()->{try{GateRepository.Result directory=GateRepository.load(this);java.util.Map<String,Integer> counts=new java.util.TreeMap<>();for(GateDirectory.Server server:directory.servers)counts.put(server.country,counts.getOrDefault(server.country,0)+1);java.util.List<String> codes=new java.util.ArrayList<>(counts.keySet());codes.sort((a,b)->new Locale("",a).getDisplayCountry(Locale.ENGLISH).compareTo(new Locale("",b).getDisplayCountry(Locale.ENGLISH)));String[] labels=new String[codes.size()];for(int i=0;i<labels.length;i++)labels[i]=ExitCountry.label(codes.get(i))+" · "+counts.get(codes.get(i))+" servers";
-            runOnUiThread(()->{if(isFinishing()||isDestroyed()||!loading.isShowing())return;loading.dismiss();if(codes.isEmpty()){notice("No servers available","Retry later or use WARP.");return;}new AlertDialog.Builder(this).setTitle("Choose a country · "+directory.source).setItems(labels,(d,w)->{if(vpn.busy()||vpn.status==VpnController.Status.CONNECTED)return;getSharedPreferences("settings",0).edit().putBoolean("free_vpn",true).putString("free_country",codes.get(w)).apply();render();}).setNegativeButton("Cancel",null).show();});
-        }catch(Exception error){runOnUiThread(()->{if(isFinishing()||isDestroyed()||!loading.isShowing())return;loading.dismiss();notice("Countries unavailable","Could not load the directory. Check your connection and retry, or use WARP.");});}});
+        boolean wide=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        LinearLayout panel=column();panel.setPadding(dp(16),dp(8),dp(16),dp(12));
+        AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();networkPicker=dialog;
+        LinearLayout heading=row();TextView label=text("Choose network",18,TEXT,true);heading.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+        TextView close=text("×",25,MUTED,false);center(close);close.setContentDescription("Close network chooser");close.setOnClickListener(v->dialog.dismiss());heading.addView(close,new LinearLayout.LayoutParams(dp(48),dp(44)));panel.addView(heading);gap(panel,6);
+        LinearLayout body=wide?row():column();body.setGravity(Gravity.TOP);panel.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout options=column(),countries=column();
+        if(wide){LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,-1,0.4f);left.setMarginEnd(dp(14));body.addView(options,left);body.addView(countries,new LinearLayout.LayoutParams(0,-1,0.6f));}
+        else{body.addView(options);body.addView(countries,new LinearLayout.LayoutParams(-1,0,1));}
+        TextView warpTitle=text("WARP",16,TEXT,true);options.addView(warpTitle,new LinearLayout.LayoutParams(-1,dp(24)));
+        TextView warpHint=text("Automatic location",10,MUTED,false);warpHint.setGravity(Gravity.TOP);warpHint.setPadding(0,dp(3),0,dp(6));options.addView(warpHint,new LinearLayout.LayoutParams(-1,dp(32)));
+        LinearLayout warp=row();warp.setPadding(dp(12),dp(10),dp(12),dp(10));warp.setBackground(shape(CARD,12,BORDER));LinearLayout warpCopy=column();warpCopy.addView(text("Use WARP",14,TEXT,true));gap(warpCopy,3);warpCopy.addView(text("Free · WireGuard",11,MUTED,false));warp.addView(warpCopy,new LinearLayout.LayoutParams(0,-2,1));warp.addView(text("›",23,MUTED,false));options.addView(warp,new LinearLayout.LayoutParams(-1,dp(56)));
+        warp.setContentDescription("Use WARP automatic location");warp.setOnClickListener(v->{if(vpn.busy()||vpn.status==VpnController.Status.CONNECTED)return;getSharedPreferences("settings",0).edit().putBoolean("free_vpn",false).apply();dialog.dismiss();render();});
+        countries.addView(text("Free VPN",16,TEXT,true),new LinearLayout.LayoutParams(-1,dp(24)));TextView source=text("Finding available countries…",10,MUTED,false);source.setMaxLines(2);source.setEllipsize(android.text.TextUtils.TruncateAt.END);source.setPadding(0,dp(3),0,dp(6));countries.addView(source,new LinearLayout.LayoutParams(-1,dp(32)));
+        FrameLayout listArea=new FrameLayout(this);listArea.setBackground(shape(CARD,12,BORDER));countries.addView(listArea,new LinearLayout.LayoutParams(-1,0,1));
+        ListView list=new ListView(this);list.setDivider(null);list.setPadding(dp(3),dp(3),dp(3),dp(3));listArea.addView(list,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout loading=column();loading.setGravity(Gravity.CENTER);loading.setPadding(dp(24),0,dp(24),0);TextView loadingLabel=text("Loading countries",12,MUTED,false);center(loadingLabel);loading.addView(loadingLabel);
+        ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setIndeterminate(true);progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(dark?0xFF7DB8FF:0xFF2563EB));LinearLayout.LayoutParams bar=new LinearLayout.LayoutParams(-1,dp(4));bar.topMargin=dp(12);loading.addView(progress,bar);listArea.addView(loading,new FrameLayout.LayoutParams(-1,-1));
+        java.util.List<String> codes=new java.util.ArrayList<>();java.util.Map<String,Integer> counts=new java.util.HashMap<>();String[] selected={vpn.freeMode()?(vpn.freeAuto()?"AUTO":vpn.freeCountry()):""};
+        GateQuality.Result[] quality={new GateQuality.Result(java.util.Collections.emptyMap(),java.util.Collections.emptySet())};java.util.List<GateDirectory.Server> measuredServers=new java.util.ArrayList<>();boolean[] measured={false};
+        BaseAdapter adapter=new BaseAdapter(){public int getCount(){return codes.size();}public Object getItem(int position){return codes.get(position);}public long getItemId(int position){return position;}
+            public View getView(int position,View recycled,android.view.ViewGroup parent){String code=codes.get(position);LinearLayout item=row();item.setPadding(dp(10),0,dp(10),0);item.setMinimumHeight(dp(44));item.setBackground(shape(code.equals(selected[0])?(dark?0xFF233C55:0xFFE8F0FE):CARD,9,0));TextView country=text(code.equals("AUTO")?"⚡ Auto · Best available":ExitCountry.label(code),12,TEXT,true);country.setSingleLine(true);country.setEllipsize(android.text.TextUtils.TruncateAt.END);item.addView(country,new LinearLayout.LayoutParams(0,-2,1));int count=counts.getOrDefault(code,0);String detail;
+                if(code.equals("AUTO"))detail="Automatic";
+                else detail=(measured[0]?quality[0].label(code,measuredServers):"Testing TCP…")+"\n"+count+" "+(count==1?"server":"servers");
+                TextView countLabel=text(detail,9,MUTED,false);countLabel.setGravity(Gravity.END);countLabel.setPadding(dp(8),0,0,0);item.addView(countLabel);return item;}};
+        list.setAdapter(adapter);
+        list.setOnItemClickListener((parent,view,position,id)->{
+            if(position<0||position>=codes.size()||vpn.busy()||vpn.status==VpnController.Status.CONNECTED)return;
+            String code=codes.get(position);android.content.SharedPreferences.Editor choice=getSharedPreferences("settings",0).edit().putBoolean("free_vpn",true).putBoolean("free_auto",code.equals("AUTO"));if(!code.equals("AUTO"))choice.putString("free_country",code);choice.apply();dialog.dismiss();render();
+        });
+        android.content.res.Configuration config=getResources().getConfiguration();int pickerHeight=dp(Math.min(config.screenHeightDp-48,wide?320:500));panel.setMinimumHeight(pickerHeight);dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawable(shape(BG,20,0));dialog.getWindow().setLayout(dp(Math.min(config.screenWidthDp-24,wide?680:380)),pickerHeight);android.view.ViewGroup.LayoutParams panelParams=panel.getLayoutParams();panelParams.height=pickerHeight;panel.setLayoutParams(panelParams);}
+        source.setContentDescription("Direct TCP samples, not VPN download speeds. Tap to test again");source.setTooltipText("TCP response samples do not measure VPN download speed.");source.setOnClickListener(v->{dialog.dismiss();networkMenu();});
+        io.execute(()->{try{
+            GateRepository.Result result=GateRepository.load(this);java.util.Map<String,Integer> loaded=new java.util.HashMap<>();for(GateDirectory.Server server:result.servers)loaded.put(server.country,loaded.getOrDefault(server.country,0)+1);java.util.List<String> sorted=new java.util.ArrayList<>(loaded.keySet());sorted.sort((a,b)->new Locale("",a).getDisplayCountry(Locale.ENGLISH).compareTo(new Locale("",b).getDisplayCountry(Locale.ENGLISH)));
+            runOnUiThread(()->{if(isFinishing()||isDestroyed()||!dialog.isShowing())return;loading.setVisibility(View.GONE);counts.putAll(loaded);codes.add("AUTO");codes.addAll(sorted);adapter.notifyDataSetChanged();source.setText("Testing TCP · "+sorted.size()+" countries · "+result.source);});
+            if(!dialog.isShowing())return;
+            GateQuality.Result tested=GateQuality.scan(result.servers,null,(GateQuality.Protector)null,()->!dialog.isShowing());
+            runOnUiThread(()->{if(isFinishing()||isDestroyed()||!dialog.isShowing())return;quality[0]=tested;measuredServers.addAll(result.servers);measured[0]=true;sorted.sort((a,b)->{int speed=Long.compare(tested.best(a,result.servers),tested.best(b,result.servers));return speed!=0?speed:new Locale("",a).getDisplayCountry(Locale.ENGLISH).compareTo(new Locale("",b).getDisplayCountry(Locale.ENGLISH));});codes.clear();codes.add("AUTO");codes.addAll(sorted);adapter.notifyDataSetChanged();String best=sorted.isEmpty()?"":sorted.get(0);String summary=!best.isEmpty()&&tested.best(best,result.servers)!=Long.MAX_VALUE?"Fastest TCP: "+new Locale("",best).getDisplayCountry(Locale.ENGLISH):"No TCP result · Auto uses directory ranking";source.setText(summary+" · "+android.text.format.DateFormat.format("HH:mm",tested.checkedAt)+" · Tap to retest");});
+        }catch(Exception error){runOnUiThread(()->{if(isFinishing()||isDestroyed()||!dialog.isShowing())return;loading.setVisibility(View.GONE);source.setText("Could not test countries. Reopen to retry or use WARP.");});}});
+
     }
     private void settings(){new AlertDialog.Builder(this).setTitle("K VPN settings")
         .setItems(new String[]{"Connection profile", "Endpoint & route", "Check for updates", "Why is first connection slower?", "About & privacy"},(d,which)->{if(which==0)profileMenu();else if(which==1)endpointDialog();else if(which==2)checkUpdates(true);else if(which==3)notice("First connection setup","The first connection finds a working WARP route, creates your device's personal profile, then reconnects and verifies that new profile.\n\nLater connections reuse the encrypted profile and saved endpoint, so they are faster. Timing also depends on your network.");else about();}).setNegativeButton("Close",null).show();}

@@ -18,6 +18,7 @@ public sealed class Preferences {
     public long UpdateCheckedAt {get;set;}
     public bool Dark {get;set;}
     public bool FreeVpn {get;set;}
+    public bool FreeAuto {get;set;}
     public string FreeCountry {get;set;}="JP";
     public bool FreeTermsAccepted {get;set;}
     public bool Imported {get;set;}
