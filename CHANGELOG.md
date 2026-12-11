@@ -1,5 +1,12 @@
 # Changelog
 
+## Android 1.6.6 / Windows 1.2.4 (2026-12-11)
+
+- Retain interrupted update downloads and retry up to four attempts using validated HTTP byte ranges.
+- Resume saved progress when Download & install is retried; restart safely if the server ignores ranges.
+- Increase Android read timeout to two minutes and Windows total download budget to one hour, with a two-minute idle timeout.
+- Keep complete-file SHA-256 and package/executable identity checks before installation.
+
 ## Windows 1.2.3
 
 - Compact network card and country picker with rounded rows, aligned flags and server counts.

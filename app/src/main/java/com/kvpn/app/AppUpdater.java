@@ -44,33 +44,50 @@ public final class AppUpdater {
         File output=apkFile(context);File directory=output.getParentFile();
         if(!directory.isDirectory()&&!directory.mkdirs())throw new IOException("Cannot create update folder.");
         if(output.isFile()&&output.length()==release.size&&digest(output).equals(release.digest)){validateApk(context,output);return output;}
-        File partial=new File(directory,"download.part");HttpsURLConnection connection=null;
-        try{
-            URL location=new URL(release.url);
-            for(int redirects=0;redirects<8;redirects++){
-                String host=location.getHost();
-                if(!"https".equals(location.getProtocol())||!(host.equals("github.com")||host.endsWith(".githubusercontent.com")))throw new IOException("Update download destination is not trusted.");
-                connection=(HttpsURLConnection)location.openConnection();connection.setInstanceFollowRedirects(false);connection.setConnectTimeout(15000);connection.setReadTimeout(15000);connection.setRequestProperty("User-Agent","K-VPN-Android");
-                int status=connection.getResponseCode();
-                if(status==301||status==302||status==303||status==307||status==308){String next=connection.getHeaderField("Location");if(next==null)throw new IOException("Invalid download redirect.");location=new URL(location,next);connection.disconnect();connection=null;continue;}
-                if(status!=200)throw new IOException("APK download failed (HTTP "+status+").");
-                long total=0;int count,last=-1;byte[] buffer=new byte[32768];MessageDigest hash=MessageDigest.getInstance("SHA-256");
-                try(InputStream input=connection.getInputStream();OutputStream out=new FileOutputStream(partial)){
-                    while((count=input.read(buffer))!=-1){
-                        if(canceled.get())throw new InterruptedIOException("Update download canceled.");
-                        total+=count;if(total>release.size||total>MAX_APK)throw new IOException("APK size does not match the release.");
-                        out.write(buffer,0,count);hash.update(buffer,0,count);int percent=(int)(100*total/release.size);if(percent!=last){progress.changed(percent);last=percent;}
-                    }
-                }
+        File partial=new File(directory,"download.part"),metadata=new File(directory,"download.meta");
+        String identity=release.url+"\n"+release.digest+"\n"+release.size;
+        String saved="";if(metadata.isFile())try(InputStream in=new FileInputStream(metadata)){saved=new String(Streams.read(in,4096),StandardCharsets.UTF_8);}
+        if(!identity.equals(saved)||partial.length()>release.size){if(partial.exists()&&!partial.delete())throw new IOException("Cannot reset update download.");}
+        try(OutputStream out=new FileOutputStream(metadata)){out.write(identity.getBytes(StandardCharsets.UTF_8));}
+        IOException failure=null;
+        for(int attempt=0;attempt<4;attempt++){
+            if(canceled.get())throw new InterruptedIOException("Update download canceled.");
+            try{
+                if(partial.length()<release.size)downloadPart(partial,release,progress,canceled);
                 if(canceled.get())throw new InterruptedIOException("Update download canceled.");
-                if(total!=release.size||!hex(hash.digest()).equals(release.digest))throw new IOException("APK checksum verification failed. The file was not installed.");
+                if(partial.length()!=release.size||!digest(partial).equals(release.digest)){
+                    partial.delete();throw new IOException("APK checksum verification failed. Retrying a fresh download.");
+                }
                 validateApk(context,partial);
                 if(output.exists()&&!output.delete())throw new IOException("Cannot replace the previous download.");
                 if(!partial.renameTo(output))throw new IOException("Cannot save the update APK.");
-                return output;
+                metadata.delete();return output;
+            }catch(IOException error){failure=error;if(canceled.get())throw new InterruptedIOException("Update download canceled.");}
+        }
+        throw new IOException("Download interrupted. Tap Download & install again to resume the saved download. "+(failure==null?"":failure.getMessage()),failure);
+    }
+    private static void downloadPart(File partial,Release release,Progress progress,AtomicBoolean canceled)throws Exception {
+        long offset=partial.length();URL location=new URL(release.url);HttpsURLConnection connection=null;
+        try{for(int redirects=0;redirects<8;redirects++){
+            String host=location.getHost();
+            if(!"https".equals(location.getProtocol())||!(host.equals("github.com")||host.endsWith(".githubusercontent.com")))throw new IOException("Update download destination is not trusted.");
+            connection=(HttpsURLConnection)location.openConnection();connection.setInstanceFollowRedirects(false);connection.setConnectTimeout(60000);connection.setReadTimeout(120000);connection.setRequestProperty("User-Agent","K-VPN-Android");connection.setRequestProperty("Accept-Encoding","identity");
+            if(offset>0)connection.setRequestProperty("Range","bytes="+offset+"-");
+            int status=connection.getResponseCode();
+            if(status==301||status==302||status==303||status==307||status==308){String next=connection.getHeaderField("Location");if(next==null)throw new IOException("Invalid download redirect.");location=new URL(location,next);connection.disconnect();connection=null;continue;}
+            if(status!=200&&status!=206)throw new IOException("APK download failed (HTTP "+status+").");
+            if(status==206&&!UpdatePolicy.validContentRange(connection.getHeaderField("Content-Range"),offset,release.size))throw new IOException("Invalid resumed download range.");
+            if(status==200)offset=0;long total=offset;int count,last=-1;byte[] buffer=new byte[32768];
+            progress.changed((int)(total*100/release.size));
+            try(InputStream input=connection.getInputStream();OutputStream out=new FileOutputStream(partial,offset>0)){
+                while((count=input.read(buffer))!=-1){
+                    if(canceled.get())throw new InterruptedIOException("Update download canceled.");
+                    total+=count;if(total>release.size||total>MAX_APK)throw new IOException("APK size does not match the release.");
+                    out.write(buffer,0,count);int percent=(int)(100*total/release.size);if(percent!=last){progress.changed(percent);last=percent;}
+                }
             }
-            throw new IOException("Too many download redirects.");
-        }finally{if(connection!=null)connection.disconnect();if(partial.exists())partial.delete();}
+            if(total!=release.size)throw new IOException("The download is incomplete.");return;
+        }throw new IOException("Too many download redirects.");}finally{if(connection!=null)connection.disconnect();}
     }
     @SuppressWarnings("deprecation") public static void validateApk(Context context,File file)throws Exception {
         PackageManager manager=context.getPackageManager();int flags=PackageManager.GET_SIGNATURES;

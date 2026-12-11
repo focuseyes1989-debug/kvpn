@@ -2,15 +2,15 @@
 
 Windows desktop app: **Windows 1.2.1**, Windows 10/11 x64. See [Windows build and usage](windows/README.md). The Android and Windows release channels are separate.
 
-Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.6.5**. Android 8.0/API 26 or newer.
+Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.6.6**. Android 8.0/API 26 or newer.
 
 Download the signed APK from [GitHub Releases](https://github.com/focuseyes1989-debug/kvpn/releases/latest).
 
-Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.6.5 fallback if the API is unavailable.
+Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.6.6 fallback if the API is unavailable.
 
 ## Ready-made use
 
-1. Install `dist/K-VPN-1.6.5.apk`.
+1. Install `dist/K-VPN-1.6.6.apk`.
 2. Tap **Connect** and accept the first-use Cloudflare terms explanation.
 3. Approve Android's VPN connection request. No `.conf` file is required.
 4. The app finds a working setup route, creates a separate WARP identity for this device over that temporary tunnel, stores it encrypted, switches to the personal identity and verifies WARP again.
@@ -126,7 +126,7 @@ On Connect, after eight failed route attempts (or after all routes when fewer ar
 Light is the default regardless of the phone dark-mode preference. Tap the moon/sun icon in the header to change theme; the choice is saved locally. The app uses Android native dialogs, input controls and touch feedback, and adjusts status/navigation bar icon contrast to its theme. Theme changes recreate the screen without restarting the VPN service.
 
 
-## Android Free VPN mode (1.6.5 development build)
+## Android Free VPN mode
 
 Tap the network card to choose WARP (automatic location) or Free VPN (live VPN Gate countries with flags). Disconnect before changing modes. WARP retains its encrypted personal/imported slots and recovery. Free VPN uses a separate-process Android VpnService, certificate-only OpenVPN and same-country candidates. If you have already accepted and set up WARP, that personal profile can carry the community connection on blocked networks. The final exit remains the selected community VPN; it never silently changes countries.
 

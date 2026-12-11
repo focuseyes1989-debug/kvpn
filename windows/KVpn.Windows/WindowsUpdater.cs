@@ -16,7 +16,7 @@ public static class WindowsUpdater {
     public static string DisplayVersion=>CurrentVersion.ToString(3);
     public static string UpdatesRoot=>Path.Combine(ProfileVault.DirectoryPath,"updates");
     public static readonly string[] Files={"K VPN.exe","engine/sing-box.exe","engine/LICENSE.txt","README.txt","THIRD-PARTY.txt","GPL-3.0.txt","DOTNET-LICENSE.txt","DOTNET-NOTICES.txt"};
-    private static HttpClient Client(){var client=new HttpClient{Timeout=TimeSpan.FromMinutes(12)};client.DefaultRequestHeaders.UserAgent.ParseAdd("KVPN-Windows/"+DisplayVersion);client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");return client;}
+    private static HttpClient Client(){var client=new HttpClient{Timeout=TimeSpan.FromSeconds(90)};client.DefaultRequestHeaders.UserAgent.ParseAdd("KVPN-Windows/"+DisplayVersion);client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");return client;}
     public static bool ValidAsset(Uri uri,string tag,string name)=>uri.Scheme=="https"&&uri.Host=="github.com"&&uri.IsDefaultPort&&string.IsNullOrEmpty(uri.UserInfo)&&string.IsNullOrEmpty(uri.Query)&&string.IsNullOrEmpty(uri.Fragment)&&uri.AbsolutePath==$"/{Repository}/releases/download/{tag}/{name}";
     public static WindowsRelease? ParseRelease(JsonElement release){
         if(release.GetProperty("draft").GetBoolean()||release.GetProperty("prerelease").GetBoolean())return null;
@@ -57,21 +57,47 @@ public static class WindowsUpdater {
     public static string FileHash(string path){using var file=File.OpenRead(path);return Convert.ToHexString(SHA256.HashData(file)).ToLowerInvariant();}
     public static async Task<string> Download(WindowsRelease release,IProgress<int> progress,CancellationToken token){
         if(!ValidAsset(release.Download,release.Tag,release.AssetName))throw new IOException("Invalid update source.");
-        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);timeout.CancelAfter(TimeSpan.FromMinutes(12));token=timeout.Token;
-        string cache=Path.Combine(UpdatesRoot,Guid.NewGuid().ToString("N"));Directory.CreateDirectory(cache);CachePath(cache);
-        using var client=Client();using var response=await client.GetAsync(release.Download,HttpCompletionOption.ResponseHeadersRead,token);response.EnsureSuccessStatusCode();
-        var uri=response.RequestMessage!.RequestUri!;
-        if(uri.Scheme!="https"||!(uri.Host is "github.com" or "release-assets.githubusercontent.com" or "objects.githubusercontent.com" or "github-releases.githubusercontent.com"))throw new IOException("Unexpected download redirect.");
-        if(response.Content.Headers.ContentLength is long length&&length!=release.Size)throw new IOException("Update download size changed.");
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);timeout.CancelAfter(TimeSpan.FromMinutes(60));token=timeout.Token;
+        // Cache identity is tied to the release digest; interrupted downloads can be resumed on retry.
+        string cache=Path.Combine(UpdatesRoot,release.Sha256[..32]);Directory.CreateDirectory(cache);CachePath(cache);
         string zip=Path.Combine(cache,"update.zip");
-        using(var output=new FileStream(zip,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,true))using(var input=await response.Content.ReadAsStreamAsync(token)){
-            byte[] buffer=new byte[65536];long total=0;int read;
-            while((read=await input.ReadAsync(buffer,token))!=0){total+=read;if(total>release.Size||total>MaximumArchive)throw new IOException("Update is too large.");await output.WriteAsync(buffer.AsMemory(0,read),token);progress.Report((int)(total*100/release.Size));}
-            if(total!=release.Size)throw new IOException("The update download is incomplete.");
+        if(File.Exists(zip)&&new FileInfo(zip).Length>release.Size)File.Delete(zip);
+        using var client=Client();Exception? failure=null;
+        for(int attempt=0;attempt<4;attempt++){
+            token.ThrowIfCancellationRequested();
+            try{
+                long offset=File.Exists(zip)?new FileInfo(zip).Length:0;
+                if(offset==release.Size&&FileHash(zip)==release.Sha256){failure=null;break;}
+                if(offset==release.Size){File.Delete(zip);offset=0;}
+                using var request=new HttpRequestMessage(HttpMethod.Get,release.Download);
+                request.Headers.AcceptEncoding.ParseAdd("identity");if(offset>0)request.Headers.Range=new System.Net.Http.Headers.RangeHeaderValue(offset,null);
+                using var response=await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token);response.EnsureSuccessStatusCode();
+                var uri=response.RequestMessage!.RequestUri!;
+                if(uri.Scheme!="https"||!(uri.Host is "github.com" or "release-assets.githubusercontent.com" or "objects.githubusercontent.com" or "github-releases.githubusercontent.com"))throw new IOException("Unexpected download redirect.");
+                if(response.StatusCode==System.Net.HttpStatusCode.PartialContent){var range=response.Content.Headers.ContentRange;if(range?.From!=offset||range.To!=release.Size-1||range.Length!=release.Size)throw new IOException("Invalid resumed download range.");}
+                else if(response.StatusCode==System.Net.HttpStatusCode.OK)offset=0;
+                else throw new IOException("Unexpected update response.");
+                if(response.Content.Headers.ContentLength is long length&&length!=release.Size-offset)throw new IOException("Update download size changed.");
+                using(var output=new FileStream(zip,offset>0?FileMode.Append:FileMode.Create,FileAccess.Write,FileShare.None,65536,true))using(var input=await response.Content.ReadAsStreamAsync(token)){
+                    byte[] buffer=new byte[65536];long total=offset;int read;progress.Report((int)(total*100/release.Size));
+                    while(true){using var idle=CancellationTokenSource.CreateLinkedTokenSource(token);idle.CancelAfter(TimeSpan.FromMinutes(2));
+                        try{read=await input.ReadAsync(buffer,idle.Token);}catch(OperationCanceledException)when(!token.IsCancellationRequested){throw new IOException("No download data received for two minutes.");}
+                        if(read==0)break;total+=read;if(total>release.Size||total>MaximumArchive)throw new IOException("Update is too large.");await output.WriteAsync(buffer.AsMemory(0,read),token);progress.Report((int)(total*100/release.Size));
+                    }
+                    if(total!=release.Size)throw new IOException("The update download is incomplete.");
+                }
+                if(FileHash(zip)!=release.Sha256){File.Delete(zip);throw new IOException("Update SHA-256 verification failed.");}
+                failure=null;break;
+            }catch(Exception error)when(error is IOException or HttpRequestException or OperationCanceledException){
+                if(token.IsCancellationRequested)throw;failure=error;
+            }
         }
+        if(failure!=null)throw new IOException("Download interrupted. Retry Download & install to resume the saved download.",failure);
         if(FileHash(zip)!=release.Sha256)throw new IOException("Update SHA-256 verification failed.");
-        await Task.Run(()=>Extract(zip,Path.Combine(cache,"stage"),release.Version),token);
-        return cache;
+        string installCache=Path.Combine(UpdatesRoot,Guid.NewGuid().ToString("N"));Directory.CreateDirectory(installCache);CachePath(installCache);
+        File.Copy(zip,Path.Combine(installCache,"update.zip"),false);
+        await Task.Run(()=>Extract(Path.Combine(installCache,"update.zip"),Path.Combine(installCache,"stage"),release.Version),token);
+        return installCache;
     }
     public static string RelativeEntry(string entry){
         if(entry.Contains('\\')||entry.StartsWith('/')||entry.Contains(':'))throw new IOException("Unsafe update archive path.");

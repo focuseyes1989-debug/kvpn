@@ -30,4 +30,12 @@ public final class UpdatePolicyTest {
         assertFalse(UpdatePolicy.validDigest("sha256:"+"z".repeat(64)));
         assertFalse(UpdatePolicy.validDigest(null));
     }
+    @Test public void acceptsOnlyTheRequestedResumeRange(){
+        assertTrue(UpdatePolicy.validContentRange("bytes 100-999/1000",100,1000));
+        assertFalse(UpdatePolicy.validContentRange("bytes 0-999/1000",100,1000));
+        assertFalse(UpdatePolicy.validContentRange("bytes 100-999/2000",100,1000));
+        assertFalse(UpdatePolicy.validContentRange("bytes 100-500/1000",100,1000));
+        assertFalse(UpdatePolicy.validContentRange("bytes 100-999/*",100,1000));
+        assertFalse(UpdatePolicy.validContentRange(null,100,1000));
+    }
 }
