@@ -15,3 +15,6 @@ __pycache__/
 **/bin/
 **/obj/
 windows/engine-cache/
+
+app/libs/*.aar
+android-engine/*.aar

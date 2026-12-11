@@ -43,7 +43,7 @@ public final class TunnelService extends Service {
     }
     @Override public void onDestroy() {
         handler.removeCallbacks(monitor);
-        if (controller.status != VpnController.Status.IDLE && controller.status != VpnController.Status.ERROR) controller.disconnect();
+        if (!controller.freeMode() && controller.status != VpnController.Status.IDLE && controller.status != VpnController.Status.ERROR) controller.disconnect();
         stopForeground(STOP_FOREGROUND_REMOVE); super.onDestroy();
     }
     @Override public IBinder onBind(Intent intent) { return null; }

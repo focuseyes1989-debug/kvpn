@@ -12,8 +12,8 @@ android {
         applicationId 'com.kvpn.app'
         minSdk 26
         targetSdk 35
-        versionCode providers.gradleProperty('kvpnVersionCode').map { it.toInteger() }.getOrElse(16)
-        versionName providers.gradleProperty('kvpnVersionName').getOrElse('1.5.4')
+        versionCode providers.gradleProperty('kvpnVersionCode').map { it.toInteger() }.getOrElse(17)
+        versionName providers.gradleProperty('kvpnVersionName').getOrElse('1.6.0')
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
     }
     compileOptions {
@@ -33,11 +33,13 @@ android {
         }
     }
     buildTypes { release { minifyEnabled false; if (signingFile.exists()) signingConfig signingConfigs.release } }
-    packaging { resources { excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*'] } }
+    packaging { jniLibs { useLegacyPackaging true }; resources { excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*'] } }
 }
 dependencies {
+    implementation files('libs/kvpnengine.aar')
     implementation 'com.wireguard.android:tunnel:1.0.20260102'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
     androidTestCompileOnly files("${android.sdkDirectory}/platforms/android-35/optional/android.test.runner.jar", "${android.sdkDirectory}/platforms/android-35/optional/android.test.base.jar")
 }

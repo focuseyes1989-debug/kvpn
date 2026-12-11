@@ -1,5 +1,15 @@
 # Changelog
 
+## Android 1.6.0 (unreleased)
+
+- Add WARP / Free VPN mode selection with live VPN Gate countries and offline Android flags.
+- Keep WARP profiles, recovery, themes and updates; community mode has its own VPN service and logging consent.
+- Strictly translate certificate-only OpenVPN profiles in memory, reject scripts/plugins and private endpoints.
+- Try up to five servers in the chosen country and verify HTTPS through the owned Android VPN network before Connected.
+- Block community IPv6 egress and route DNS through the tunnel.
+- Build a pinned GPL sing-box 1.14.8 Android engine for four ABIs with protected sockets and owned TUN cleanup.
+
+
 ## Windows 1.2.1
 
 - Stop sending username/password for certificate-only VPN Gate profiles.

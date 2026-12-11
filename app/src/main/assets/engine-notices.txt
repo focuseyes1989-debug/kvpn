@@ -1,0 +1,6 @@
+K VPN Android Free VPN: GPL-3.0-or-later.
+Engine: sing-box 1.14.8, upstream commit b5576563db0e9cd475f2140d40c269e99dab0085.
+Bridge and application source: https://github.com/focuseyes1989-debug/kvpn
+Engine source: https://github.com/SagerNet/sing-box/tree/v1.14.8
+Go runtime: BSD-3-Clause; gVisor: Apache-2.0; WireGuard Android: Apache-2.0; wireguard-go: MIT.
+Upstream components retain their own licenses. See repository THIRD_PARTY_NOTICES.md and corresponding module sources.

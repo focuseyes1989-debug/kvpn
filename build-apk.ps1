@@ -12,8 +12,11 @@ if (-not (Test-Path 'local.properties') -and -not $env:ANDROID_HOME) {
     if (Test-Path $sdk) { Set-Content 'local.properties' ('sdk.dir=' + $sdk.Replace('\','/')) }
 }
 if (-not (Test-Path 'signing.properties')) { throw 'Run ./create-signing-key.ps1 once before building a signed release.' }
+if (-not (Test-Path 'app/libs/kvpnengine.aar')) { throw 'Build the Android engine first; see android-engine/README.md.' }
+$enginePin = (Select-String -Path 'android-engine/artifact.properties' -Pattern '^sha256=').Line.Split('=',2)[1].Trim()
+if ((Get-FileHash 'app/libs/kvpnengine.aar' -Algorithm SHA256).Hash.ToLower() -ne $enginePin) { throw 'Android engine checksum mismatch.' }
 & ./gradlew.bat testDebugUnitTest lintRelease assembleRelease --console=plain
 if ($LASTEXITCODE -ne 0) { throw 'Build failed. See Gradle output.' }
 New-Item -ItemType Directory -Force 'dist' | Out-Null
-Copy-Item 'app/build/outputs/apk/release/app-release.apk' 'dist/K-VPN-1.5.4.apk'
-Write-Output "Signed APK: $PSScriptRoot/dist/K-VPN-1.5.4.apk"
+Copy-Item 'app/build/outputs/apk/release/app-release.apk' 'dist/K-VPN-1.6.0.apk'
+Write-Output "Signed APK: $PSScriptRoot/dist/K-VPN-1.6.0.apk"

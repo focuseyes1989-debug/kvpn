@@ -24,6 +24,10 @@ public final class VpnController {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AtomicInteger generation = new AtomicInteger();
     private GoBackend backend;
+    private FreeVpnService freeService;
+    public boolean freeMode(){return context.getSharedPreferences("settings",0).getBoolean("free_vpn",false);}
+    public String freeCountry(){return context.getSharedPreferences("settings",0).getString("free_country","JP");}
+    public String freeCountryName(){return new Locale("",freeCountry()).getDisplayCountry(Locale.ENGLISH);}
     private WarpRelay relay;
     private final Tunnel tunnel = new Tunnel() {
         public String getName() { return "KVPN"; }
@@ -42,6 +46,7 @@ public final class VpnController {
         rx = tx = connectedAt = 0; verification = ""; exitLocation = ""; exitIp = "";
         worker.execute(() -> {
             try {
+                if(freeMode()){connectFree(protector,token);return;}
                 String original;
                 try { original=store.load(); }
                 catch(Exception unreadable) {
@@ -114,9 +119,34 @@ public final class VpnController {
                 throw new IOException("No working WARP route found. Your saved profile was kept. Try mobile data or Wi-Fi, change the endpoint, or import another WARP profile.");
             } catch (Exception error) {
                 down();
-                if (token == generation.get()) { status = Status.ERROR; message = safeError(error); }
+                if (token == generation.get()) { status = Status.ERROR; message = freeMode() ? (error instanceof IOException && !(error instanceof UnknownHostException) && !(error instanceof SocketTimeoutException) ? error.getMessage() : "Could not connect to Free VPN. Try another country or WARP.") : safeError(error); }
             }
         });
+    }
+    private void connectFree(android.net.VpnService protector,int token)throws Exception {
+        if(!(protector instanceof FreeVpnService))throw new IOException("Restart Free VPN from the app.");
+        freeService=(FreeVpnService)protector;message="Refreshing community servers…";
+        List<GateDirectory.Server> servers=new ArrayList<>();for(GateDirectory.Server server:GateDirectory.fetch())if(server.country.equals(freeCountry()))servers.add(server);
+        servers.sort((a,b)->Long.compare(b.score,a.score));if(servers.isEmpty())throw new IOException("No compatible servers in this country. Choose another country or WARP.");
+        int count=Math.min(5,servers.size());for(int i=0;i<count;i++){
+            if(token!=generation.get())return;GateDirectory.Server server=servers.get(i);endpoint=server.name()+" · "+server.ip;message="Connecting · community server "+(i+1)+" / "+count;
+            try{freeService.startEngine(server);long until=SystemClock.elapsedRealtime()+35000;
+                while(token==generation.get()&&SystemClock.elapsedRealtime()<until){
+                    String trace=freeTrace();String ip="",country="";for(String line:trace.split("\n")){if(line.startsWith("ip="))ip=line.substring(3).trim();if(line.startsWith("loc="))country=line.substring(4).trim();}
+                    if(GateDirectory.publicIp(ip)){if(token!=generation.get()){down();return;}verification="VPN verified";exitIp=ip;exitLocation=ExitCountry.label(country);connectedAt=SystemClock.elapsedRealtime();message="Your community VPN is active";status=Status.CONNECTED;lookupExitLocation(token);return;}
+                    Thread.sleep(1500);
+                }
+            }catch(Exception error){android.util.Log.w("KVPN","Community server attempt failed: "+error.getClass().getSimpleName());}
+            freeService.stopEngine();
+        }
+        if(token==generation.get())throw new IOException("No server in this country responded. Choose another country or WARP. Your WARP profiles were kept.");
+    }
+    private String freeTrace(){
+        android.net.ConnectivityManager cm=(android.net.ConnectivityManager)context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        for(android.net.Network network:cm.getAllNetworks()){
+            android.net.NetworkCapabilities caps=cm.getNetworkCapabilities(network);android.net.LinkProperties links=cm.getLinkProperties(network);boolean ours=false;if(links!=null)for(android.net.LinkAddress address:links.getLinkAddresses())if("172.29.91.1".equals(address.getAddress().getHostAddress()))ours=true;if(caps==null||!caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)||!ours)continue;
+            HttpsURLConnection c=null;try{c=(HttpsURLConnection)network.openConnection(new URL("https://1.1.1.1/cdn-cgi/trace"),Proxy.NO_PROXY);c.setConnectTimeout(4000);c.setReadTimeout(4000);c.setUseCaches(false);try(InputStream in=c.getInputStream()){return new String(Streams.read(in,8192),StandardCharsets.UTF_8);}}catch(IOException ignored){}finally{if(c!=null)c.disconnect();}
+        }return "";
     }
     private boolean recoverProfile(android.net.VpnService protector,int token,String savedEndpoint) {
         if(!store.recoveryAllowed()) { android.util.Log.i("KVPN","Profile recovery cooldown active"); return false; }
@@ -193,7 +223,7 @@ public final class VpnController {
                 android.net.Network vpnNetwork = null;
                 for (android.net.Network network : connectivity.getAllNetworks()) {
                     android.net.NetworkCapabilities caps = connectivity.getNetworkCapabilities(network);
-                    if (caps != null && caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) { vpnNetwork=network; break; }
+                    if (caps != null && caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) {if(freeMode()){android.net.LinkProperties links=connectivity.getLinkProperties(network);boolean ours=false;if(links!=null)for(android.net.LinkAddress address:links.getLinkAddresses())if("172.29.91.1".equals(address.getAddress().getHostAddress()))ours=true;if(!ours)continue;}vpnNetwork=network; break; }
                 }
                 if (vpnNetwork == null) throw new IOException("VPN network unavailable");
                 connection = (HttpsURLConnection)vpnNetwork.openConnection(new URL("https://ipwho.is/?fields=success,ip,country_code"),Proxy.NO_PROXY);
@@ -217,12 +247,13 @@ public final class VpnController {
         worker.execute(() -> { down(); connectedAt = 0; verification = ""; status = Status.IDLE; message = "Ready when you are"; });
     }
     private void down() {
+        if(freeService!=null){freeService.stopEngine();freeService=null;}
         try { if (backend != null) backend.setState(tunnel, Tunnel.State.DOWN, null); } catch (Exception ignored) { }
         if(relay!=null){android.util.Log.i("KVPN","WARP transport packets sent="+relay.sentPackets()+" received="+relay.receivedPackets());relay.close();relay=null;}
     }
     private volatile boolean polling;
     public void updateStatistics() {
-        if (status != Status.CONNECTED || polling) return;
+        if (status != Status.CONNECTED || polling || freeMode()) return;
         polling = true;
         worker.execute(() -> {
             try {

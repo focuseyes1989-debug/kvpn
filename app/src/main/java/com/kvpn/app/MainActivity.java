@@ -25,7 +25,7 @@ public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private VpnController vpn;
-    private TextView status, title, subtitle, duration, download, upload, route, profileStatus,logo,updateBanner,exitLocation;
+    private TextView status, title, subtitle, duration, download, upload, route, profileStatus,logo,updateBanner,exitLocation,networkLabel;
     private PowerView power;
     private boolean dark;
     private int BORDER=0xFFDCE3E9, BADGE=0xFFE5F1EA;
@@ -99,9 +99,9 @@ public final class MainActivity extends Activity {
         duration=text("Tap to connect",12,MUTED,false);duration.setMinLines(2);center(duration);root.addView(duration);gap(root,12);
         LinearLayout connection=row();connection.setPadding(dp(14),dp(12),dp(14),dp(12));connection.setBackground(shape(CARD,20,BORDER));
         TextView network=text("↗",28,MINT,true);connection.addView(network,new LinearLayout.LayoutParams(dp(38),-2));
-        LinearLayout networkCopy=column();networkCopy.addView(text("WARP network",15,TEXT,true));gap(networkCopy,4);route=text("Automatic route · WireGuard",11,MUTED,false);networkCopy.addView(route);
+        LinearLayout networkCopy=column();networkLabel=text("WARP network",15,TEXT,true);networkLabel.setSingleLine(true);networkLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);networkCopy.addView(networkLabel);gap(networkCopy,4);route=text("Automatic route · WireGuard",11,MUTED,false);networkCopy.addView(route);
         connection.addView(networkCopy,new LinearLayout.LayoutParams(0,-2,1));TextView free=text("FREE",10,MINT,true);free.setPadding(dp(9),dp(6),dp(9),dp(6));free.setBackground(shape(BADGE,8,0));connection.addView(free);
-        connection.setContentDescription("WARP profile and endpoint settings");connection.setOnClickListener(v->profileMenu());root.addView(connection);gap(root,8);
+        connection.setContentDescription("Choose WARP or Free VPN country");connection.setOnClickListener(v->networkMenu());root.addView(connection);gap(root,8);
         LinearLayout stats=row();download=stat(stats,"↓  DOWNLOADED"); View spacer=new View(this);stats.addView(spacer,new LinearLayout.LayoutParams(dp(12),1));upload=stat(stats,"↑  UPLOADED");root.addView(stats);gap(root,10);
         profileStatus=text("✓  Built-in Free WARP · ready",12,MUTED,false);center(profileStatus);profileStatus.setPadding(0,dp(6),0,dp(6));profileStatus.setOnClickListener(v->profileMenu());root.addView(profileStatus);
         
@@ -119,15 +119,16 @@ public final class MainActivity extends Activity {
         if(busy)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         exitLocation.setVisibility(up?View.VISIBLE:View.INVISIBLE);
         exitLocation.setText(up ? vpn.exitLocation + (vpn.exitIp.isEmpty()?"":"\nVPN IP · "+vpn.exitIp) : "");
-        power.state(up,busy);download.setText(bytes(vpn.rx));upload.setText(bytes(vpn.tx));
-        status.setText(provisioning ? "●  CREATING PROFILE" : up ? "●  WARP VERIFIED" : vpn.status==VpnController.Status.CONNECTING ? "●  CONNECTING" : vpn.status==VpnController.Status.STOPPING ? "●  DISCONNECTING" : vpn.status==VpnController.Status.ERROR ? "●  CONNECTION FAILED" : "●  NOT CONNECTED");
+        power.state(up,busy);download.setText(vpn.freeMode()?"—":bytes(vpn.rx));upload.setText(vpn.freeMode()?"—":bytes(vpn.tx));
+        status.setText(provisioning ? "●  CREATING PROFILE" : up ? (vpn.freeMode()?"●  VPN VERIFIED":"●  WARP VERIFIED") : vpn.status==VpnController.Status.CONNECTING ? "●  CONNECTING" : vpn.status==VpnController.Status.STOPPING ? "●  DISCONNECTING" : vpn.status==VpnController.Status.ERROR ? "●  CONNECTION FAILED" : "●  NOT CONNECTED");
         int stateColor=up?GREEN:busy?(dark?0xFF7DB8FF:0xFF2563EB):(dark?0xFFFFA0A8:0xFFB54752);
         status.setTextColor(stateColor);logo.setBackground(shape(stateColor,14,0));
         title.setText(up ? "Connected" : busy ? "Connecting…" : "Your connection.");
-        subtitle.setText(provisioning ? "Creating a profile for this device…" : vpn.status==VpnController.Status.ERROR ? vpn.message : busy ? vpn.message : up ? "Your internet is routed through WARP." : "One tap to connect with free WARP.");
-        duration.setText(up ? "CONNECTED FOR  " + elapsed(SystemClock.elapsedRealtime()-vpn.connectedAt) : busy ? vpn.store.needsDeviceProfile()?"First setup takes longer. Later connections reuse your profile.":"Keep K VPN open while connecting" : "Tap to connect");
-        route.setText(up||vpn.busy() ? vpn.endpoint : "Automatic route · WireGuard");
-        profileStatus.setText(vpn.store.usingDefault() ? vpn.store.hasPersonalDefault()?"✓  Built-in Free WARP · personal profile":"✓  Built-in Free WARP · ready" : "✓  Imported configuration · active");
+        subtitle.setText(provisioning ? "Creating a profile for this device…" : vpn.status==VpnController.Status.ERROR ? vpn.message : busy ? vpn.message : up ? (vpn.freeMode()?"Your community VPN connection is active.":"Your internet is routed through WARP.") : vpn.freeMode()?"Choose a country and connect for free.":"One tap to connect with free WARP.");
+        duration.setText(up ? "CONNECTED FOR  " + elapsed(SystemClock.elapsedRealtime()-vpn.connectedAt) : busy ? !vpn.freeMode()&&vpn.store.needsDeviceProfile()?"First setup takes longer. Later connections reuse your profile.":"Keep K VPN open while connecting" : "Tap to connect");
+        networkLabel.setText(vpn.freeMode()?ExitCountry.label(vpn.freeCountry())+"  ›":"WARP network  ›");
+        route.setText(up||vpn.busy() ? vpn.endpoint : vpn.freeMode()?"Community servers · OpenVPN":"Automatic route · WireGuard");
+        profileStatus.setText(vpn.freeMode()?"VPN Gate · volunteer servers":vpn.store.usingDefault() ? vpn.store.hasPersonalDefault()?"✓  Built-in Free WARP · personal profile":"✓  Built-in Free WARP · ready" : "✓  Imported configuration · active");
         if(up) vpn.updateStatistics();
     }
     static String bytes(long value) {
@@ -139,6 +140,7 @@ public final class MainActivity extends Activity {
         if(provisioning)return;
         if(vpn.status==VpnController.Status.CONNECTED || vpn.status==VpnController.Status.CONNECTING){vpn.disconnect();render();return;}
         if(vpn.status==VpnController.Status.STOPPING)return;
+        if(vpn.freeMode()){if(!getSharedPreferences("settings",0).getBoolean("free_terms_accepted",false)){freeConsent();return;}requestConnection();return;}
         if(vpn.store.usingDefault()&&!getSharedPreferences("settings",0).getBoolean("warp_terms_accepted",false)){readyDialog();return;}
         if(!vpn.store.exists()){profileMenu();return;}
         requestConnection();
@@ -157,12 +159,27 @@ public final class MainActivity extends Activity {
     private void startConnection(){
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},303);
-        startForegroundService(new Intent(this,TunnelService.class));
+        stopService(new Intent(this,vpn.freeMode()?TunnelService.class:FreeVpnService.class));
+        startForegroundService(new Intent(this,vpn.freeMode()?FreeVpnService.class:TunnelService.class));
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
         if(code==101){if(result==RESULT_OK)startConnection();else notice("VPN permission needed","K VPN can only connect after you approve Android's VPN connection request.");}
         if(code==202 && result==RESULT_OK && data!=null && data.getData()!=null)importUri(data.getData());
+    }
+    private void freeConsent(){new AlertDialog.Builder(this).setTitle("Free VPN · privacy")
+        .setMessage("Free VPN uses VPN Gate volunteer servers. Countries, speed and availability vary. VPN Gate retains connection logs for 3 months or more; volunteer servers retain packet-header logs for at least 2 weeks. Your source IP and connection details may be recorded. This is not a no-logs service. Selected country is the server directory location; IP geolocation may differ. Country lookup uses ipwho.is through the VPN.")
+        .setNeutralButton("Read policy",(d,w)->open("https://www.vpngate.net/en/about_abuse.aspx")).setNegativeButton("Cancel",null)
+        .setPositiveButton("Agree & connect",(d,w)->{getSharedPreferences("settings",0).edit().putBoolean("free_terms_accepted",true).apply();requestConnection();}).show();}
+    private void networkMenu(){
+        if(vpn.busy()||vpn.status==VpnController.Status.CONNECTED){notice("Disconnect first","Disconnect before changing VPN mode or country.");return;}
+        new AlertDialog.Builder(this).setTitle("Choose network").setItems(new String[]{"WARP · automatic location","Free VPN · choose a country"},(d,w)->{if(w==0){getSharedPreferences("settings",0).edit().putBoolean("free_vpn",false).apply();render();}else countryMenu();}).setNegativeButton("Cancel",null).show();
+    }
+    private void countryMenu(){
+        AlertDialog loading=new AlertDialog.Builder(this).setTitle("Free VPN countries").setMessage("Loading live VPN Gate servers…").setNegativeButton("Cancel",null).create();loading.show();
+        io.execute(()->{try{java.util.Map<String,Integer> counts=new java.util.TreeMap<>();for(GateDirectory.Server server:GateDirectory.fetch())counts.put(server.country,counts.getOrDefault(server.country,0)+1);java.util.List<String> codes=new java.util.ArrayList<>(counts.keySet());codes.sort((a,b)->new Locale("",a).getDisplayCountry(Locale.ENGLISH).compareTo(new Locale("",b).getDisplayCountry(Locale.ENGLISH)));String[] labels=new String[codes.size()];for(int i=0;i<labels.length;i++)labels[i]=ExitCountry.label(codes.get(i))+" · "+counts.get(codes.get(i))+" servers";
+            runOnUiThread(()->{if(isFinishing()||isDestroyed()||!loading.isShowing())return;loading.dismiss();if(codes.isEmpty()){notice("No servers available","Retry later or use WARP.");return;}new AlertDialog.Builder(this).setTitle("Choose a country").setItems(labels,(d,w)->{if(vpn.busy()||vpn.status==VpnController.Status.CONNECTED)return;getSharedPreferences("settings",0).edit().putBoolean("free_vpn",true).putString("free_country",codes.get(w)).apply();render();}).setNegativeButton("Cancel",null).show();});
+        }catch(Exception error){runOnUiThread(()->{if(isFinishing()||isDestroyed()||!loading.isShowing())return;loading.dismiss();notice("Countries unavailable","Could not load the directory. Check your connection and retry, or use WARP.");});}});
     }
     private void settings(){new AlertDialog.Builder(this).setTitle("K VPN settings")
         .setItems(new String[]{"Connection profile", "Endpoint & route", "Check for updates", "Why is first connection slower?", "About & privacy"},(d,which)->{if(which==0)profileMenu();else if(which==1)endpointDialog();else if(which==2)checkUpdates(true);else if(which==3)notice("First connection setup","The first connection finds a working WARP route, creates your device's personal profile, then reconnects and verifies that new profile.\n\nLater connections reuse the encrypted profile and saved endpoint, so they are faster. Timing also depends on your network.");else about();}).setNegativeButton("Close",null).show();}
@@ -170,7 +187,7 @@ public final class MainActivity extends Activity {
         if(vpn.busy()||vpn.status==VpnController.Status.CONNECTED||provisioning){notice("Disconnect first","Disconnect K VPN before changing your profile or route.");return;}
         new AlertDialog.Builder(this).setTitle(vpn.store.usingDefault()?"Built-in Free WARP · selected":"Imported configuration · selected")
             .setItems(new String[]{"Use built-in Free WARP (default)", "Import a WireGuard .conf file", "Paste a WARP configuration"},(d,which)->{
-                if(which==0){vpn.store.useDefault();render();}else if(which==1){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,202);}else pasteDialog();
+                if(which==0){vpn.store.useDefault();getSharedPreferences("settings",0).edit().putBoolean("free_vpn",false).apply();render();}else if(which==1){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,202);}else pasteDialog();
             }).setNegativeButton("Cancel",null).show();
     }
     private void importUri(Uri uri){
@@ -198,7 +215,7 @@ public final class MainActivity extends Activity {
         if(!v4||!v6||config.getInterface().getAddresses().isEmpty()||config.getInterface().getDnsServers().isEmpty()||!config.getInterface().getExcludedApplications().isEmpty()||!config.getInterface().getIncludedApplications().isEmpty())throw new IOException("Full IPv4 and IPv6 routes, an address and DNS are required; split tunneling is not supported.");
     }
     private void saveImported(String raw)throws Exception{
-        String normalized=ConfigTools.normalize(raw);validate(normalized);vpn.store.saveImported(normalized);
+        String normalized=ConfigTools.normalize(raw);validate(normalized);vpn.store.saveImported(normalized);getSharedPreferences("settings",0).edit().putBoolean("free_vpn",false).apply();
         runOnUiThread(()->{if(isFinishing()||isDestroyed())return;provisioning=false;render();notice("Profile imported","Profile saved securely, including WARP reserved bytes when present. Amnezia extensions are not supported. Tap Connect to verify WARP access on your network.");});
     }
     private void endpointDialog(){
@@ -217,8 +234,8 @@ public final class MainActivity extends Activity {
     }
     private void about(){
         new AlertDialog.Builder(this).setTitle("K VPN · "+BuildConfig.VERSION_NAME)
-            .setMessage("Independent Android WARP client using WireGuard. Not affiliated with Cloudflare.\n\nFree WARP is built in. Temporary shared setup routes are used only to create your device's own profile, then the app switches to that personal profile. If a saved built-in profile fails across routes, automatic recovery checks setup routes, creates one replacement and saves it only after verification. Registration retries have a 30-minute cooldown. Imported profiles are never automatically replaced.\n\nPersonal and imported profiles are encrypted with Android Keystore and excluded from backups.\n\nThe country display makes one HTTPS request per connection to ipwho.is through the VPN. That service sees the VPN exit IP. IP-based country estimates may differ between websites and are not the physical server location.\n\nNo ads, analytics or developer account. Cloudflare processes VPN traffic under its own policies. Connected means an HTTPS trace confirmed WARP. Network availability can change; no country selector or always-on kill switch is promised.")
-            .setPositiveButton("Done",null).setNeutralButton("Cloudflare privacy",(d,w)->open("https://www.cloudflare.com/application/privacypolicy/")).show();
+            .setMessage("Independent Android WARP / Free VPN client using WireGuard and sing-box 1.14.8 (GPLv3+). Not affiliated with Cloudflare.\n\nFree WARP is built in. Temporary shared setup routes are used only to create your device's own profile, then the app switches to that personal profile. If a saved built-in profile fails across routes, automatic recovery checks setup routes, creates one replacement and saves it only after verification. Registration retries have a 30-minute cooldown. Imported profiles are never automatically replaced.\n\nPersonal and imported profiles are encrypted with Android Keystore and excluded from backups.\n\nThe country display makes one HTTPS request per connection to ipwho.is through the VPN. That service sees the VPN exit IP. IP-based country estimates may differ between websites and are not the physical server location.\n\nNo ads, analytics or developer account. Cloudflare processes VPN traffic under its own policies. WARP Connected means an HTTPS trace confirmed WARP. Free VPN Connected means HTTPS worked through the app VPN network. Free mode uses VPN Gate volunteer servers and retains connection logs for 3+ months and packet-header logs for 2+ weeks. Available countries and speed vary. Changing the underlying network may require reconnecting. No always-on kill switch is promised.")
+            .setPositiveButton("Done",null).setNegativeButton("Licenses",(d,w)->{try(InputStream input=getAssets().open("GPL-3.0.txt")){notice("GPL-3.0-or-later",new String(Streams.read(input,65536),StandardCharsets.UTF_8));}catch(IOException error){open("https://github.com/focuseyes1989-debug/kvpn");}}).setNeutralButton("Cloudflare privacy",(d,w)->open("https://www.cloudflare.com/application/privacypolicy/")).show();
     }
     private void checkUpdates(boolean manual){
         if(checkingUpdate||downloadingUpdate){if(manual)notice("Update in progress","Please wait for the current update operation.");return;}

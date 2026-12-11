@@ -175,3 +175,14 @@ A subsequent request to the same Japan volunteer server returned authentication-
 ## Windows Japan full-system connection verification
 
 11 December 2026, after the user selected Japan, clicked Connect and accepted UAC: KVPN adapter was Up with an IPv4 default route via 172.29.91.2, metric 0. An explicitly no-proxy HTTPS Cloudflare trace returned loc=JP and warp=off; independent no-proxy ipwho.is lookup returned success=true, country=Japan, country_code=JP. HTTPS example.com returned 200. This verifies Windows system traffic through Japan community VPN, separately from earlier proxy-only tests. No security/firewall settings were modified. The minimal connection-status.json was absent and elevated process executable metadata was inaccessible; running version and visual Connected state were not independently verified.
+
+
+## Android 1.6.0 — Free VPN country mode (physical-device verification pending)
+
+11 December 2026. Native engine built successfully for arm64-v8a, armeabi-v7a, x86 and x86_64 using sing-box 1.14.8, Go 1.26.0 and gomobile 0.1.12. Stripped engine provenance is recorded in android-engine/artifact.properties; resolved dependencies are in go.sum. The AAR SHA-256 matched its CI checksum. Engine source/build workflow are included; the binary remains an ignored local dependency under app/libs/.
+
+31 JVM tests passed (zero failures/errors), including seven new CSV/directory/OpenVPN security/routing tests. A live saved directory yielded 96 compatible profiles and Android-generated configuration passed the pinned desktop engine schema checker. Release lint passed with no errors; seven existing PowerView allocation/accessibility warnings remain. Native invalid-config instrumentation test and release test APK compile successfully but were not run because ADB listed no connected device.
+
+Final signed APK: com.kvpn.app, code 17, version 1.6.0, min SDK 26, target SDK 35, all four ABIs. Size 67,089,722 bytes, below the existing updater 100 MiB limit. Native libraries are compressed and extracted by Android to keep downloads compatible with existing clients. APK signature matches Android v1.5.4's certificate. ZIP alignment passed; new 64-bit engine ELF LOAD segments align to at least 16 KiB, 32-bit to at least 4 KiB. Final SHA-256 is in dist/SHA256SUMS-Android-1.6.0.txt.
+
+No physical Android JNI/runtime connection, VPN permission flow, country UI or WARP-to-Free-VPN switching is claimed verified. The earlier real Japan connection evidence applies to Windows only. The Android build remains unreleased pending device testing; public download links were not changed.

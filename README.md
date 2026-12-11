@@ -124,3 +124,12 @@ On Connect, after eight failed route attempts (or after all routes when fewer ar
 ### Appearance
 
 Light is the default regardless of the phone dark-mode preference. Tap the moon/sun icon in the header to change theme; the choice is saved locally. The app uses Android native dialogs, input controls and touch feedback, and adjusts status/navigation bar icon contrast to its theme. Theme changes recreate the screen without restarting the VPN service.
+
+
+## Android Free VPN mode (1.6.0 development build)
+
+Tap the network card to choose WARP (automatic location) or Free VPN (live VPN Gate countries with flags). Disconnect before changing modes. WARP retains its encrypted personal/imported slots and recovery. Free VPN uses a separate Android VpnService, certificate-only OpenVPN and up to five same-country candidates; it never silently changes countries or switches to WARP.
+
+Free VPN asks for community logging consent before its first connection. VPN Gate logs connections for 3+ months and volunteer servers retain packet-header logs for 2+ weeks. Country availability, speed and IP geolocation can change. It is not a no-logs service. The directory is fetched before establishing the tunnel; IP-country lookup goes through the VPN. DNS is tunneled, community IPv6 egress is blocked, and HTTPS verification is explicitly bound to the app-owned Android VPN network. Reconnect if the underlying Wi-Fi/mobile network changes. Traffic counters are unavailable in this community mode.
+
+Build the native AAR as documented in android-engine/README.md, copy it into app/libs/, then run build-apk.ps1. This combined Android build is GPL-3.0-or-later; source and notices are included. A native bridge instrumentation test is provided for a connected device. A build passing desktop tests is not proof of a physical Android VPN connection.

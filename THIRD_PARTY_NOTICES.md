@@ -17,3 +17,6 @@ Original source locations:
 - https://github.com/junit-team/junit4
 
 Cloudflare WARP and WireGuard are names of their respective owners. K VPN is an independent client. No Cloudflare logo or 1.1.1.1 artwork is included.
+
+
+Android Free VPN uses sing-box 1.14.8 (GPL-3.0-or-later), pinned to upstream commit b5576563db0e9cd475f2140d40c269e99dab0085, with a small GPL Android platform bridge under android-engine/. Source: https://github.com/SagerNet/sing-box/tree/v1.14.8 . The combined Android application is distributed under GPL-3.0-or-later; see LICENSES/GPL-3.0.txt. Go runtime, gVisor and other engine dependencies retain their upstream licenses. Native engine build uses github.com/sagernet/gomobile v0.1.12. Corresponding bridge source, module manifest and build workflow are included in this repository. VPN Gate provides a public volunteer server directory, not a no-logs service: https://www.vpngate.net/en/about_abuse.aspx . Country flags are offline Unicode regional-indicator pairs rendered by Android.
