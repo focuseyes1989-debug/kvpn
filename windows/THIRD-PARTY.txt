@@ -11,3 +11,6 @@ The engine is not modified, renamed or claimed to be associated with K VPN.
 The self-contained application also includes the Microsoft .NET runtime, under its redistribution licenses and third-party notices:
 https://github.com/dotnet/runtime/blob/v10.0.0/LICENSE.TXT
 https://github.com/dotnet/runtime/blob/v10.0.0/THIRD-PARTY-NOTICES.TXT
+
+Country flag PNGs: Flagpedia / flagcdn.com, public-domain country flags. https://flagpedia.net/download/api
+VPN Gate directory: https://www.vpngate.net/ (volunteer service; connection logs retained).

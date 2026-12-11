@@ -154,3 +154,24 @@ The user activated Download & install after the update offer was prepared. The h
 ## Windows 1.1.1 system tray
 
 Build/publish passed with zero warnings/errors; all 48 existing checks passed including package validation. Close now cancels window closure and hides it without disposing the controller/engine. Explicit Exit, updater handoff and UAC restart request real shutdown; session ending allows normal shutdown and idempotent cleanup. NotifyIcon owns and disposes its K icon and native menu. Hidden windows keep connection monitoring and stop loading animation. Physical tray interaction checks are waiting for the user to dismiss a Windows Firewall permission dialog; no security prompt was automated.
+
+
+## Windows 1.2.0 — country mode
+
+11 December 2026. Build succeeds with zero warnings/errors. 62 offline/live-directory schema checks passed, including existing WARP, DPAPI and updater checks; CSV quoting, invalid country codes, script/plugin/duplicate directive rejection, local endpoint rejection, encryption restrictions, IPv6 blocking and no direct final route. Three current VPN Gate configurations passed the pinned sing-box 1.14.8 validator. Live directory parsing returned 96 compatible servers in the saved snapshot (availability changes).
+
+Live proxy connection was attempted without modifying system routes. Windows rejected the engine's outbound socket with access-permissions error 10013. No verified Free VPN connection or full-system country-mode connection is claimed. Computer Use could not initialize: "failed to write kernel assets ... path ... (os error 3)" twice, so native visual/interaction verification remains pending. No firewall/security settings were changed. The application now reports the access-denied case and does not show Connected. A user-approved Windows full-tunnel test is still required.
+
+
+## Windows 1.2.1 — Free VPN connection fixes
+
+11 December 2026. 64 checks passed, including regression checks excluding username/password from certificate-only VPN Gate endpoints and disabling route auto-detection for non-TUN proxy tests. Full-system TUN configuration retains auto-detection to prevent routing loops and uses the existing administrator launch.
+
+A real Japan VPN Gate tunnel established in roughly 3 seconds after correcting authentication. An HTTPS Cloudflare trace fetched through the tunnel returned loc=JP. The previous socket access-denied error was reproduced with interface binding in the non-elevated proxy probe; disabling unnecessary binding for that non-TUN probe removed the error. The existing sing-box blocking firewall rules reference an old test path and are inbound rules; no firewall/security rules were modified. A full-system user-launched connection test remains separate from this verified proxy test.
+
+A subsequent request to the same Japan volunteer server returned authentication-failed, illustrating variable volunteer availability. One successful tunnel/JP HTTPS trace is verified; continuous availability is not claimed. Terminal authentication errors now advance promptly to the next same-country candidate.
+
+
+## Windows Japan full-system connection verification
+
+11 December 2026, after the user selected Japan, clicked Connect and accepted UAC: KVPN adapter was Up with an IPv4 default route via 172.29.91.2, metric 0. An explicitly no-proxy HTTPS Cloudflare trace returned loc=JP and warp=off; independent no-proxy ipwho.is lookup returned success=true, country=Japan, country_code=JP. HTTPS example.com returned 200. This verifies Windows system traffic through Japan community VPN, separately from earlier proxy-only tests. No security/firewall settings were modified. The minimal connection-status.json was absent and elevated process executable metadata was inaccessible; running version and visual Connected state were not independently verified.

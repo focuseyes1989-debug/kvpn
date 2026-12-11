@@ -1,0 +1,15 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+namespace KVpn.Windows;
+public sealed class NetworkDialog:Window {
+    public bool Free {get;private set;}public string Country {get;private set;}
+    readonly ListBox list=new(){Margin=new Thickness(0,10,0,10)};readonly TextBlock status=new(){Text="Loading available countries…",TextWrapping=TextWrapping.Wrap};readonly Button choose=new(){Content="Use selected country",Padding=new Thickness(16,9,16,9),IsEnabled=false};
+    public NetworkDialog(MainWindow owner,Preferences prefs){Owner=owner;Title="Choose network";Width=380;Height=480;MinHeight=360;WindowStartupLocation=WindowStartupLocation.CenterOwner;Background=(Brush)owner.Resources["Card"];Foreground=(Brush)owner.Resources["Ink"];Country=prefs.FreeCountry;var panel=new DockPanel{Margin=new Thickness(20)};Content=panel;
+        var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);panel.Children.Add(top);var warp=new Button{Content="WARP · Automatic location",Padding=new Thickness(12),Margin=new Thickness(0,0,0,16)};warp.Click+=(_,_)=>{Free=false;DialogResult=true;};top.Children.Add(warp);top.Children.Add(new TextBlock{Text="Free VPN · Choose a country",FontWeight=FontWeights.SemiBold,FontSize=17});top.Children.Add(status);
+        var bottom=new StackPanel();DockPanel.SetDock(bottom,Dock.Bottom);panel.Children.Add(bottom);bottom.Children.Add(new TextBlock{Text="VPN Gate volunteer servers. Availability varies. Connection logs are retained. Location is approximate.",TextWrapping=TextWrapping.Wrap,FontSize=12,Margin=new Thickness(0,0,0,10)});bottom.Children.Add(choose);choose.Click+=(_,_)=>{if(list.SelectedItem is ListBoxItem item){Free=true;Country=(string)item.Tag;DialogResult=true;}};list.SelectionChanged+=(_,_)=>choose.IsEnabled=list.SelectedItem!=null;panel.Children.Add(list);Loaded+=async(_,_)=>await Refresh();}
+    public static Image? Flag(string code){try{return new Image{Source=new BitmapImage(new Uri("pack://application:,,,/Assets/Flags/"+code.ToLowerInvariant()+".png")),Width=24,Height=18,Margin=new Thickness(0,0,10,0)};}catch{return null;}}
+    async Task Refresh(){try{var servers=await GateDirectory.Fetch(CancellationToken.None);if(!IsVisible)return;foreach(var group in servers.GroupBy(x=>x.Country).OrderBy(x=>new RegionInfo(x.Key).EnglishName)){var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(6)};var flag=Flag(group.Key);if(flag!=null)row.Children.Add(flag);row.Children.Add(new TextBlock{Text=new RegionInfo(group.Key).EnglishName+"  ·  "+group.Count()+" servers",VerticalAlignment=VerticalAlignment.Center});var item=new ListBoxItem{Content=row,Tag=group.Key};list.Items.Add(item);if(group.Key==Country)list.SelectedItem=item;}status.Text=servers.Count>0?"Live VPN Gate directory":"No compatible servers available. WARP is still available.";}catch{status.Text="Could not load countries. Close and retry, or use WARP.";}}
+}

@@ -1,5 +1,21 @@
 # Changelog
 
+## Windows 1.2.1
+
+- Stop sending username/password for certificate-only VPN Gate profiles.
+- Disable interface binding for non-TUN proxy tests; retain loop prevention for elevated full-system connections.
+- Classify network access failures without assuming every socket denial is a firewall block.
+- Write a minimal local connection-status snapshot (state/mode/country/error category; no keys, profiles or VPN IP).
+
+## Windows 1.2.0
+
+- Add WARP / Free VPN mode selection with live VPN Gate countries, embedded flags and server counts.
+- Keep personal/imported WARP profiles and existing recovery, tray and update flows.
+- Translate strictly supported OpenVPN profiles in memory; reject scripts, plugins and local endpoints.
+- Retry up to five servers within the chosen country and verify HTTPS proxy/system egress before Connected.
+- Add first-use community logging consent, IPv4-only community DNS and IPv6 blocking.
+
+
 ## Windows 1.1.1
 
 - Close (×) hides the window to the system tray while preserving its VPN connection and monitoring.

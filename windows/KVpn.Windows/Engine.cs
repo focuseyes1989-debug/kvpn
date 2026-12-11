@@ -12,16 +12,19 @@ public sealed class Engine:IDisposable {
     public static string Binary=>Path.Combine(AppContext.BaseDirectory,"engine","sing-box.exe");
     private Process? process;private IntPtr job;
     public int Port {get;private set;}
+    public bool NetworkAccessDenied {get;private set;}
+    public string FailureCode {get;private set;}="none";
     public bool Alive=>process is {HasExited:false};
     public static void CheckBinary(){if(!File.Exists(Binary))throw new IOException("VPN engine is missing. Download K VPN again.");using var file=File.OpenRead(Binary);if(Convert.ToHexString(SHA256.HashData(file))!=ExpectedHash)throw new IOException("VPN engine changed. Download K VPN again.");}
-    public async Task Start(Profile profile,bool tun,CancellationToken token){
-        Stop();CheckBinary();var listener=new TcpListener(IPAddress.Loopback,0);listener.Start();Port=((IPEndPoint)listener.LocalEndpoint).Port;listener.Stop();
+    public Task Start(Profile profile,bool tun,CancellationToken token)=>StartConfig(port=>profile.EngineConfig(port,tun),token);
+    public async Task StartConfig(Func<int,string> config,CancellationToken token){
+        Stop();NetworkAccessDenied=false;FailureCode="none";CheckBinary();var listener=new TcpListener(IPAddress.Loopback,0);listener.Start();Port=((IPEndPoint)listener.LocalEndpoint).Port;listener.Stop();
         var info=new ProcessStartInfo(Binary){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=Path.GetDirectoryName(Binary)!};
         info.ArgumentList.Add("run");info.ArgumentList.Add("-c");info.ArgumentList.Add("stdin");info.ArgumentList.Add("--disable-color");
         process=Process.Start(info)??throw new IOException("Could not start VPN engine.");
         job=Job.Create(process);
-        process.OutputDataReceived+=(_,_)=>{};process.ErrorDataReceived+=(_,_)=>{};process.BeginOutputReadLine();process.BeginErrorReadLine();
-        await process.StandardInput.WriteAsync(profile.EngineConfig(Port,tun));process.StandardInput.Close();
+        process.OutputDataReceived+=(_,_)=>{};process.ErrorDataReceived+=(_,e)=>{if(e.Data?.Contains("forbidden by its access permissions",StringComparison.OrdinalIgnoreCase)==true){NetworkAccessDenied=true;FailureCode="network-access-denied";}if(e.Data?.Contains("authentication failed",StringComparison.OrdinalIgnoreCase)==true)FailureCode="authentication-failed";};process.BeginOutputReadLine();process.BeginErrorReadLine();
+        await process.StandardInput.WriteAsync(config(Port));process.StandardInput.Close();
         for(int i=0;i<35;i++){token.ThrowIfCancellationRequested();if(process.HasExited)throw new IOException("VPN engine could not start. Check for another VPN or missing Windows TUN support.");try{using var socket=new TcpClient();await socket.ConnectAsync(IPAddress.Loopback,Port,token);return;}catch(SocketException){}await Task.Delay(100,token);}
         throw new IOException("VPN engine startup timed out.");
     }
