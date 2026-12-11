@@ -27,6 +27,7 @@ jobs:
           go install github.com/sagernet/gomobile/cmd/gomobile@v0.1.12
           gomobile init
           go mod tidy
+          go get github.com/sagernet/gomobile/bind@v0.1.12
           gomobile bind -target=android -androidapi=26 -javapkg=com.kvpn -libname=kvpnengine -tags=with_gvisor,with_openvpn -trimpath -o kvpnengine.aar .
           sha256sum kvpnengine.aar > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4

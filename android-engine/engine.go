@@ -3,6 +3,7 @@ package kvpnengine
 import (
  "context"
  "net/netip"
+ "net"
  "os"
  "syscall"
  box "github.com/sagernet/sing-box"
@@ -17,11 +18,16 @@ import (
  "github.com/sagernet/sing/service"
 )
 type Protector interface { Protect(fd int32) bool }
-type platform struct { fd int; protector Protector }
+type platform struct { fd int; protector Protector; interfaces []adapter.NetworkInterface; defaultInterface *control.Interface }
+type interfaceData struct {Name string;Index int;MTU int;Addresses []string}
 type Engine struct { instance *box.Box }
-func Start(config string, fd int32, protector Protector) (*Engine,error) {
+func Start(config string, fd int32, protector Protector, interfaceJSON string, defaultName string) (*Engine,error) {
  ctx:=box.Context(context.Background(),include.InboundRegistry(),include.OutboundRegistry(),include.EndpointRegistry(),include.DNSTransportRegistry(),include.ServiceRegistry(),include.CertificateProviderRegistry())
- ctx=service.ContextWith[adapter.PlatformInterface](ctx,&platform{fd:int(fd),protector:protector})
+ p:=&platform{fd:int(fd),protector:protector};var data []interfaceData
+ if err:=json.Unmarshal([]byte(interfaceJSON),&data);err!=nil{return nil,err}
+ for _,d:=range data{var addresses []netip.Prefix;for _,a:=range d.Addresses{if prefix,err:=netip.ParsePrefix(a);err==nil{addresses=append(addresses,prefix)}};i:=control.Interface{Name:d.Name,Index:d.Index,MTU:d.MTU,Flags:net.FlagUp|net.FlagRunning,Addresses:addresses};p.interfaces=append(p.interfaces,adapter.NetworkInterface{Interface:i});if d.Name==defaultName{p.defaultInterface=&i}}
+ if p.defaultInterface==nil{return nil,os.ErrNotExist}
+ ctx=service.ContextWith[adapter.PlatformInterface](ctx,p)
  options,err:=json.UnmarshalExtendedContext[option.Options](ctx,[]byte(config));if err!=nil{return nil,err}
  instance,err:=box.New(box.Options{Context:ctx,Options:options});if err!=nil{return nil,err}
  if err=instance.Start();err!=nil{instance.Close();return nil,err};return &Engine{instance:instance},nil
@@ -56,15 +62,15 @@ func (s *platform) UsePlatformDefaultInterfaceMonitor() bool {
 }
 
 func (s *platform) CreateDefaultInterfaceMonitor(logger logger.Logger) tun.DefaultInterfaceMonitor {
-	return &monitor{}
+	return &monitor{defaultInterface:s.defaultInterface}
 }
 
 func (s *platform) UsePlatformNetworkInterfaces() bool {
-	return false
+	return true
 }
 
 func (s *platform) NetworkInterfaces() ([]adapter.NetworkInterface, error) {
-	return nil, os.ErrInvalid
+	return s.interfaces, nil
 }
 
 func (s *platform) UnderNetworkExtension() bool {
@@ -162,7 +168,7 @@ func (s *platform) LookupUser(username string) (*adapter.PlatformUser, error) {
 	return nil, os.ErrInvalid
 }
 
-type monitor struct{}
+type monitor struct{defaultInterface *control.Interface}
 
 func (s *monitor) Start() error {
 	return nil
@@ -173,7 +179,7 @@ func (s *monitor) Close() error {
 }
 
 func (s *monitor) DefaultInterface() *control.Interface {
-	return nil
+	return s.defaultInterface
 }
 
 func (s *monitor) OverrideAndroidVPN() bool {
