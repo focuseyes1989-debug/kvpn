@@ -1,6 +1,6 @@
 # Changelog
 
-## Android 1.6.5 (unreleased)
+## Android 1.6.5 (2026-12-11)
 
 - Add country names and Android flag icons for Free VPN Gate, alongside existing WARP/profile/recovery controls.
 - Validate public OpenVPN profiles, diversify same-country candidates and cache dated server lists for blocked directory APIs.
