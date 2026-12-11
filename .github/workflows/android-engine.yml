@@ -1,6 +1,9 @@
 name: Android VPN engine
 on:
   workflow_dispatch:
+  push:
+    branches: [codex/android-free-vpn]
+    paths: [android-engine/**, .github/workflows/android-engine.yml]
 permissions:
   contents: read
 jobs:
