@@ -1,5 +1,9 @@
 # Changelog
 
+## Windows 1.2.2
+
+- Show the green K system-tray icon only while Connected; use gray for disconnected, connecting and failed states.
+
 ## Android 1.6.5 (2026-12-11)
 
 - Add country names and Android flag icons for Free VPN Gate, alongside existing WARP/profile/recovery controls.
