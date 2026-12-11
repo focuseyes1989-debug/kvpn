@@ -18,7 +18,7 @@ final class GateRepository {
   File disk=new File(context.getCacheDir(),"public-vpn-directory.json");if(disk.isFile()){try(InputStream in=new FileInputStream(disk)){return decode(new String(Streams.read(in,8*1024*1024+1),StandardCharsets.UTF_8));}catch(Exception ignored){}}
   try(InputStream in=context.getAssets().open("vpngate-directory.csv");InputStream time=context.getAssets().open("vpngate-directory-time.txt")){
    String date=new String(Streams.read(time,128),StandardCharsets.UTF_8).trim();long age=System.currentTimeMillis()-java.time.Instant.parse(date).toEpochMilli();if(age< -86400000)throw new IOException("Invalid cached directory date.");
-   List<GateDirectory.Server> servers=GateDirectory.parse(new String(Streams.read(in,8*1024*1024+1),StandardCharsets.UTF_8));if(servers.isEmpty())throw new IOException("No compatible cached servers");return new Result(servers,"Cached directory Â· "+date.substring(0,10));
+   List<GateDirectory.Server> servers=GateDirectory.parse(new String(Streams.read(in,8*1024*1024+1),StandardCharsets.UTF_8));if(servers.isEmpty())throw new IOException("No compatible cached servers");return new Result(servers,"Cached directory · "+date.substring(0,10));
   }catch(java.time.format.DateTimeParseException error){throw new IOException("Invalid cached directory date.");}
  }
  static Result decode(String text)throws IOException {

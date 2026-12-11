@@ -35,4 +35,3 @@ public final class VpnConnectionDeviceTest extends InstrumentationTestCase {
  }
  private String get(Network network,String url)throws Exception{HttpsURLConnection connection=(HttpsURLConnection)network.openConnection(new URL(url),java.net.Proxy.NO_PROXY);connection.setConnectTimeout(10000);connection.setReadTimeout(10000);try(InputStream in=connection.getInputStream()){assertEquals(200,connection.getResponseCode());return new String(Streams.read(in,32768),StandardCharsets.UTF_8);}finally{connection.disconnect();}}
 }
-

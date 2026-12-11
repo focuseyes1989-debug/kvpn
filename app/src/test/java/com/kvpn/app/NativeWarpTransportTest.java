@@ -14,4 +14,3 @@ public class NativeWarpTransportTest {
   try{NativeWarpTransport.attach(new JSONObject().put("endpoints",new JSONArray().put(new JSONObject())),ConfigTools.withEndpoint(profile(),"example.invalid:500"));fail();}catch(java.io.IOException expected){}
  }
 }
-
