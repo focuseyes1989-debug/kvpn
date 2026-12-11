@@ -1,5 +1,11 @@
 # Changelog
 
+## Android 1.7.3 (2026-12-11)
+
+- Use a full-screen, system-inset-aware network picker with no WARP/Free VPN section headings.
+- Keep a compact WARP option row and maximize country space with one portrait column and adaptive landscape columns.
+- Reopen the picker in the updated layout on rotation; retain single-tap selection, TCP colors and signal bars.
+
 ## Android 1.7.2 / Windows 1.3.2 (2026-12-11)
 
 - Color country TCP samples green up to 150 ms, orange from 151–300 ms and red above 300 ms.

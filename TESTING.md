@@ -208,3 +208,6 @@ Windows 1.3.0: Release build and 68 built-in checks passed, including eight new 
 
 
 Android 1.7.1 / Windows 1.3.1: Release builds passed. Windows self-test has 68 checks and the updated three-row picker XAML parsed successfully. On the Android handset, a single tap on Auto and then on Japan each saved the selection and dismissed the chooser without starting a VPN. The original WARP selection was restored after these checks; no profile was removed.
+
+
+Android 1.7.3: Full-screen network picker was inspected on the handset in portrait and landscape. Section headings were absent; the landscape grid displayed all ten available countries plus Auto in three columns. Rotation kept the picker open and rebuilt the layout. The original portrait rotation-lock setting was restored. Release build/unit checks passed; Windows was not changed.
