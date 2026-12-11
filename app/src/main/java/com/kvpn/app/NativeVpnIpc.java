@@ -1,0 +1,24 @@
+package com.kvpn.app;
+import android.content.*;
+import android.os.*;
+import java.util.UUID;
+/** Signature-protected app-internal messages; no profile or private key crosses IPC. */
+final class NativeVpnIpc {
+ static final String STATE="com.kvpn.app.NATIVE_STATE",CONNECT="com.kvpn.app.NATIVE_CONNECT",REQUEST="com.kvpn.app.NATIVE_REQUEST";
+ static final String PERMISSION="com.kvpn.app.permission.INTERNAL_VPN";
+ static void register(Context c,VpnController controller){
+  c.registerReceiver(new BroadcastReceiver(){public void onReceive(Context ignored,Intent intent){controller.acceptNativeState(intent);}},new IntentFilter(STATE),PERMISSION,null,Build.VERSION.SDK_INT>=33?Context.RECEIVER_NOT_EXPORTED:0);
+  request(c);
+ }
+ static String start(Context c){
+  var p=c.getSharedPreferences("settings",0);String session=UUID.randomUUID().toString();
+  Intent i=new Intent(c,FreeVpnService.class).setAction(CONNECT).putExtra("session",session).putExtra("country",p.getString("free_country","JP")).putExtra("free_consent",p.getBoolean("free_terms_accepted",false)).putExtra("warp_consent",p.getBoolean("warp_terms_accepted",false)).putExtra("prefer_warp",p.getBoolean("free_prefer_warp",false));
+  c.startForegroundService(i);return session;
+ }
+ static void stop(Context c,String session){c.startService(new Intent(c,FreeVpnService.class).setAction(TunnelService.STOP).putExtra("session",session));}
+ static void request(Context c){c.sendBroadcast(new Intent(REQUEST).setPackage(c.getPackageName()),PERMISSION);}
+ static void publish(Context c,VpnController v,String session){
+  Intent i=new Intent(STATE).setPackage(c.getPackageName()).putExtra("session",session).putExtra("state",v.status.name()).putExtra("message",v.message).putExtra("endpoint",v.endpoint).putExtra("location",v.exitLocation).putExtra("ip",v.exitIp).putExtra("verified",v.verification).putExtra("connected",v.connectedAt).putExtra("warp_transport",v.usingWarpTransport);
+  c.sendBroadcast(i,PERMISSION);
+ }
+}

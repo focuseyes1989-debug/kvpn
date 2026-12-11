@@ -1,0 +1,19 @@
+package com.kvpn.app;
+import com.wireguard.config.Config;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import org.json.*;
+/** A verified personal WARP profile can carry OpenVPN when its direct transport is blocked. */
+final class NativeWarpTransport {
+ static void attach(JSONObject root,String text)throws Exception{
+  Config config=Config.parse(new ByteArrayInputStream(ConfigTools.wireguardConfig(text).getBytes(StandardCharsets.UTF_8)));
+  if(config.getPeers().size()!=1)throw new IOException("One WARP transport peer is required.");
+  String ep=ConfigTools.endpoint(text);int colon=ep.lastIndexOf(':');String host=ep.substring(0,colon).replace("[","").replace("]","");int port=Integer.parseInt(ep.substring(colon+1));
+  if(!host.matches("[0-9a-fA-F:.]+"))throw new IOException("Connect WARP once to save a working IP route.");
+  JSONArray addresses=new JSONArray();for(var address:config.getInterface().getAddresses())addresses.put(address.toString());
+  byte[] reserved=ConfigTools.reserved(text);JSONArray bytes=new JSONArray();for(byte value:reserved==null?new byte[]{0,0,0}:reserved)bytes.put(value&255);
+  JSONObject peer=new JSONObject().put("address",host).put("port",port).put("public_key",config.getPeers().get(0).getPublicKey().toBase64()).put("allowed_ips",new JSONArray().put("0.0.0.0/0").put("::/0")).put("persistent_keepalive_interval",25).put("reserved",bytes);
+  JSONObject warp=new JSONObject().put("type","wireguard").put("tag","warp-transport").put("system",false).put("mtu",1280).put("address",addresses).put("private_key",config.getInterface().getKeyPair().getPrivateKey().toBase64()).put("peers",new JSONArray().put(peer));
+  root.getJSONArray("endpoints").getJSONObject(0).put("detour","warp-transport");root.getJSONArray("endpoints").put(warp);
+ }
+}

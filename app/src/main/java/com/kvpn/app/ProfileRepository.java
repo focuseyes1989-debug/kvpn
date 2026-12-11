@@ -20,6 +20,7 @@ public final class ProfileRepository {
     public boolean usingDefault(){return !preferences.getBoolean("use_imported",false);}
     public boolean hasImported(){return imported.exists();}
     public boolean hasPersonalDefault(){return personal.exists();}
+    String personalTransportProfile()throws Exception{return personal.load();}
     public boolean needsDeviceProfile(){return usingDefault()&&!hasPersonalDefault();}
     public boolean exists(){return usingDefault()||hasImported();}
     public void useDefault(){preferences.edit().putBoolean("use_imported",false).apply();}

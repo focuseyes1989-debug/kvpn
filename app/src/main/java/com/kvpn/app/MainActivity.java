@@ -111,10 +111,11 @@ public final class MainActivity extends Activity {
         LinearLayout card=column();card.setPadding(dp(14),dp(12),dp(14),dp(12));card.setBackground(shape(CARD,18,0));card.addView(text(label,10,MUTED,true));gap(card,6);
         TextView value=text("0 B",20,TEXT,true);card.addView(value);parent.addView(card,new LinearLayout.LayoutParams(0,-2,1));return value;
     }
-    @Override protected void onResume(){super.onResume();handler.removeCallbacks(refresh);handler.post(refresh);if(pendingInstall!=null&&getPackageManager().canRequestPackageInstalls())installPendingUpdate();}
+    @Override protected void onResume(){super.onResume();vpn.refreshRemote();handler.removeCallbacks(refresh);handler.post(refresh);if(pendingInstall!=null&&getPackageManager().canRequestPackageInstalls())installPendingUpdate();}
     @Override protected void onPause(){handler.removeCallbacks(refresh);super.onPause();}
     @Override protected void onDestroy(){io.shutdown();super.onDestroy();}
     private void render() {
+        vpn.checkRemote();
         boolean up=vpn.status==VpnController.Status.CONNECTED, busy=vpn.busy()||provisioning;
         if(busy)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         exitLocation.setVisibility(up?View.VISIBLE:View.INVISIBLE);
@@ -128,7 +129,7 @@ public final class MainActivity extends Activity {
         duration.setText(up ? "CONNECTED FOR  " + elapsed(SystemClock.elapsedRealtime()-vpn.connectedAt) : busy ? !vpn.freeMode()&&vpn.store.needsDeviceProfile()?"First setup takes longer. Later connections reuse your profile.":"Keep K VPN open while connecting" : "Tap to connect");
         networkLabel.setText(vpn.freeMode()?ExitCountry.label(vpn.freeCountry())+"  ›":"WARP network  ›");
         route.setText(up||vpn.busy() ? vpn.endpoint : vpn.freeMode()?"Community servers · OpenVPN":"Automatic route · WireGuard");
-        profileStatus.setText(vpn.freeMode()?"VPN Gate · volunteer servers":vpn.store.usingDefault() ? vpn.store.hasPersonalDefault()?"✓  Built-in Free WARP · personal profile":"✓  Built-in Free WARP · ready" : "✓  Imported configuration · active");
+        profileStatus.setText(vpn.freeMode()?(vpn.usingWarpTransport?"VPN Gate · WARP transport":"VPN Gate · volunteer servers"):vpn.store.usingDefault() ? vpn.store.hasPersonalDefault()?"✓  Built-in Free WARP · personal profile":"✓  Built-in Free WARP · ready" : "✓  Imported configuration · active");
         if(up) vpn.updateStatistics();
     }
     static String bytes(long value) {
@@ -159,8 +160,7 @@ public final class MainActivity extends Activity {
     private void startConnection(){
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},303);
-        stopService(new Intent(this,vpn.freeMode()?TunnelService.class:FreeVpnService.class));
-        startForegroundService(new Intent(this,vpn.freeMode()?FreeVpnService.class:TunnelService.class));
+        if(vpn.freeMode()){stopService(new Intent(this,TunnelService.class));vpn.connectRemoteFree();}else{stopService(new Intent(this,FreeVpnService.class));startForegroundService(new Intent(this,TunnelService.class));}
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
@@ -168,7 +168,7 @@ public final class MainActivity extends Activity {
         if(code==202 && result==RESULT_OK && data!=null && data.getData()!=null)importUri(data.getData());
     }
     private void freeConsent(){new AlertDialog.Builder(this).setTitle("Free VPN · privacy")
-        .setMessage("Free VPN uses VPN Gate volunteer servers. Countries, speed and availability vary. VPN Gate retains connection logs for 3 months or more; volunteer servers retain packet-header logs for at least 2 weeks. Your source IP and connection details may be recorded. This is not a no-logs service. Selected country is the server directory location; IP geolocation may differ. Country lookup uses ipwho.is through the VPN.")
+        .setMessage("Free VPN uses VPN Gate volunteer servers. Countries, speed and availability vary. VPN Gate retains connection logs for 3 months or more; volunteer servers retain packet-header logs for at least 2 weeks. Your source IP and connection details may be recorded. This is not a no-logs service. If you already accepted and set up WARP, your personal WARP profile may carry the community connection on blocked networks. Selected country is the server directory location; IP geolocation may differ. Country lookup uses ipwho.is through the VPN.")
         .setNeutralButton("Read policy",(d,w)->open("https://www.vpngate.net/en/about_abuse.aspx")).setNegativeButton("Cancel",null)
         .setPositiveButton("Agree & connect",(d,w)->{getSharedPreferences("settings",0).edit().putBoolean("free_terms_accepted",true).apply();requestConnection();}).show();}
     private void networkMenu(){
@@ -177,8 +177,8 @@ public final class MainActivity extends Activity {
     }
     private void countryMenu(){
         AlertDialog loading=new AlertDialog.Builder(this).setTitle("Free VPN countries").setMessage("Loading live VPN Gate servers…").setNegativeButton("Cancel",null).create();loading.show();
-        io.execute(()->{try{java.util.Map<String,Integer> counts=new java.util.TreeMap<>();for(GateDirectory.Server server:GateDirectory.fetch())counts.put(server.country,counts.getOrDefault(server.country,0)+1);java.util.List<String> codes=new java.util.ArrayList<>(counts.keySet());codes.sort((a,b)->new Locale("",a).getDisplayCountry(Locale.ENGLISH).compareTo(new Locale("",b).getDisplayCountry(Locale.ENGLISH)));String[] labels=new String[codes.size()];for(int i=0;i<labels.length;i++)labels[i]=ExitCountry.label(codes.get(i))+" · "+counts.get(codes.get(i))+" servers";
-            runOnUiThread(()->{if(isFinishing()||isDestroyed()||!loading.isShowing())return;loading.dismiss();if(codes.isEmpty()){notice("No servers available","Retry later or use WARP.");return;}new AlertDialog.Builder(this).setTitle("Choose a country").setItems(labels,(d,w)->{if(vpn.busy()||vpn.status==VpnController.Status.CONNECTED)return;getSharedPreferences("settings",0).edit().putBoolean("free_vpn",true).putString("free_country",codes.get(w)).apply();render();}).setNegativeButton("Cancel",null).show();});
+        io.execute(()->{try{GateRepository.Result directory=GateRepository.load(this);java.util.Map<String,Integer> counts=new java.util.TreeMap<>();for(GateDirectory.Server server:directory.servers)counts.put(server.country,counts.getOrDefault(server.country,0)+1);java.util.List<String> codes=new java.util.ArrayList<>(counts.keySet());codes.sort((a,b)->new Locale("",a).getDisplayCountry(Locale.ENGLISH).compareTo(new Locale("",b).getDisplayCountry(Locale.ENGLISH)));String[] labels=new String[codes.size()];for(int i=0;i<labels.length;i++)labels[i]=ExitCountry.label(codes.get(i))+" · "+counts.get(codes.get(i))+" servers";
+            runOnUiThread(()->{if(isFinishing()||isDestroyed()||!loading.isShowing())return;loading.dismiss();if(codes.isEmpty()){notice("No servers available","Retry later or use WARP.");return;}new AlertDialog.Builder(this).setTitle("Choose a country · "+directory.source).setItems(labels,(d,w)->{if(vpn.busy()||vpn.status==VpnController.Status.CONNECTED)return;getSharedPreferences("settings",0).edit().putBoolean("free_vpn",true).putString("free_country",codes.get(w)).apply();render();}).setNegativeButton("Cancel",null).show();});
         }catch(Exception error){runOnUiThread(()->{if(isFinishing()||isDestroyed()||!loading.isShowing())return;loading.dismiss();notice("Countries unavailable","Could not load the directory. Check your connection and retry, or use WARP.");});}});
     }
     private void settings(){new AlertDialog.Builder(this).setTitle("K VPN settings")

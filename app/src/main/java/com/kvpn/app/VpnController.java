@@ -17,7 +17,11 @@ public final class VpnController {
     public volatile Status status = Status.IDLE;
     public volatile String message = "Ready when you are", endpoint = "Automatic", verification = "";
     public volatile long connectedAt = 0, rx = 0, tx = 0;
+    public volatile boolean usingWarpTransport;
     private final Context context;
+    private final boolean nativeProcess;
+    private volatile String remoteSession="";
+    private volatile long remoteSeen;
     public final ProfileRepository store;
     public volatile String exitLocation = "", exitIp = "";
     private final ExecutorService locationWorker = Executors.newSingleThreadExecutor();
@@ -37,16 +41,22 @@ public final class VpnController {
             }
         }
     };
-    public VpnController(Context context) { this.context = context.getApplicationContext(); store = new ProfileRepository(context); }
+    public VpnController(Context context){this(context,false);}
+    public VpnController(Context context,boolean nativeProcess){this.context=context.getApplicationContext();this.nativeProcess=nativeProcess;store=new ProfileRepository(context);}
+    public void connectRemoteFree(){if(busy()||status==Status.CONNECTED)return;status=Status.CONNECTING;message="Preparing Free VPN…";connectedAt=rx=tx=0;exitLocation=exitIp=verification="";remoteSeen=SystemClock.elapsedRealtime();remoteSession=NativeVpnIpc.start(context);}
+    void acceptNativeState(android.content.Intent i){if(nativeProcess||!freeMode())return;String session=i.getStringExtra("session");if(session==null||(!remoteSession.isEmpty()&&!remoteSession.equals(session)))return;remoteSession=session;remoteSeen=SystemClock.elapsedRealtime();try{status=Status.valueOf(i.getStringExtra("state"));}catch(Exception ignored){return;}message=i.getStringExtra("message");endpoint=i.getStringExtra("endpoint");exitLocation=i.getStringExtra("location");exitIp=i.getStringExtra("ip");verification=i.getStringExtra("verified");connectedAt=i.getLongExtra("connected",0);usingWarpTransport=i.getBooleanExtra("warp_transport",false);if(status==Status.CONNECTED)context.getSharedPreferences("settings",0).edit().putBoolean("free_prefer_warp",usingWarpTransport).apply();}
+    public void refreshRemote(){if(!nativeProcess&&freeMode()){remoteSeen=SystemClock.elapsedRealtime();NativeVpnIpc.request(context);}}
+    public void checkRemote(){if(!nativeProcess&&freeMode()&&(status==Status.CONNECTED||busy())&&remoteSeen>0&&SystemClock.elapsedRealtime()-remoteSeen>20000){status=Status.ERROR;message="Free VPN service is not responding. Tap Connect to retry.";connectedAt=0;}}
+
     private GoBackend backend() { if (backend == null) backend = new GoBackend(context); return backend; }
     public boolean busy() { return status == Status.CONNECTING || status == Status.STOPPING; }
     public void connect(android.net.VpnService protector) {
         if (busy() || status == Status.CONNECTED) return;
         int token = generation.incrementAndGet(); status = Status.CONNECTING; message = "Preparing your connection…";
-        rx = tx = connectedAt = 0; verification = ""; exitLocation = ""; exitIp = "";
+        usingWarpTransport=false;rx = tx = connectedAt = 0; verification = ""; exitLocation = ""; exitIp = "";
         worker.execute(() -> {
             try {
-                if(freeMode()){connectFree(protector,token);return;}
+                if(nativeProcess){connectFree(protector,token);return;}
                 String original;
                 try { original=store.load(); }
                 catch(Exception unreadable) {
@@ -126,20 +136,27 @@ public final class VpnController {
     private void connectFree(android.net.VpnService protector,int token)throws Exception {
         if(!(protector instanceof FreeVpnService))throw new IOException("Restart Free VPN from the app.");
         freeService=(FreeVpnService)protector;message="Refreshing community servers…";
-        List<GateDirectory.Server> servers=new ArrayList<>();for(GateDirectory.Server server:GateDirectory.fetch())if(server.country.equals(freeCountry()))servers.add(server);
-        servers.sort((a,b)->Long.compare(b.score,a.score));if(servers.isEmpty())throw new IOException("No compatible servers in this country. Choose another country or WARP.");
-        int count=Math.min(5,servers.size());for(int i=0;i<count;i++){
-            if(token!=generation.get())return;GateDirectory.Server server=servers.get(i);endpoint=server.name()+" · "+server.ip;message="Connecting · community server "+(i+1)+" / "+count;
-            try{freeService.startEngine(server);long until=SystemClock.elapsedRealtime()+35000;
-                while(token==generation.get()&&SystemClock.elapsedRealtime()<until){
-                    String trace=freeTrace();String ip="",country="";for(String line:trace.split("\n")){if(line.startsWith("ip="))ip=line.substring(3).trim();if(line.startsWith("loc="))country=line.substring(4).trim();}
-                    if(GateDirectory.publicIp(ip)){if(token!=generation.get()){down();return;}verification="VPN verified";exitIp=ip;exitLocation=ExitCountry.label(country);connectedAt=SystemClock.elapsedRealtime();message="Your community VPN is active";status=Status.CONNECTED;lookupExitLocation(token);return;}
-                    Thread.sleep(1500);
-                }
-            }catch(Exception error){android.util.Log.w("KVPN","Community server attempt failed: "+error.getClass().getSimpleName());}
-            freeService.stopEngine();
+        List<GateDirectory.Server> servers=GateDirectory.candidates(GateRepository.forConnection(context).servers,freeCountry(),5);
+        if(servers.isEmpty())throw new IOException("No compatible servers in this country. Choose another country or WARP.");
+        String transport=null;var prefs=context.getSharedPreferences("settings",0);
+        if(prefs.getBoolean("warp_terms_accepted",false)&&store.hasPersonalDefault()){try{transport=store.personalTransportProfile();}catch(Exception ignored){}}
+        boolean preferWarp=transport!=null&&prefs.getBoolean("free_prefer_warp",false);
+        for(int phase=0;phase<(transport==null?1:2);phase++){
+            boolean chained=transport!=null&&(preferWarp?phase==0:phase==1);
+            int count=Math.min(chained||transport==null?5:2,servers.size());
+            for(int i=0;i<count;i++){
+                if(token!=generation.get())return;GateDirectory.Server server=servers.get(i);usingWarpTransport=chained;endpoint=server.name()+" · "+server.ip;message=(chained?"Via WARP transport":"Connecting")+" · community server "+(i+1)+" / "+count;
+                try{freeService.startEngine(server,chained?transport:null);long until=SystemClock.elapsedRealtime()+(chained||transport==null?35000:20000);
+                    while(token==generation.get()&&SystemClock.elapsedRealtime()<until){
+                        String trace=freeTrace();String ip="",country="";for(String line:trace.split("\n")){if(line.startsWith("ip="))ip=line.substring(3).trim();if(line.startsWith("loc="))country=line.substring(4).trim();}
+                        if(GateDirectory.publicIp(ip)){if(token!=generation.get()){down();return;}verification="VPN verified";exitIp=ip;exitLocation=ExitCountry.label(country);connectedAt=SystemClock.elapsedRealtime();message=chained?"Community VPN is active via WARP transport":"Your community VPN is active";prefs.edit().putBoolean("free_prefer_warp",chained).apply();status=Status.CONNECTED;lookupExitLocation(token);return;}
+                        Thread.sleep(1500);
+                    }
+                }catch(Exception error){android.util.Log.w("KVPN","Community server attempt failed: "+error.getClass().getSimpleName());}
+                freeService.stopEngine();
+            }
         }
-        if(token==generation.get())throw new IOException("No server in this country responded. Choose another country or WARP. Your WARP profiles were kept.");
+        if(token==generation.get())throw new IOException("No server in this country responded. Choose another country or connect WARP to refresh its transport. Your profiles were kept.");
     }
     private String freeTrace(){
         android.net.ConnectivityManager cm=(android.net.ConnectivityManager)context.getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -243,17 +260,19 @@ public final class VpnController {
         });
     }
     public void disconnect() {
+        if(!nativeProcess&&freeMode()){status=Status.STOPPING;message="Disconnecting…";remoteSeen=SystemClock.elapsedRealtime();NativeVpnIpc.stop(context,remoteSession);return;}
         generation.incrementAndGet(); status = Status.STOPPING; message = "Disconnecting…";
         worker.execute(() -> { down(); connectedAt = 0; verification = ""; status = Status.IDLE; message = "Ready when you are"; });
     }
     private void down() {
+        usingWarpTransport=false;
         if(freeService!=null){freeService.stopEngine();freeService=null;}
         try { if (backend != null) backend.setState(tunnel, Tunnel.State.DOWN, null); } catch (Exception ignored) { }
         if(relay!=null){android.util.Log.i("KVPN","WARP transport packets sent="+relay.sentPackets()+" received="+relay.receivedPackets());relay.close();relay=null;}
     }
     private volatile boolean polling;
     public void updateStatistics() {
-        if (status != Status.CONNECTED || polling || freeMode()) return;
+        if (status != Status.CONNECTED || polling || freeMode() || nativeProcess) return;
         polling = true;
         worker.execute(() -> {
             try {

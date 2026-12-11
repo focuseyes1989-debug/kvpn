@@ -9,6 +9,8 @@ import org.json.*;
 
 /** Bounded public directory; downloaded directives are never executed. */
 public final class GateDirectory {
+ public static List<Server> candidates(List<Server> all,String country,int limit){List<Server> sorted=new ArrayList<>();for(Server s:all)if(s.country.equals(country))sorted.add(s);sorted.sort((a,b)->Long.compare(b.score,a.score));List<Server> picked=new ArrayList<>();Set<String> ranges=new HashSet<>();for(Server s:sorted){String subnet=s.ip.substring(0,s.ip.lastIndexOf('.'));if(ranges.add(subnet))picked.add(s);if(picked.size()>=limit)return picked;}for(Server s:sorted){if(!picked.contains(s))picked.add(s);if(picked.size()>=limit)break;}return picked;}
+
  public static final class Server {
   public final String ip,country,config;public final long score;
   Server(String ip,String country,long score,String config){this.ip=ip;this.country=country;this.score=score;this.config=config;}
@@ -27,12 +29,12 @@ public final class GateDirectory {
    JSONObject endpoint=new JSONObject().put("type","openvpn-client").put("tag","free-vpn").put("server",ip).put("server_port",Integer.parseInt(p.get("remote").split("\\s+")[1])).put("network",p.get("proto")).put("data_ciphers",new JSONArray().put(cipher)).put("data_ciphers_fallback",cipher).put("auth",p.get("auth")).put("block_ipv6",true).put("tls",new JSONObject().put("certificate",p.get("ca")).put("client_certificate",p.get("cert")).put("client_key",p.get("key")).put("remote_certificate_tls","server"));
    JSONObject dns=new JSONObject().put("type","https").put("tag","secure-dns").put("server","1.1.1.1").put("server_port",443).put("path","/dns-query").put("detour","free-vpn");
    JSONObject tun=new JSONObject().put("type","tun").put("tag","tun").put("address",new JSONArray().put("172.29.91.1/30").put("fdfe:dcba:9911::1/126")).put("mtu",1280).put("auto_route",true).put("strict_route",true).put("stack","gvisor");
-   return new JSONObject().put("log",new JSONObject().put("disabled",true)).put("inbounds",new JSONArray().put(tun)).put("endpoints",new JSONArray().put(endpoint)).put("dns",new JSONObject().put("servers",new JSONArray().put(dns)).put("final","secure-dns").put("strategy","ipv4_only")).put("route",new JSONObject().put("auto_detect_interface",true).put("final","free-vpn").put("default_domain_resolver","secure-dns").put("rules",new JSONArray().put(new JSONObject().put("protocol","dns").put("action","hijack-dns")))).toString();
+   return new JSONObject().put("log",new JSONObject().put("level",BuildConfig.NATIVE_DIAGNOSTICS?"debug":"warn").put("timestamp",false)).put("inbounds",new JSONArray().put(tun)).put("endpoints",new JSONArray().put(endpoint)).put("dns",new JSONObject().put("servers",new JSONArray().put(dns)).put("final","secure-dns").put("strategy","ipv4_only")).put("route",new JSONObject().put("auto_detect_interface",true).put("final","free-vpn").put("default_domain_resolver","secure-dns").put("rules",new JSONArray().put(new JSONObject().put("action","sniff")).put(new JSONObject().put("protocol","dns").put("action","hijack-dns")))).toString();
   }
  }
  public static boolean publicIp(String ip){if(!ip.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}"))return false;String[] parts=ip.split("\\.");int[] b=new int[4];for(int i=0;i<4;i++){b[i]=Integer.parseInt(parts[i]);if(b[i]>255)return false;}return b[0]!=0&&b[0]!=10&&b[0]!=127&&b[0]<224&&!(b[0]==169&&b[1]==254)&&!(b[0]==172&&b[1]>=16&&b[1]<=31)&&!(b[0]==192&&b[1]==168)&&!(b[0]==100&&b[1]>=64&&b[1]<=127);}
  public static List<Server> fetch()throws IOException{
-  HttpsURLConnection c=(HttpsURLConnection)new URL("https://www.vpngate.net/api/iphone/").openConnection(Proxy.NO_PROXY);c.setConnectTimeout(12000);c.setReadTimeout(15000);try(InputStream in=c.getInputStream()){return parse(new String(Streams.read(in,8*1024*1024+1),StandardCharsets.UTF_8));}finally{c.disconnect();}
+  HttpsURLConnection c=(HttpsURLConnection)new URL("https://www.vpngate.net/api/iphone/").openConnection(Proxy.NO_PROXY);c.setConnectTimeout(7000);c.setReadTimeout(7000);try(InputStream in=c.getInputStream()){return parse(new String(Streams.read(in,8*1024*1024+1),StandardCharsets.UTF_8));}finally{c.disconnect();}
  }
  public static List<Server> parse(String csv)throws IOException{
   if(csv.length()>8*1024*1024)throw new IOException("Oversized server directory");List<Server> out=new ArrayList<>();Set<String> seen=new HashSet<>();Set<String> countries=new HashSet<>(Arrays.asList(Locale.getISOCountries()));

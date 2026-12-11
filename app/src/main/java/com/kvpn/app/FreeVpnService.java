@@ -8,16 +8,28 @@ import com.kvpn.kvpnengine.Kvpnengine;
 
 /** Owns only the community TUN; WARP continues using the WireGuard backend. */
 public final class FreeVpnService extends VpnService {
+ private String session="";
+ private BroadcastReceiver requests;
  private android.net.Network underlying;
  private android.net.ConnectivityManager connectivity;
  private final android.net.ConnectivityManager.NetworkCallback networkCallback=new android.net.ConnectivityManager.NetworkCallback(){@Override public void onLost(android.net.Network network){if(network.equals(underlying)&&controller!=null&&controller.freeMode())controller.disconnect();}};
+ private PowerManager.WakeLock connectingWake;
  private VpnController controller;private Engine engine;private ParcelFileDescriptor tun;
  private final Handler handler=new Handler(Looper.getMainLooper());
- private final Runnable monitor=new Runnable(){public void run(){if(controller.status==VpnController.Status.IDLE||controller.status==VpnController.Status.ERROR){stopSelf();return;}getSystemService(NotificationManager.class).notify(8,notification());handler.postDelayed(this,1500);}};
- @Override public void onCreate(){super.onCreate();controller=((KApplication)getApplication()).controller();connectivity=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);connectivity.registerNetworkCallback(new android.net.NetworkRequest.Builder().addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN).addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET).build(),networkCallback);getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("community-vpn","Free VPN connection",NotificationManager.IMPORTANCE_LOW));}
+ private final Runnable monitor=new Runnable(){public void run(){NativeVpnIpc.publish(FreeVpnService.this,controller,session);if(controller.status!=VpnController.Status.CONNECTING&&connectingWake.isHeld())connectingWake.release();if(controller.status==VpnController.Status.IDLE||controller.status==VpnController.Status.ERROR){stopSelf();return;}getSystemService(NotificationManager.class).notify(8,notification());handler.postDelayed(this,1500);}};
+ @Override public void onCreate(){super.onCreate();connectingWake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"KVPN:connecting");connectingWake.setReferenceCounted(false);controller=((KApplication)getApplication()).controller();connectivity=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);connectivity.registerNetworkCallback(new android.net.NetworkRequest.Builder().addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN).addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET).build(),networkCallback);requests=new BroadcastReceiver(){public void onReceive(Context c,Intent i){NativeVpnIpc.publish(FreeVpnService.this,controller,session);}};registerReceiver(requests,new IntentFilter(NativeVpnIpc.REQUEST),NativeVpnIpc.PERMISSION,null,Build.VERSION.SDK_INT>=33?Context.RECEIVER_NOT_EXPORTED:0);getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("community-vpn","Free VPN connection",NotificationManager.IMPORTANCE_LOW));}
  private Notification notification(){PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,FreeVpnService.class).setAction(TunnelService.STOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);return new Notification.Builder(this,"community-vpn").setSmallIcon(R.drawable.ic_notification).setContentTitle("K VPN · Free VPN").setContentText(controller.status==VpnController.Status.CONNECTED?"Connected · "+controller.freeCountryName():controller.message).setOngoing(true).setContentIntent(open).addAction(new Notification.Action.Builder(null,"Disconnect",stop).build()).build();}
- @Override public int onStartCommand(Intent intent,int flags,int id){if(intent!=null&&TunnelService.STOP.equals(intent.getAction()))controller.disconnect();else{startForeground(8,notification());controller.connect(this);}handler.removeCallbacks(monitor);handler.postDelayed(monitor,1500);return START_NOT_STICKY;}
- public synchronized void startEngine(GateDirectory.Server server)throws Exception{
+ @Override public int onStartCommand(Intent intent,int flags,int id){
+  if(intent!=null&&TunnelService.STOP.equals(intent.getAction())){String requested=intent.getStringExtra("session");if(requested==null||requested.isEmpty()||requested.equals(session))controller.disconnect();}
+  else if(intent!=null&&NativeVpnIpc.CONNECT.equals(intent.getAction())){
+   if(!intent.getBooleanExtra("free_consent",false)){stopSelf();return START_NOT_STICKY;}
+   session=intent.getStringExtra("session");String country=intent.getStringExtra("country");if(country==null||!java.util.Arrays.asList(java.util.Locale.getISOCountries()).contains(country)){stopSelf();return START_NOT_STICKY;}
+   getSharedPreferences("free-settings",0).edit().putBoolean("free_vpn",true).putString("free_country",country).putBoolean("free_terms_accepted",true).putBoolean("warp_terms_accepted",intent.getBooleanExtra("warp_consent",false)).putBoolean("free_prefer_warp",intent.getBooleanExtra("prefer_warp",false)).commit();
+   startForeground(8,notification());connectingWake.acquire(240000);controller.connect(this);
+  }else{stopSelf();return START_NOT_STICKY;}
+  handler.removeCallbacks(monitor);handler.postDelayed(monitor,500);return START_NOT_STICKY;
+ }
+ public synchronized void startEngine(GateDirectory.Server server,String warpTransport)throws Exception{
   stopEngine();org.json.JSONArray interfaces=new org.json.JSONArray();String defaultName="";
   android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
   for(android.net.Network network:cm.getAllNetworks()){
@@ -31,9 +43,9 @@ public final class FreeVpnService extends VpnService {
   if(defaultName.isEmpty())throw new java.io.IOException("No underlying internet network is available.");
   tun=new Builder().setSession("K VPN · "+server.name()).setUnderlyingNetworks(new android.net.Network[]{underlying}).setMtu(1280).addAddress("172.29.91.1",30).addAddress("fdfe:dcba:9911::1",126).addRoute("0.0.0.0",0).addRoute("::",0).addDnsServer("1.1.1.1").establish();
   if(tun==null)throw new java.io.IOException("Android VPN permission is required.");
-  try{engine=Kvpnengine.start(server.engineConfig(),tun.getFd(),fd->protect(fd),interfaces.toString(),defaultName);}catch(Exception|LinkageError e){stopEngine();throw new java.io.IOException("Could not start the Free VPN engine.",e);}
+  try{org.json.JSONObject config=new org.json.JSONObject(server.engineConfig());if(warpTransport!=null)NativeWarpTransport.attach(config,warpTransport);if(BuildConfig.NATIVE_DIAGNOSTICS){java.io.File log=new java.io.File(getExternalFilesDir(null),"free-vpn-diagnostics.log");try(java.io.FileOutputStream clear=new java.io.FileOutputStream(log)){}config.getJSONObject("log").put("output",log.getAbsolutePath());}engine=Kvpnengine.start(config.toString(),tun.getFd(),fd->protect(fd),interfaces.toString(),defaultName);}catch(Exception|LinkageError e){if(BuildConfig.NATIVE_DIAGNOSTICS)android.util.Log.w("KVPN","Free engine startup: "+String.valueOf(e.getMessage()).replaceAll("[A-Za-z0-9+/]{32,}={0,2}","[redacted]").replaceAll("[\\r\\n]"," "));stopEngine();throw new java.io.IOException("Could not start the Free VPN engine.",e);}
  }
  public synchronized void stopEngine(){if(engine!=null){try{engine.close();}catch(Exception ignored){}engine=null;}if(tun!=null){try{tun.close();}catch(Exception ignored){}tun=null;}}
  @Override public void onRevoke(){controller.disconnect();super.onRevoke();}
- @Override public void onDestroy(){handler.removeCallbacks(monitor);try{connectivity.unregisterNetworkCallback(networkCallback);}catch(Exception ignored){}if(controller.freeMode()&&controller.status!=VpnController.Status.IDLE&&controller.status!=VpnController.Status.ERROR)controller.disconnect();stopEngine();stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+ @Override public void onDestroy(){handler.removeCallbacks(monitor);if(connectingWake.isHeld())connectingWake.release();try{unregisterReceiver(requests);}catch(Exception ignored){}try{connectivity.unregisterNetworkCallback(networkCallback);}catch(Exception ignored){}if(controller.freeMode()&&controller.status!=VpnController.Status.IDLE&&controller.status!=VpnController.Status.ERROR)controller.disconnect();stopEngine();NativeVpnIpc.publish(this,controller,session);stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
 }

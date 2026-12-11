@@ -7,9 +7,11 @@ import android.os.*;
 public final class TunnelService extends Service {
     public static final String STOP = "com.kvpn.app.STOP";
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private PowerManager.WakeLock connectingWake;
     private VpnController controller;
     private final Runnable monitor = new Runnable() {
         @Override public void run() {
+            if(controller.status!=VpnController.Status.CONNECTING && connectingWake.isHeld())connectingWake.release();
             if (controller.status == VpnController.Status.IDLE || controller.status == VpnController.Status.ERROR) { stopSelf(); return; }
             controller.updateStatistics();
             getSystemService(NotificationManager.class).notify(7, notification());
@@ -17,7 +19,7 @@ public final class TunnelService extends Service {
         }
     };
     @Override public void onCreate() {
-        super.onCreate(); controller = ((KApplication)getApplication()).controller();
+        super.onCreate(); connectingWake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"KVPN:connecting");connectingWake.setReferenceCounted(false); controller = ((KApplication)getApplication()).controller();
         NotificationChannel channel = new NotificationChannel("vpn", "VPN connection", NotificationManager.IMPORTANCE_LOW);
         getSystemService(NotificationManager.class).createNotificationChannel(channel);
     }
@@ -33,7 +35,7 @@ public final class TunnelService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         if (intent != null && STOP.equals(intent.getAction())) { controller.disconnect(); }
         else {
-            startForeground(7, notification());
+            startForeground(7, notification());connectingWake.acquire(240000);
             // protect() is a UID-scoped public API and does not need an attached Service context.
             // Keep this coordinator a plain Service so Android cannot revoke it as a second VPN.
             controller.connect(new android.net.VpnService());
@@ -42,7 +44,7 @@ public final class TunnelService extends Service {
         return START_NOT_STICKY;
     }
     @Override public void onDestroy() {
-        handler.removeCallbacks(monitor);
+        handler.removeCallbacks(monitor);if(connectingWake.isHeld())connectingWake.release();
         if (!controller.freeMode() && controller.status != VpnController.Status.IDLE && controller.status != VpnController.Status.ERROR) controller.disconnect();
         stopForeground(STOP_FOREGROUND_REMOVE); super.onDestroy();
     }

@@ -1,14 +1,14 @@
 # Changelog
 
-## Android 1.6.0 (unreleased)
+## Android 1.6.5 (unreleased)
 
-- Add WARP / Free VPN mode selection with live VPN Gate countries and offline Android flags.
-- Keep WARP profiles, recovery, themes and updates; community mode has its own VPN service and logging consent.
-- Strictly translate certificate-only OpenVPN profiles in memory, reject scripts/plugins and private endpoints.
-- Try up to five servers in the chosen country and verify HTTPS through the owned Android VPN network before Connected.
-- Block community IPv6 egress and route DNS through the tunnel.
-- Build a pinned GPL sing-box 1.14.8 Android engine for four ABIs with protected sockets and owned TUN cleanup.
-
+- Add country names and Android flag icons for Free VPN Gate, alongside existing WARP/profile/recovery controls.
+- Validate public OpenVPN profiles, diversify same-country candidates and cache dated server lists for blocked directory APIs.
+- Use a consented personal WARP profile as transport when direct community connections fail; verify the final community VPN exit.
+- Isolate the native community engine in a separate process from the original WireGuard backend and protect internal status/control messages with a signature permission.
+- Preserve WARP profiles, route selection, recovery, statistics, themes and update signing identity.
+- Add bounded connection wake locks and stop them after connection, cancellation or failure.
+- Keep native configurations in memory, route DNS through the tunnel and block community IPv6 egress.
 
 ## Windows 1.2.1
 

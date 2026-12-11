@@ -10,10 +10,11 @@ android {
     testBuildType 'release'
     defaultConfig {
         applicationId 'com.kvpn.app'
+        buildConfigField 'boolean', 'NATIVE_DIAGNOSTICS', providers.gradleProperty('kvpnDiagnostics').getOrElse('false')
         minSdk 26
         targetSdk 35
-        versionCode providers.gradleProperty('kvpnVersionCode').map { it.toInteger() }.getOrElse(17)
-        versionName providers.gradleProperty('kvpnVersionName').getOrElse('1.6.0')
+        versionCode providers.gradleProperty('kvpnVersionCode').map { it.toInteger() }.getOrElse(22)
+        versionName providers.gradleProperty('kvpnVersionName').getOrElse('1.6.5')
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
     }
     compileOptions {
