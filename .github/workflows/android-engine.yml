@@ -14,7 +14,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.26.0'
-          cache: false
+          cache: true
+          cache-dependency-path: android-engine/go.mod
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -28,7 +29,7 @@ jobs:
           gomobile init
           go mod tidy
           go get github.com/sagernet/gomobile/bind@v0.1.12
-          gomobile bind -target=android -androidapi=26 -javapkg=com.kvpn -libname=kvpnengine -tags=with_gvisor,with_openvpn -trimpath -o kvpnengine.aar .
+          gomobile bind -target=android -androidapi=26 -javapkg=com.kvpn -libname=kvpnengine -tags=with_gvisor,with_openvpn -trimpath -ldflags="-s -w" -o kvpnengine.aar .
           sha256sum kvpnengine.aar > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
