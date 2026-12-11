@@ -1,0 +1,32 @@
+name: Android VPN engine
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.0'
+          cache: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build pinned GPL engine
+        working-directory: android-engine
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$(ls "$ANDROID_HOME/ndk" | sort -V | tail -1)"
+          go mod tidy
+          go run github.com/sagernet/gomobile/cmd/gomobile bind -target=android -androidapi=26 -javapkg=com.kvpn -libname=kvpnengine -tags=with_gvisor,with_openvpn -trimpath -o kvpnengine.aar .
+          sha256sum kvpnengine.aar > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-vpn-engine
+          path: |
+            android-engine/kvpnengine.aar
+            android-engine/SHA256SUMS.txt
+            android-engine/go.sum
