@@ -34,7 +34,7 @@ func Start(config string, fd int32, protector Protector, interfaceJSON string, d
 }
 func(e *Engine) Close() error {if e.instance!=nil{err:=e.instance.Close();e.instance=nil;return err};return nil}
 func (s *platform) Initialize(networkManager adapter.NetworkManager) error {
-	return nil
+	return networkManager.UpdateInterfaces()
 }
 
 func (s *platform) UsePlatformAutoDetectInterfaceControl() bool {
