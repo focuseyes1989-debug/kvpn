@@ -23,8 +23,11 @@ jobs:
         working-directory: android-engine
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$(ls "$ANDROID_HOME/ndk" | sort -V | tail -1)"
+          go install github.com/sagernet/gomobile/cmd/gobind@v0.1.12
+          go install github.com/sagernet/gomobile/cmd/gomobile@v0.1.12
+          gomobile init
           go mod tidy
-          go run -mod=mod github.com/sagernet/gomobile/cmd/gomobile bind -target=android -androidapi=26 -javapkg=com.kvpn -libname=kvpnengine -tags=with_gvisor,with_openvpn -trimpath -o kvpnengine.aar .
+          gomobile bind -target=android -androidapi=26 -javapkg=com.kvpn -libname=kvpnengine -tags=with_gvisor,with_openvpn -trimpath -o kvpnengine.aar .
           sha256sum kvpnengine.aar > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
