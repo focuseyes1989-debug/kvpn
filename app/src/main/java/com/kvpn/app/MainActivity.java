@@ -221,10 +221,22 @@ public final class MainActivity extends Activity {
         java.util.List<String> codes=new java.util.ArrayList<>();java.util.Map<String,Integer> counts=new java.util.HashMap<>();String[] selected={vpn.freeMode()?(vpn.freeAuto()?"AUTO":vpn.freeCountry()):""};
         GateQuality.Result[] quality={new GateQuality.Result(java.util.Collections.emptyMap(),java.util.Collections.emptySet())};java.util.List<GateDirectory.Server> measuredServers=new java.util.ArrayList<>();boolean[] measured={false};
         BaseAdapter adapter=new BaseAdapter(){public int getCount(){return codes.size();}public Object getItem(int position){return codes.get(position);}public long getItemId(int position){return position;}
-            public View getView(int position,View recycled,android.view.ViewGroup parent){String code=codes.get(position);LinearLayout item=row();item.setPadding(dp(10),0,dp(10),0);item.setMinimumHeight(dp(44));item.setBackground(shape(code.equals(selected[0])?(dark?0xFF233C55:0xFFE8F0FE):CARD,9,0));TextView country=text(code.equals("AUTO")?"⚡ Auto · Best available":ExitCountry.label(code),12,TEXT,true);country.setSingleLine(true);country.setEllipsize(android.text.TextUtils.TruncateAt.END);item.addView(country,new LinearLayout.LayoutParams(0,-2,1));int count=counts.getOrDefault(code,0);String detail;
-                if(code.equals("AUTO"))detail="Automatic";
-                else detail=(measured[0]?quality[0].label(code,measuredServers):"Testing TCP…")+"\n"+count+" "+(count==1?"server":"servers");
-                TextView countLabel=text(detail,9,MUTED,false);countLabel.setGravity(Gravity.END);countLabel.setPadding(dp(8),0,0,0);item.addView(countLabel);return item;}};
+            public View getView(int position,View recycled,android.view.ViewGroup parent){String code=codes.get(position);LinearLayout item=row();item.setPadding(dp(10),0,dp(10),0);item.setMinimumHeight(dp(44));item.setBackground(shape(code.equals(selected[0])?(dark?0xFF233C55:0xFFE8F0FE):CARD,9,0));TextView country=text(code.equals("AUTO")?"⚡ Auto · Best available":ExitCountry.label(code),12,TEXT,true);country.setSingleLine(true);country.setEllipsize(android.text.TextUtils.TruncateAt.END);item.addView(country,new LinearLayout.LayoutParams(0,-2,1));int count=counts.getOrDefault(code,0);
+                LinearLayout detail=column();detail.setGravity(Gravity.END);detail.setPadding(dp(8),0,0,0);
+                if(code.equals("AUTO"))detail.addView(text("Automatic",9,MUTED,false));
+                else{
+                    long ms=measured[0]?quality[0].best(code,measuredServers):Long.MAX_VALUE;
+                    String label=measured[0]?quality[0].label(code,measuredServers):"Testing TCP…";
+                    boolean reachable=ms!=Long.MAX_VALUE,failed=label.equals("TCP unreachable");
+                    int qualityColor=reachable?(ms<=150?GREEN:ms<=300?(dark?0xFFFFBC66:0xFFA65D00):(dark?0xFFFFA0A8:0xFFB54752)):failed?(dark?0xFFFFA0A8:0xFFB54752):MUTED;
+                    int strength=reachable?(ms<=150?4:ms<=300?2:1):0;
+                    LinearLayout signal=row();signal.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+                    LinearLayout bars=row();bars.setGravity(Gravity.BOTTOM);bars.setContentDescription(reachable?(strength==4?"Good":strength==2?"Fair":"Slow")+" TCP response":"No TCP response sample");
+                    for(int barIndex=0;barIndex<4;barIndex++){View barView=new View(MainActivity.this);barView.setBackground(shape(barIndex<strength?qualityColor:MUTED,1,0));barView.setAlpha(barIndex<strength?1f:.25f);LinearLayout.LayoutParams dimensions=new LinearLayout.LayoutParams(dp(3),dp(4+barIndex*3));dimensions.setMarginEnd(dp(2));bars.addView(barView,dimensions);}
+                    LinearLayout.LayoutParams iconSize=new LinearLayout.LayoutParams(dp(20),dp(14));iconSize.setMarginEnd(dp(5));signal.addView(bars,iconSize);TextView response=text(label,10,qualityColor,true);signal.addView(response);signal.setTooltipText("TCP response: green ≤150 ms; orange 151–300 ms; red >300 ms. Not mobile signal strength.");detail.addView(signal);
+                    TextView total=text(count+" "+(count==1?"server":"servers"),9,MUTED,false);total.setGravity(Gravity.END);total.setPadding(0,dp(3),0,0);detail.addView(total);
+                }
+                item.addView(detail);return item;}};
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent,view,position,id)->{
             if(position<0||position>=codes.size()||vpn.busy()||vpn.status==VpnController.Status.CONNECTED)return;

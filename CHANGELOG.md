@@ -1,5 +1,11 @@
 # Changelog
 
+## Android 1.7.2 / Windows 1.3.2 (2026-12-11)
+
+- Color country TCP samples green up to 150 ms, orange from 151–300 ms and red above 300 ms.
+- Add matching signal bars; distinguish untested samples in gray and failed TCP reachability in red text.
+- Keep server counts muted and use light/dark theme contrast colors. Icons describe TCP response samples, not cellular signal strength.
+
 ## Android 1.7.1 / Windows 1.3.1 (2026-12-11)
 
 - Add Auto Free VPN selection, direct TCP response samples by country, check times and retest. These samples do not measure VPN throughput or guarantee VPN handshakes.

@@ -65,7 +65,16 @@ public sealed class NetworkDialog:Window {
         var groups=servers.GroupBy(x=>x.Country).OrderBy(group=>quality?.Best(group.Key,servers)??long.MaxValue).ThenBy(group=>new RegionInfo(group.Key).EnglishName);
         foreach(var group in groups){
             var row=new DockPanel{LastChildFill=true};var flag=Flag(group.Key);if(flag!=null){DockPanel.SetDock(flag,Dock.Left);row.Children.Add(flag);}
-            int count=group.Count();var counts=new TextBlock{Text=(quality?.Label(group.Key,servers)??"Testing TCP…")+"\n"+count+" "+(count==1?"server":"servers"),TextAlignment=TextAlignment.Right,FontSize=10,Foreground=(Brush)Resources["Muted"],VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(counts,Dock.Right);row.Children.Add(counts);
+            int count=group.Count();long ms=quality?.Best(group.Key,servers)??long.MaxValue;string response=quality?.Label(group.Key,servers)??"Testing TCP…";
+            bool dark=Color.Equals(((SolidColorBrush)Resources["Bg"]).Color,(Color)ColorConverter.ConvertFromString("#0B1018"));
+            bool reachable=ms!=long.MaxValue;int strength=reachable?(ms<=150?4:ms<=300?2:1):0;
+            var muted=(Brush)Resources["Muted"];var accent=reachable?new SolidColorBrush((Color)ColorConverter.ConvertFromString(ms<=150?(dark?"#39E58C":"#087A45"):ms<=300?(dark?"#FFBC66":"#A65D00"):(dark?"#FFA0A8":"#B54752"))):response=="TCP unreachable"?new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark?"#FFA0A8":"#B54752")):muted;
+            var details=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right};var signal=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,ToolTip="TCP response: green ≤150 ms; orange 151–300 ms; red >300 ms. Not mobile signal strength."};
+            var bars=new StackPanel{Orientation=Orientation.Horizontal,Height=14,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,5,0)};
+            System.Windows.Automation.AutomationProperties.SetName(bars,reachable?(strength==4?"Good":strength==2?"Fair":"Slow")+" TCP response":"No TCP response sample");
+            for(int i=0;i<4;i++)bars.Children.Add(new System.Windows.Shapes.Rectangle{Width=3,Height=4+i*3,RadiusX=1,RadiusY=1,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,2,0),Fill=i<strength?accent:muted,Opacity=i<strength?1:.25});
+            signal.Children.Add(bars);signal.Children.Add(new TextBlock{Text=response,FontSize=10,FontWeight=FontWeights.SemiBold,Foreground=accent});details.Children.Add(signal);
+            details.Children.Add(new TextBlock{Text=count+" "+(count==1?"server":"servers"),TextAlignment=TextAlignment.Right,FontSize=10,Foreground=muted,Margin=new Thickness(0,3,0,0)});DockPanel.SetDock(details,Dock.Right);row.Children.Add(details);
             row.Children.Add(new TextBlock{Text=new RegionInfo(group.Key).EnglishName,FontWeight=FontWeights.Medium,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,Margin=new Thickness(0,0,8,0)});
             list.Items.Add(new ListBoxItem{Content=row,Tag=group.Key});
         }

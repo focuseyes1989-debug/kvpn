@@ -2,15 +2,15 @@
 
 Windows desktop app: **Windows 1.2.1**, Windows 10/11 x64. See [Windows build and usage](windows/README.md). The Android and Windows release channels are separate.
 
-Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.7.1**. Android 8.0/API 26 or newer.
+Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.7.2**. Android 8.0/API 26 or newer.
 
 Download the signed APK from [GitHub Releases](https://github.com/focuseyes1989-debug/kvpn/releases/latest).
 
-Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.7.1 fallback if the API is unavailable.
+Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.7.2 fallback if the API is unavailable.
 
 ## Ready-made use
 
-1. Install `dist/K-VPN-1.7.1.apk`.
+1. Install `dist/K-VPN-1.7.2.apk`.
 2. Tap **Connect** and accept the first-use Cloudflare terms explanation.
 3. Approve Android's VPN connection request. No `.conf` file is required.
 4. The app finds a working setup route, creates a separate WARP identity for this device over that temporary tunnel, stores it encrypted, switches to the personal identity and verifies WARP again.
@@ -135,4 +135,4 @@ Free VPN asks for community logging consent before its first connection. VPN Gat
 Build the native AAR as documented in android-engine/README.md, copy it into app/libs/, then run build-apk.ps1. This combined Android build is GPL-3.0-or-later; source and notices are included. Physical-device tests verified Japan Free VPN, WARP, and Japan → WARP → Japan switching. Free VPN uses signature-protected internal control and status messages; no profile key is sent over IPC.
 
 
-Android 1.7.1 and Windows 1.3.1 add Free VPN Auto selection, country TCP-response samples and immediate country selection with a single tap/click. Samples are not VPN throughput tests. Android also includes a compact two-column landscape screen and an icon-only header. WARP and existing profiles remain available.
+Android 1.7.2 and Windows 1.3.2 add Free VPN Auto selection, country TCP-response samples and immediate country selection with a single tap/click. Samples are not VPN throughput tests. Android also includes a compact two-column landscape screen and an icon-only header. WARP and existing profiles remain available.
