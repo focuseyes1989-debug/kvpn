@@ -13,8 +13,8 @@ android {
         buildConfigField 'boolean', 'NATIVE_DIAGNOSTICS', providers.gradleProperty('kvpnDiagnostics').getOrElse('false')
         minSdk 26
         targetSdk 35
-        versionCode providers.gradleProperty('kvpnVersionCode').map { it.toInteger() }.getOrElse(30)
-        versionName providers.gradleProperty('kvpnVersionName').getOrElse('1.7.3')
+        versionCode providers.gradleProperty('kvpnVersionCode').map { it.toInteger() }.getOrElse(32)
+        versionName providers.gradleProperty('kvpnVersionName').getOrElse('1.7.5')
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
     }
     compileOptions {

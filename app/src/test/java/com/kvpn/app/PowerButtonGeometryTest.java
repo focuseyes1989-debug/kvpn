@@ -2,6 +2,6 @@ package com.kvpn.app;
 import org.junit.Test;
 import static org.junit.Assert.*;
 public final class PowerButtonGeometryTest {
-    @Test public void radiusIsCappedAt92DpAcrossPhoneWidths(){assertEquals(92,PowerButtonGeometry.radius(320,1),0);assertEquals(276,PowerButtonGeometry.radius(1080,3),0);assertEquals(48,PowerButtonGeometry.radius(100,1),0);}
-    @Test public void rejectsOutsideCircleIncludingBoundingBoxCorners(){assertTrue(PowerButtonGeometry.contains(0,0,92));assertTrue(PowerButtonGeometry.contains(92,0,92));assertFalse(PowerButtonGeometry.contains(93,0,92));assertFalse(PowerButtonGeometry.contains(90,90,92));assertFalse(PowerButtonGeometry.contains(0,0,0));}
+ @Test public void capsuleFitsAvailableWidthAndShortLandscapeHeight(){assertEquals(240,PowerButtonGeometry.width(400,1),0);assertEquals(176,PowerButtonGeometry.width(200,1),0);assertEquals(56,PowerButtonGeometry.height(80,240,1),0);assertEquals(0,PowerButtonGeometry.width(10,1),0);}
+ @Test public void touchAreaExcludesBlankSpaceAndRoundedCorners(){assertTrue(PowerButtonGeometry.contains(0,0,240,104));assertTrue(PowerButtonGeometry.contains(120,0,240,104));assertFalse(PowerButtonGeometry.contains(121,0,240,104));assertFalse(PowerButtonGeometry.contains(115,45,240,104));assertFalse(PowerButtonGeometry.contains(0,60,240,104));assertFalse(PowerButtonGeometry.contains(0,0,0,104));}
 }

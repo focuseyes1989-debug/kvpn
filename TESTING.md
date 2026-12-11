@@ -211,3 +211,6 @@ Android 1.7.1 / Windows 1.3.1: Release builds passed. Windows self-test has 68 c
 
 
 Android 1.7.3: Full-screen network picker was inspected on the handset in portrait and landscape. Section headings were absent; the landscape grid displayed all ten available countries plus Auto in three columns. Rotation kept the picker open and rebuilt the layout. The original portrait rotation-lock setting was restored. Release build/unit checks passed; Windows was not changed.
+
+
+Android 1.7.4: Release build/unit tests passed. A signed device UI test rendered the three pill-switch states in both themes, verified switch checked semantics and rejection of an outside touch, and passed in 0.297 seconds. The rendered Connected state was a standalone view fixture, not an active VPN claim; no VPN connection was started by this design test.

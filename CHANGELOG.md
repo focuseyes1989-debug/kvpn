@@ -1,5 +1,14 @@
 # Changelog
 
+## Android 1.7.5 (2026-12-11)
+
+- Replace the network-picker loading bar with a centered circular spinner in theme-aware blue.
+
+
+- Replace the circular connection control with a large pill switch, animated thumb and thumb-centered loading indicator.
+- Keep light red disconnected, blue connecting and green verified-connected states in light/dark themes.
+- Restrict touch hits to the visible capsule and expose switch accessibility semantics.
+
 ## Android 1.7.3 (2026-12-11)
 
 - Use a full-screen, system-inset-aware network picker with no WARP/Free VPN section headings.
