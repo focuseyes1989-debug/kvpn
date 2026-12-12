@@ -1,5 +1,6 @@
 <Window x:Class="KVpn.Windows.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:KVpn.Windows" Title="K VPN" Icon="Assets/K.ico" Width="460" Height="730" MinWidth="390" MinHeight="670" WindowStartupLocation="CenterScreen" Background="{DynamicResource Bg}" Foreground="{DynamicResource Ink}" FontFamily="Segoe UI" FontSize="14">
  <Window.Resources>
+  <Color x:Key="BackdropMaskStrong">#FFF5F7FA</Color><Color x:Key="BackdropMaskSoft">#00F5F7FA</Color><Color x:Key="BackdropMaskHint">#14F5F7FA</Color><Color x:Key="BackdropMaskMid">#BFF5F7FA</Color>
   <SolidColorBrush x:Key="Bg" Color="#F5F7FA"/><SolidColorBrush x:Key="Card" Color="#FFFFFF"/><SolidColorBrush x:Key="Ink" Color="#17212E"/><SolidColorBrush x:Key="Muted" Color="#526173"/>
   <Style TargetType="Button"><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="{DynamicResource Card}"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="12,8"/><Setter Property="Cursor" Value="Hand"/></Style>
   <Style x:Key="HeaderIconButton" TargetType="Button">
@@ -30,6 +31,11 @@
   </Style>
   <Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
  </Window.Resources>
+ <Grid ClipToBounds="True">
+  <local:DecorativeImage x:Name="GlobeBackdrop" Source="Assets/Backgrounds/vpn-network-globe.png" Stretch="UniformToFill" Opacity="0.22" IsHitTestVisible="False" Focusable="False">
+   <local:DecorativeImage.OpacityMask><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#00FFFFFF" Offset="0"/><GradientStop Color="#60FFFFFF" Offset="0.2"/><GradientStop Color="#FFFFFFFF" Offset="0.5"/><GradientStop Color="#80FFFFFF" Offset="0.8"/><GradientStop Color="#00FFFFFF" Offset="1"/></LinearGradientBrush></local:DecorativeImage.OpacityMask>
+  </local:DecorativeImage>
+  <Rectangle IsHitTestVisible="False" Focusable="False"><Rectangle.Fill><RadialGradientBrush Center="0.5,0.52" GradientOrigin="0.5,0.52" RadiusX="0.65" RadiusY="0.5"><GradientStop Color="{DynamicResource BackdropMaskSoft}" Offset="0"/><GradientStop Color="{DynamicResource BackdropMaskHint}" Offset="0.48"/><GradientStop Color="{DynamicResource BackdropMaskMid}" Offset="0.82"/><GradientStop Color="{DynamicResource BackdropMaskStrong}" Offset="1"/></RadialGradientBrush></Rectangle.Fill></Rectangle>
  <Grid Margin="28,20"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <DockPanel><Border x:Name="Logo" Width="44" Height="44" CornerRadius="13" Background="#B54752" DockPanel.Dock="Left"><TextBlock Text="K" FontSize="27" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White"/></Border><Button x:Name="SettingsButton" Style="{StaticResource HeaderIconButton}" ToolTip="Settings" AutomationProperties.Name="Settings" Click="SettingsClick" DockPanel.Dock="Right"><local:HeaderIcon x:Name="SettingsIcon" Kind="settings" Width="20" Height="20" Foreground="{DynamicResource Ink}"/></Button><Button x:Name="ThemeButton" Style="{StaticResource HeaderIconButton}" Margin="0,0,4,0" ToolTip="Switch to dark theme" AutomationProperties.Name="Switch to dark theme" Click="ThemeClick" DockPanel.Dock="Right"><local:HeaderIcon x:Name="ThemeIcon" Kind="moon" Width="20" Height="20" Foreground="{DynamicResource Ink}"/></Button><StackPanel Margin="12,0,8,0" VerticalAlignment="Center"><TextBlock Text="K VPN" FontSize="23" FontWeight="SemiBold"/><TextBlock Text="For Windows" FontSize="12" Foreground="{DynamicResource Muted}"/></StackPanel></DockPanel>
   <StackPanel Grid.Row="1" Margin="0,22,0,0"><Button x:Name="UpdateBanner" Visibility="Collapsed" FontSize="12" Margin="0,0,0,10" Click="UpdatesClick"/><Border Background="{DynamicResource Card}" CornerRadius="18" Padding="14,8" HorizontalAlignment="Center"><TextBlock x:Name="StatusLabel" Text="●  NOT CONNECTED" FontSize="12" Foreground="#B54752"/></Border><TextBlock x:Name="Heading" Text="Your connection." FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,14,0,4"/><TextBlock x:Name="MessageLabel" Text="One tap to connect with free WARP." TextAlignment="Center" TextWrapping="Wrap" MinHeight="44" Foreground="{DynamicResource Muted}"/></StackPanel>
@@ -44,5 +50,6 @@
    </Grid>
   </Button>
   <StackPanel Grid.Row="5" Margin="0,8,0,0"><TextBlock x:Name="ProfileLabel" Text="Built-in WARP · personal profile" FontSize="11" TextAlignment="Center" Foreground="{DynamicResource Muted}"/><Button x:Name="UpdateButton" Style="{StaticResource NetworkCardButton}" Background="Transparent" HorizontalAlignment="Center" Padding="10,5" Margin="0,3,0,0" FontSize="10" Foreground="{DynamicResource Muted}" Click="UpdatesClick" AutomationProperties.Name="Check for updates"/></StackPanel>
+ </Grid>
  </Grid>
 </Window>

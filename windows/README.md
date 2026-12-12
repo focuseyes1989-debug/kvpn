@@ -50,3 +50,37 @@ VPNBook mode fetches its three supported public PL/CA Shadowsocks servers over H
 Proxy keys and directory caches use separate DPAPI CurrentUser-encrypted files, with 15-minute freshness and at most 24-hour offline fallback. No public credentials are bundled or logged. WARP personal/imported/pending profiles and existing settings remain intact. Proxy Connected requires HTTPS through the local VPN proxy, matching HTTPS egress through the Windows system tunnel, and HTTPS access to an independent site. Country lookup then follows the existing tunneled lookup.
 
 Country/server rows show TCP samples with signal bars: green ≤150 ms, orange 151–300 ms, red >300 ms/unreachable; unavailable keys show Not tested. These are current-connection reachability samples, not throughput or verified tunnel/authentication. Four bounded workers update loaded rows, and collapse/close cancels pending work. VLESS samples up to two candidates per country. Run --proxy-self-test to fetch public SS/SG REALITY candidates and verify isolated HTTPS without TUN/system-route changes; results contain country codes only, never keys.
+
+
+## Tor mode (Windows 1.5.0, experimental)
+
+Choose network → Tor · Automatic circuit → Connect. Review the Tor notice and
+approve Windows UAC when requested. No account, access key or VPS is required.
+Tor bootstrap percentage is shown. TCP and DNS go through Tor; other UDP is
+rejected, so general UDP games/calls are unsupported. This does not include Tor
+Browser's fingerprint protections, forced exit countries, Snowflake or obfs4.
+
+On blocked networks an already-consented, saved personal WARP profile may carry
+Tor relay traffic. The final exit remains Tor and the UI labels WARP transport.
+Successful transport preference is remembered. Connected requires the official
+Tor checker through both the local proxy and system tunnel, matching exit IPs,
+and independent system HTTPS. Country lookup uses ipwho.is through Tor.
+
+Tor 0.4.9.18 is extracted from the official expert bundle 16.0.4. Its archive digest
+is pinned in `prepare-tor.ps1`, from the official Tor signed-build checksum list.
+The statically linked Tor executable and its hash manifest are embedded in the
+K VPN EXE. On use, they are extracted atomically to `%LOCALAPPDATA%/K VPN/tor-runtime`
+and verified before launch. Tor config (including temporary loopback credentials)
+is passed over standard input; Tor cache/guards persist privately in `tor-data`.
+Both Tor and sing-box have kill-on-close Job guards. Exit/update disconnect both;
+closing to the tray leaves them running. No always-on kill switch is promised.
+
+The Windows ZIP retains the existing eight-file updater allowlist; Tor does not
+add external executable entries that older update clients would reject. Tor and
+static dependency licenses are appended to packaged THIRD-PARTY.txt. Windows 1.5.0 includes experimental Tor mode. The isolated Tor proxy test passed;
+full-system Tor testing remains pending user notice/UAC approval.
+
+`--self-test` adds Tor runtime/version and direct/WARP proxy/TUN schema checks.
+`--tor-self-test` checks live Tor exit + HTTPS using an isolated local proxy only;
+it does not alter Windows routes or saved preferences. Any existing system VPN
+can carry that isolated test, so it alone is not proof of full-system Tor routing.

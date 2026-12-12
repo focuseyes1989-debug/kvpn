@@ -1,5 +1,7 @@
 # Third-party notices
 
+Android Tor mode uses Guardian Project `info.guardianproject:tor-android:0.4.9.18.1`, including the C Tor native runtime and Java control library. Source: https://github.com/guardianproject/tor-android and https://gitlab.com/torproject/tor . Upstream BSD and component license notices are bundled as `app/src/main/assets/Tor-Android-LICENSE.txt` and `Tor-LICENSE.txt` and can be opened in Settings → About → Licenses. AndroidX LocalBroadcastManager is Apache-2.0 licensed. The Tor name is used descriptively; K VPN is independent of the Tor Project. No Tor logo is included.
+
 Public REALITY mode fetches bounded country classifications and keys from https://github.com/Au1rxx/free-vpn-subscriptions at runtime. This independent directory does not operate the listed servers or guarantee their privacy, country accuracy or availability. Subscription content is parsed and validated as data, never executed.
 
 K VPN uses the WireGuard Android embeddable tunnel library, version 1.0.20260102.
@@ -28,3 +30,6 @@ Android provider HTTP requests additionally use OkHttp 4.12.0 (Square), Okio 3.6
 VPNBook is an independent public Shadowsocks provider, not the Outline Foundation or Cloudflare. Its public directory is fetched at runtime and keys are not included in the application distribution. Service terms and availability belong to VPNBook: https://www.vpnbook.com/freevpn/outline-vpn and https://www.vpnbook.com/contact .
 
 Android REALITY client support additionally enables the pinned engine's uTLS implementation (github.com/metacubex/utls v1.9.0-alpha.1). Upstream source and licensing: https://github.com/MetaCubeX/utls/tree/v1.9.0-alpha.1 . The resolved module checksums are included in android-engine/go.sum. Imported VLESS servers are supplied by users, not by K VPN.
+
+
+Windows Tor mode uses the statically linked Tor 0.4.9.18 executable from the official Tor expert bundle 16.0.4 (Windows x86_64). Archive SHA-256: a604c095282582fb7a466a47c945715f0ea148cbe8bbfe71a070970c702dbbd9, from https://dist.torproject.org/torbrowser/16.0.4/sha256sums-signed-build.txt . `windows/prepare-tor.ps1` verifies the archive before extracting the runtime; the per-file hash manifest is embedded in the Windows EXE and checked on use. Tor, libevent, OpenSSL and zlib notices from the verified bundle are appended to packaged THIRD-PARTY.txt. No transport helper, browser or Tor logo is bundled. Source: https://gitlab.torproject.org/tpo/core/tor .

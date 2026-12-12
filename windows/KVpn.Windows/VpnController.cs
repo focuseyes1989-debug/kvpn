@@ -11,12 +11,15 @@ public sealed class VpnController:IDisposable {
     public string Location {get;private set;}="";
     public DateTimeOffset ConnectedAt {get;private set;}
     public event Action? Changed;
+    private TorProcess? tor;public bool TorUsesWarp {get;private set;}
+    private void StopEngines(){tor?.Dispose();tor=null;engine.Stop();TorUsesWarp=false;}
     private readonly Engine engine=new();private readonly ProfileVault vault=new();
     public Preferences Preferences {get;}=Preferences.Load();
+    public VpnController(){if(Mode=="tor")Message="Connect for free through the Tor network.";}
     private CancellationTokenSource? cancellation;
     private readonly SemaphoreSlim gate=new(1,1);
     private int generation;
-    public string Mode=>!Preferences.FreeVpn?"warp":Preferences.ProxyMode is "shadowsocks" or "vless" or "vless-public"?Preferences.ProxyMode:"openvpn";
+    public string Mode=>!Preferences.FreeVpn?"warp":Preferences.ProxyMode is "tor" or "shadowsocks" or "vless" or "vless-public"?Preferences.ProxyMode:"openvpn";
     public bool Busy=>Status==State.Connecting;
     private void Notify(){try{Directory.CreateDirectory(ProfileVault.DirectoryPath);File.WriteAllText(Path.Combine(ProfileVault.DirectoryPath,"connection-status.json"),JsonSerializer.Serialize(new{at=DateTimeOffset.UtcNow,state=Status.ToString(),mode=Mode=="openvpn"?"free-vpn":Mode,country=Mode=="vless-public"?Preferences.ProxyCountry:Mode=="openvpn"?(Preferences.FreeAuto?"AUTO":Preferences.FreeCountry):null,reason=engine.FailureCode,engineAlive=engine.Alive}));}catch(IOException){}catch(UnauthorizedAccessException){}Changed?.Invoke();}
     private void Stage(string message){Message=message;Notify();}
@@ -27,7 +30,7 @@ public sealed class VpnController:IDisposable {
             try{var candidate=profile with{Endpoint=route};await engine.Start(candidate,tun,token);if(await engine.Verify(token)&&(!tun||await engine.Verify(token,false)))return candidate;}
             catch(OperationCanceledException)when(token.IsCancellationRequested){throw;}
             catch(Exception error)when(error is IOException or HttpRequestException or System.Net.Sockets.SocketException){}
-            engine.Stop();
+            StopEngines();
         }
         return null;
     }
@@ -36,6 +39,7 @@ public sealed class VpnController:IDisposable {
         int run=Interlocked.Increment(ref generation);cancellation=new();var token=cancellation.Token;Status=State.Connecting;Location="";Notify();
         await gate.WaitAsync();
         try{
+            if(Mode=="tor"){await ConnectTor(run,token);return;}
             if(Mode is "shadowsocks" or "vless" or "vless-public"){await ConnectProxy(run,token);return;}
             if(Preferences.FreeVpn){await ConnectFree(run,token);return;}
             string slot=Preferences.Imported?"imported":"personal";Profile? original=null;
@@ -56,8 +60,8 @@ public sealed class VpnController:IDisposable {
             Stage("Verifying your new personal connection…");var verified=await TryProfile(replacement,true,token);
             token.ThrowIfCancellationRequested();if(verified==null)throw new IOException("The new profile could not be verified. Your previous saved profile was kept.");
             vault.Save("personal",verified);vault.ClearPending();Finish(run);
-        }catch(OperationCanceledException)when(token.IsCancellationRequested){engine.Stop();Status=State.Idle;Message="Ready when you are.";Notify();}
-        catch(Exception error){engine.Stop();Status=State.Error;Message=error is IOException?error.Message:"Could not connect. Check your network or import a WARP profile.";Notify();}
+        }catch(OperationCanceledException)when(token.IsCancellationRequested){StopEngines();Status=State.Idle;Message="Ready when you are.";Notify();}
+        catch(Exception error){StopEngines();Status=State.Error;Message=error is IOException?error.Message:"Could not connect. Check your network or import a WARP profile.";Notify();}
         finally{gate.Release();}
     }
     private void Finish(int run){cancellation!.Token.ThrowIfCancellationRequested();Status=State.Connected;ConnectedAt=DateTimeOffset.UtcNow;Message="Your PC is routed through WARP.";Notify();_ = Locate(run,cancellation.Token);}
@@ -67,11 +71,11 @@ public sealed class VpnController:IDisposable {
             string code=root.GetProperty("country_code").GetString()!;var country=new RegionInfo(code);result=country.EnglishName+" ("+code+")\nVPN IP · "+root.GetProperty("ip").GetString();}}
         catch(Exception){}if(run==generation&&Status==State.Connected){Location=result;Notify();}
     }
-    public bool CheckAlive(){if(Status==State.Connected&&!engine.Alive){Status=State.Error;Message="The VPN engine stopped. Reconnect to restore protection.";Location="";Notify();return false;}return true;}
-    public async Task Disconnect(){Interlocked.Increment(ref generation);cancellation?.Cancel();await gate.WaitAsync();try{engine.Stop();Status=State.Idle;Message=Preferences.FreeVpn?"Choose a country and connect with Free VPN.":"One tap to connect with free WARP.";Location="";Notify();}finally{gate.Release();}}
+    public bool CheckAlive(){if(Status==State.Connected&&(!engine.Alive||Mode=="tor"&&tor?.Alive!=true)){StopEngines();Status=State.Error;Message="The VPN engine stopped. Reconnect to restore protection.";Location="";Notify();return false;}return true;}
+    public async Task Disconnect(){Interlocked.Increment(ref generation);cancellation?.Cancel();await gate.WaitAsync();try{StopEngines();Status=State.Idle;Message=Mode=="tor"?"Connect for free through the Tor network.":Preferences.FreeVpn?"Choose a country and connect with Free VPN.":"One tap to connect with free WARP.";Location="";Notify();}finally{gate.Release();}}
     public void SelectMode(bool free,string country,bool automatic=false){if(Busy||Status==State.Connected)throw new IOException("Disconnect before changing networks.");Preferences.FreeVpn=free;Preferences.ProxyMode="";Preferences.FreeCountry=country;Preferences.FreeAuto=automatic;Message=free?"Choose a country and connect with Free VPN.":"One tap to connect with free WARP.";Preferences.Save();Notify();}
     public void SelectNetwork(string mode,string country="AUTO",bool automatic=false){
-        if(Busy||Status==State.Connected)throw new IOException("Disconnect before changing networks.");if(mode is not ("warp" or "openvpn" or "shadowsocks" or "vless" or "vless-public"))throw new IOException("Invalid mode.");
+        if(Busy||Status==State.Connected)throw new IOException("Disconnect before changing networks.");if(mode is not ("warp" or "tor" or "openvpn" or "shadowsocks" or "vless" or "vless-public"))throw new IOException("Invalid mode.");
         if(mode=="openvpn"){SelectMode(true,country=="AUTO"?Preferences.FreeCountry:country,automatic);return;}Preferences.FreeVpn=mode!="warp";Preferences.ProxyMode=mode=="warp"?"":mode;if(mode=="shadowsocks")Preferences.OutlineServer=country;if(mode=="vless-public")Preferences.ProxyCountry=country;Preferences.Save();Message="Ready to connect · "+mode;Notify();
     }
     public void ImportProxy(string text){if(Busy||Status==State.Connected)throw new IOException("Disconnect first.");var profile=ProxyProfile.Parse(text.Trim());if(profile.Kind!="vless")throw new IOException("Import a VLESS + REALITY key.");ProxySecrets.Save("vless-import",profile.Original);Preferences.VlessTerms=false;SelectNetwork("vless");}
@@ -80,7 +84,7 @@ public sealed class VpnController:IDisposable {
         try{string ip=await profile.Resolve(token);await engine.StartConfig(port=>profile.Config(port,true,ip,transport),token);using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);deadline.CancelAfter(TimeSpan.FromSeconds(20));
             while(!deadline.IsCancellationRequested){try{using var client=engine.Client();string trace=await client.GetStringAsync("https://1.1.1.1/cdn-cgi/trace",deadline.Token);string? exit=trace.Split('\n').FirstOrDefault(x=>x.StartsWith("ip="))?[3..].Trim();if(!GateServer.IsPublicIp(exit??""))throw new IOException("No verified exit.");using var system=engine.Client(false);string systemTrace=await system.GetStringAsync("https://1.1.1.1/cdn-cgi/trace",deadline.Token);if(!systemTrace.Split('\n').Any(x=>x.Trim()=="ip="+exit))throw new IOException("System tunnel did not verify.");await system.GetStringAsync("https://example.com",deadline.Token);token.ThrowIfCancellationRequested();Status=State.Connected;ConnectedAt=DateTimeOffset.UtcNow;Message=label+" connected"+(transport==null?".":" via WARP transport.");Location="VPN IP · "+exit;if(Mode=="shadowsocks"){Preferences.OutlinePreferWarp=transport!=null;Preferences.Save();_=RefreshOutline(run,token);}Notify();_=Locate(run,token);return true;}catch(HttpRequestException){await Task.Delay(1000,deadline.Token);}}
         }catch(OperationCanceledException)when(token.IsCancellationRequested){throw;}catch(Exception error)when(error is IOException or HttpRequestException or OperationCanceledException or System.Net.Sockets.SocketException){}
-        bool denied=engine.NetworkAccessDenied;engine.Stop();if(denied)throw new IOException("Windows denied the VPN engine network operation. Retry using the administrator launch.");return false;
+        bool denied=engine.NetworkAccessDenied;StopEngines();if(denied)throw new IOException("Windows denied the VPN engine network operation. Retry using the administrator launch.");return false;
     }
     private async Task RefreshOutline(int run,CancellationToken token){try{if(run==generation&&Status==State.Connected)await ProxyDirectory.Outline(true,token);}catch{}}
     private async Task ConnectProxy(int run,CancellationToken token){
@@ -94,6 +98,26 @@ public sealed class VpnController:IDisposable {
         }
         throw new IOException("No verified proxy server responded. Refresh keys, choose another country or use WARP. Saved profiles were kept.");
     }
+    private async Task ConnectTor(int run,CancellationToken token){
+        if(!Preferences.TorTerms)throw new IOException("Review the Tor notice first.");Profile? transport=null;if(Preferences.TermsAccepted&&vault.Exists("personal"))try{transport=vault.Load("personal");}catch{}
+        for(int phase=0;phase<(transport==null?1:2);phase++){
+            token.ThrowIfCancellationRequested();bool chained=transport!=null&&(Preferences.TorPreferWarp?phase==0:phase==1);TorUsesWarp=chained;string label=chained?"Tor via WARP":"Tor";Endpoint=label+" · Automatic circuit";Stage("Starting "+label+"…");
+            try{
+                int socks=TorRuntime.ReservePort(),relay=TorRuntime.ReservePort();while(relay==socks)relay=TorRuntime.ReservePort();string password=Guid.NewGuid().ToString("N");
+                await engine.StartConfig(port=>TorConfig.Build(port,socks,relay,password,true,chained?transport:null),token);
+                tor=new TorProcess();await tor.Start(socks,relay,password,percent=>{if(run==generation)Stage("Connecting "+label+" · "+percent+"%");},token);await tor.Wait(TimeSpan.FromSeconds(chained?120:60),token);
+                Stage("Verifying Tor connection…");using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);deadline.CancelAfter(TimeSpan.FromSeconds(45));
+                while(!deadline.IsCancellationRequested){try{
+                    using var proxy=engine.Client();using var throughProxy=JsonDocument.Parse(await proxy.GetStringAsync("https://check.torproject.org/api/ip",deadline.Token));var p=throughProxy.RootElement;if(!p.GetProperty("IsTor").GetBoolean())throw new IOException("Tor proxy exit not verified.");
+                    using var system=engine.Client(false);using var throughSystem=JsonDocument.Parse(await system.GetStringAsync("https://check.torproject.org/api/ip",deadline.Token));var d=throughSystem.RootElement;string ip=d.GetProperty("IP").GetString()??"";
+                    if(!d.GetProperty("IsTor").GetBoolean()||!GateServer.IsPublicIp(ip)||p.GetProperty("IP").GetString()!=ip)throw new IOException("Tor system exit not verified.");await system.GetStringAsync("https://example.com/",deadline.Token);
+                    token.ThrowIfCancellationRequested();Preferences.TorPreferWarp=chained;Preferences.Save();ConnectedAt=DateTimeOffset.UtcNow;Status=State.Connected;Message=chained?"Your PC uses Tor via personal WARP transport.":"Your PC's TCP traffic is routed through Tor.";Location="VPN IP · "+ip;Notify();_=Locate(run,token);return;
+                }catch(Exception error)when(!deadline.IsCancellationRequested&&error is HttpRequestException or IOException or OperationCanceledException){await Task.Delay(1000,deadline.Token);}}
+            }catch(OperationCanceledException)when(token.IsCancellationRequested){throw;}catch(Exception error)when(error is IOException or HttpRequestException or OperationCanceledException or TimeoutException or System.Net.Sockets.SocketException){}
+            bool denied=engine.NetworkAccessDenied;StopEngines();if(denied)throw new IOException("Windows denied the VPN network operation. Retry using the administrator launch.");
+        }
+        throw new IOException("Tor could not be verified on this network. Try another VPN mode. Your profiles were kept.");
+    }
     private async Task ConnectFree(int run,CancellationToken token){
         Stage("Refreshing community servers…");var directory=await GateDirectory.Load(token);
         Stage(Preferences.FreeAuto?"Auto · checking available countries…":"Checking country servers…");
@@ -105,10 +129,10 @@ public sealed class VpnController:IDisposable {
                 using var client=engine.Client();client.Timeout=TimeSpan.FromSeconds(30);string trace="";while(!attempt.IsCancellationRequested){try{trace=await client.GetStringAsync("https://1.1.1.1/cdn-cgi/trace",attempt.Token);break;}catch(HttpRequestException){if(engine.FailureCode is "authentication-failed" or "network-access-denied")throw new IOException("Community server connection was rejected.");await Task.Delay(1500,attempt.Token);}}attempt.Token.ThrowIfCancellationRequested();string? ip=trace.Split('\n').FirstOrDefault(x=>x.StartsWith("ip="))?[3..].Trim();if(!GateServer.IsPublicIp(ip??""))throw new IOException("No verified VPN address.");
                 using var direct=engine.Client(false);string systemTrace=await direct.GetStringAsync("https://1.1.1.1/cdn-cgi/trace",attempt.Token);if(!systemTrace.Split('\n').Any(x=>x.Trim()=="ip="+ip))throw new IOException("System tunnel verification failed.");
                 token.ThrowIfCancellationRequested();Status=State.Connected;ConnectedAt=DateTimeOffset.UtcNow;Message="Community VPN connected. Selected server: "+server.Name+".";Location="VPN IP · "+ip;Notify();_=Locate(run,token);return;
-            }catch(OperationCanceledException)when(token.IsCancellationRequested){throw;}catch(Exception error)when(error is IOException or HttpRequestException or OperationCanceledException or System.Net.Sockets.SocketException){}bool denied=engine.NetworkAccessDenied;engine.Stop();if(denied)throw new IOException("Windows denied the VPN engine socket/interface operation. Retry using the administrator launch. If it persists, review app network permissions. WARP profiles were kept.");
+            }catch(OperationCanceledException)when(token.IsCancellationRequested){throw;}catch(Exception error)when(error is IOException or HttpRequestException or OperationCanceledException or System.Net.Sockets.SocketException){}bool denied=engine.NetworkAccessDenied;StopEngines();if(denied)throw new IOException("Windows denied the VPN engine socket/interface operation. Retry using the administrator launch. If it persists, review app network permissions. WARP profiles were kept.");
         }throw new IOException("No tested community server responded. Try another country or WARP. Your WARP profile was kept.");
     }
     public void Import(string text){if(Busy||Status==State.Connected)throw new IOException("Disconnect before changing profiles.");vault.Save("imported",Profile.Parse(text));Preferences.Imported=true;Preferences.FreeVpn=false;Preferences.Save();Notify();}
     public void UseDefault(){if(Busy||Status==State.Connected)throw new IOException("Disconnect before changing profiles.");Preferences.Imported=false;Preferences.FreeVpn=false;Preferences.Save();Notify();}
-    public void Dispose(){Interlocked.Increment(ref generation);cancellation?.Cancel();engine.Dispose();}
+    public void Dispose(){Interlocked.Increment(ref generation);cancellation?.Cancel();tor?.Dispose();engine.Dispose();}
 }

@@ -15,6 +15,8 @@ public sealed class ProfileVault {
     public static string Bootstrap(int slot){var assembly=typeof(ProfileVault).Assembly;var name=assembly.GetManifestResourceNames().Single(n=>n.EndsWith("warp-bootstrap-"+slot+".conf"));using var stream=assembly.GetManifestResourceStream(name)!;using var reader=new StreamReader(stream);return reader.ReadToEnd();}
 }
 public sealed class Preferences {
+    public bool TorTerms {get;set;}
+    public bool TorPreferWarp {get;set;}
     public string ProxyMode {get;set;}="";
     public string ProxyCountry {get;set;}="AUTO";
     public string OutlineServer {get;set;}="AUTO";

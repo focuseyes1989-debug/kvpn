@@ -1,5 +1,30 @@
 # Changelog
 
+## Windows 1.5.0 (2026-12-12)
+
+- Add one-click Tor selection, bootstrap progress, Tor-verified status and IP country display alongside existing VPN modes.
+- Route TCP/DNS through Tor; reject unsupported UDP. Verify official Tor exit through proxy and system, matching exit IPs and independent system HTTPS before Connected.
+- Offer automatic transport fallback through an existing, separately consented personal WARP profile; preserve all other profiles, theme, tray and updater behavior.
+- Embed hash-pinned Tor 0.4.9.18, guard both processes with Jobs and preserve the updater's eight-file package format. Include Tor/component notices.
+
+
+## Android 1.8.2 (2026-12-12)
+
+- Add a direct-select Tor row with an original onion-style vector icon; retain WARP, OpenVPN, Shadowsocks and REALITY selections and profiles.
+- Embed checksum-pinned Tor Android 0.4.9.18.1 native libraries, compiling its Java wrapper with the existing Android 35/JDK 17 toolchain and a documented Android 8 FileObserver compatibility change.
+- Route TCP and DNS through Tor; reject other UDP, with no direct app-traffic fallback. Show bootstrap percentage and verify the official Tor exit checker plus independent HTTPS before Connected.
+- On blocked networks, an already-consented personal WARP profile can carry Tor relay traffic. The UI identifies the transport and still requires a verified Tor exit. Remember a successfully verified transport for later connections.
+- Keep Tor data private and exclude it from app backups; package upstream licenses. This experiment supports arm64, ARMv7 and x86_64; 32-bit x86 is excluded because upstream supplies no native Tor library for it.
+
+
+## Earlier local previews (included in Android 1.8.2 / Windows 1.5.0)
+
+- Android: show actual routed download/upload totals for OpenVPN, Shadowsocks and VLESS using native byte counters and protected IPC, retaining WARP counters.
+
+- Add a shared transparent globe/network background illustration with theme-specific opacity and faded edges.
+- Blend the image with combined radial and vertical opacity gradients so its center stays visible and edges fade into the theme surface.
+- Keep artwork decorative, outside touch/accessibility handling, with responsive Android portrait/landscape placement.
+
 ## Windows 1.4.0 (2026-12-12)
 
 - Add automatic public REALITY country selection and masked private-key import, plus VPNBook Shadowsocks with optional personal WARP transport.

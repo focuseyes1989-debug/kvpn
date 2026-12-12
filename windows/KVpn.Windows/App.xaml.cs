@@ -9,6 +9,7 @@ public partial class App:Application {
         base.OnStartup(e);
         ShutdownMode=ShutdownMode.OnExplicitShutdown;
         SessionEnding+=(_,_)=>{if(MainWindow is MainWindow window)window.AllowSessionExit();};
+        if(e.Args.Contains("--tor-self-test")){try{System.Threading.Tasks.Task.Run(TorTests.Live).GetAwaiter().GetResult();Shutdown(0);}catch{System.IO.File.WriteAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"tor-live-failure.txt"),"Tor proxy did not verify on the current connection. No system routes or preferences were changed.");Shutdown(1);}return;}
         if(e.Args.Contains("--proxy-self-test")){try{System.Threading.Tasks.Task.Run(ProxyTests.Live).GetAwaiter().GetResult();Shutdown(0);}catch{System.IO.File.WriteAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"proxy-live-failure.txt"),"Public proxy check did not verify. No system routes or preferences were changed.");Shutdown(1);}return;}
         if(e.Args.Length==2&&e.Args[0]=="--apply-update"){
             try{System.Threading.Tasks.Task.Run(()=>UpdateInstaller.Apply(e.Args[1])).GetAwaiter().GetResult();Shutdown(0);}

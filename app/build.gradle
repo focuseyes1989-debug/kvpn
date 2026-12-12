@@ -13,8 +13,9 @@ android {
         buildConfigField 'boolean', 'NATIVE_DIAGNOSTICS', providers.gradleProperty('kvpnDiagnostics').getOrElse('false')
         minSdk 26
         targetSdk 35
-        versionCode providers.gradleProperty('kvpnVersionCode').map { it.toInteger() }.getOrElse(33)
-        versionName providers.gradleProperty('kvpnVersionName').getOrElse('1.8.0')
+        versionCode providers.gradleProperty('kvpnVersionCode').map { it.toInteger() }.getOrElse(35)
+        versionName providers.gradleProperty('kvpnVersionName').getOrElse('1.8.2')
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
         manifestPlaceholders = [kvpnTestProcesses: providers.gradleProperty('kvpnNativeTest').isPresent() ? 'com.kvpn.app:free' : 'com.kvpn.app']
     }
@@ -24,6 +25,8 @@ android {
         coreLibraryDesugaringEnabled true
     }
     buildFeatures { buildConfig true }
+    sourceSets.main.java.srcDir rootProject.file('third-party/tor-android/src/main/java')
+    sourceSets.main.jniLibs.srcDir layout.buildDirectory.dir('verifiedTorJni')
     signingConfigs {
         if (signingFile.exists()) {
             release {
@@ -37,8 +40,13 @@ android {
     buildTypes { release { minifyEnabled false; if (signingFile.exists()) signingConfig signingConfigs.release } }
     packaging { jniLibs { useLegacyPackaging true }; resources { excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*'] } }
 }
+configurations { torNative }
 dependencies {
     implementation files('libs/kvpnengine.aar')
+    // Compile the Java wrapper with JDK 17; upstream ships Java 24 bytecode.
+    // Only checksum-verified native libraries are extracted from the official AAR.
+    torNative('info.guardianproject:tor-android:0.4.9.18.1@aar') { transitive = false }
+    implementation 'androidx.localbroadcastmanager:localbroadcastmanager:1.1.0'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     implementation 'com.wireguard.android:tunnel:1.0.20260102'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
@@ -46,3 +54,22 @@ dependencies {
     testImplementation 'org.json:json:20240303'
     androidTestCompileOnly files("${android.sdkDirectory}/platforms/android-35/optional/android.test.runner.jar", "${android.sdkDirectory}/platforms/android-35/optional/android.test.base.jar")
 }
+def extractTorNative = tasks.register('extractTorNative') {
+    inputs.files(configurations.torNative)
+    outputs.dir(layout.buildDirectory.dir('verifiedTorJni'))
+    doLast {
+        def aar = configurations.torNative.singleFile
+        def digest = java.security.MessageDigest.getInstance('SHA-256').digest(aar.bytes).encodeHex().toString()
+        if (digest != '85083f2e4dcffdda46849b10cda81cbfaf7e484fb0fad3c23b91ee5f7c9ab061') {
+            throw new GradleException('Tor Android native artifact checksum mismatch')
+        }
+        copy {
+            from zipTree(aar)
+            include 'jni/**/*.so'
+            eachFile { path = path.replaceFirst('jni/', '') }
+            includeEmptyDirs = false
+            into layout.buildDirectory.dir('verifiedTorJni')
+        }
+    }
+}
+tasks.named('preBuild').configure { dependsOn extractTorNative }

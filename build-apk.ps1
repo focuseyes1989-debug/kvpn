@@ -18,5 +18,5 @@ if ((Get-FileHash 'app/libs/kvpnengine.aar' -Algorithm SHA256).Hash.ToLower() -n
 & ./gradlew.bat testDebugUnitTest lintRelease assembleRelease --console=plain
 if ($LASTEXITCODE -ne 0) { throw 'Build failed. See Gradle output.' }
 New-Item -ItemType Directory -Force 'dist' | Out-Null
-Copy-Item 'app/build/outputs/apk/release/app-release.apk' 'dist/K-VPN-1.8.0.apk'
-Write-Output "Signed APK: $PSScriptRoot/dist/K-VPN-1.8.0.apk"
+Copy-Item 'app/build/outputs/apk/release/app-release.apk' 'dist/K-VPN-1.8.2.apk'
+Write-Output "Signed APK: $PSScriptRoot/dist/K-VPN-1.8.2.apk"

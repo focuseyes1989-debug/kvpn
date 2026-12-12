@@ -1,5 +1,7 @@
 # Android Free VPN engine
 
+The bridge attaches an aggregate ConnectionTracker before starting the engine. Downloaded()/Uploaded() expose atomic routed-application byte totals for TCP, packet connections and flow forwarding. It retains only counters, not connection/destination history. Totals are scoped to an engine instance and reset for each new instance; outer VPN encapsulation and intercepted DNS control traffic are not billing-accounted. The Java service samples these values in the isolated :free process and sends numeric totals over signature-protected IPC. No network statistics API/server is enabled.
+
 Pinned upstream: sing-box v1.14.8, commit b5576563db0e9cd475f2140d40c269e99dab0085 (GPL-3.0-or-later). The bridge receives a borrowed Android VpnService TUN FD, duplicates it for engine ownership and protects transport sockets through VpnService.protect. Configurations remain in memory. There is no command server or shell interface.
 
 Build on Linux with Go 1.26.0, JDK 17, Android SDK and an installed NDK:

@@ -33,10 +33,11 @@ public final class VpnController {
     public String freeCountry(){return context.getSharedPreferences("settings",0).getString("free_country","JP");}
     public boolean publicVlessMode(){return vlessMode()&&context.getSharedPreferences("settings",0).getBoolean("vless_public_mode",false);}
     public String vlessCountry(){return context.getSharedPreferences("settings",0).getString("vless_country","AUTO");}
-    public boolean vlessMode(){return freeMode()&&context.getSharedPreferences("settings",0).getBoolean("vless_mode",false);}
-    public boolean outlineMode(){return !vlessMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("outline_mode",false);}
+    public boolean torMode(){return freeMode()&&context.getSharedPreferences("settings",0).getBoolean("tor_mode",false);}
+    public boolean vlessMode(){return !torMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("vless_mode",false);}
+    public boolean outlineMode(){return !torMode()&&!vlessMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("outline_mode",false);}
     public boolean freeAuto(){return context.getSharedPreferences("settings",0).getBoolean("free_auto",false);}
-    public String freeCountryName(){return vlessMode()?"VLESS + REALITY":outlineMode()?"Shadowsocks":freeAuto()?"Auto":new Locale("",freeCountry()).getDisplayCountry(Locale.ENGLISH);}
+    public String freeCountryName(){return torMode()?"Tor":vlessMode()?"VLESS + REALITY":outlineMode()?"Shadowsocks":freeAuto()?"Auto":new Locale("",freeCountry()).getDisplayCountry(Locale.ENGLISH);}
     private WarpRelay relay;
     private final Tunnel tunnel = new Tunnel() {
         public String getName() { return "KVPN"; }
@@ -49,7 +50,7 @@ public final class VpnController {
     public VpnController(Context context){this(context,false);}
     public VpnController(Context context,boolean nativeProcess){this.context=context.getApplicationContext();this.nativeProcess=nativeProcess;store=new ProfileRepository(context);}
     public void connectRemoteFree(){if(busy()||status==Status.CONNECTED)return;status=Status.CONNECTING;message="Preparing Free VPN…";connectedAt=rx=tx=0;exitLocation=exitIp=verification="";remoteSeen=SystemClock.elapsedRealtime();remoteSession=NativeVpnIpc.start(context);}
-    void acceptNativeState(android.content.Intent i){if(nativeProcess||!freeMode())return;String session=i.getStringExtra("session");if(session==null||(!remoteSession.isEmpty()&&!remoteSession.equals(session)))return;remoteSession=session;remoteSeen=SystemClock.elapsedRealtime();try{status=Status.valueOf(i.getStringExtra("state"));}catch(Exception ignored){return;}message=i.getStringExtra("message");endpoint=i.getStringExtra("endpoint");exitLocation=i.getStringExtra("location");exitIp=i.getStringExtra("ip");verification=i.getStringExtra("verified");connectedAt=i.getLongExtra("connected",0);usingWarpTransport=i.getBooleanExtra("warp_transport",false);if(status==Status.CONNECTED&&!vlessMode())context.getSharedPreferences("settings",0).edit().putBoolean(outlineMode()?"outline_prefer_warp":"free_prefer_warp",usingWarpTransport).apply();}
+    void acceptNativeState(android.content.Intent i){if(nativeProcess||!freeMode())return;String session=i.getStringExtra("session");if(session==null||(!remoteSession.isEmpty()&&!remoteSession.equals(session)))return;remoteSession=session;remoteSeen=SystemClock.elapsedRealtime();try{status=Status.valueOf(i.getStringExtra("state"));}catch(Exception ignored){return;}message=i.getStringExtra("message");endpoint=i.getStringExtra("endpoint");exitLocation=i.getStringExtra("location");exitIp=i.getStringExtra("ip");verification=i.getStringExtra("verified");rx=Math.max(0,i.getLongExtra("rx",0));tx=Math.max(0,i.getLongExtra("tx",0));connectedAt=i.getLongExtra("connected",0);usingWarpTransport=i.getBooleanExtra("warp_transport",false);if(status==Status.CONNECTED&&torMode())context.getSharedPreferences("settings",0).edit().putBoolean("tor_prefer_warp",usingWarpTransport).apply();if(status==Status.CONNECTED&&!torMode()&&!vlessMode())context.getSharedPreferences("settings",0).edit().putBoolean(outlineMode()?"outline_prefer_warp":"free_prefer_warp",usingWarpTransport).apply();}
     public void refreshRemote(){if(!nativeProcess&&freeMode()){remoteSeen=SystemClock.elapsedRealtime();NativeVpnIpc.request(context);}}
     public void checkRemote(){if(!nativeProcess&&freeMode()&&(status==Status.CONNECTED||busy())&&remoteSeen>0&&SystemClock.elapsedRealtime()-remoteSeen>20000){status=Status.ERROR;message="Free VPN service is not responding. Tap Connect to retry.";connectedAt=0;}}
 
@@ -140,7 +141,7 @@ public final class VpnController {
     }
     private void connectFree(android.net.VpnService protector,int token)throws Exception {
         if(!(protector instanceof FreeVpnService))throw new IOException("Restart Free VPN from the app.");
-        freeService=(FreeVpnService)protector;if(vlessMode()){connectVless(token);return;}if(outlineMode()){connectOutline(token);return;}message="Refreshing community servers…";
+        freeService=(FreeVpnService)protector;if(torMode()){connectTor(token);return;}if(vlessMode()){connectVless(token);return;}if(outlineMode()){connectOutline(token);return;}message="Refreshing community servers…";
         List<GateDirectory.Server> directory=GateRepository.forConnection(context).servers;
         message=freeAuto()?"Auto · checking available countries…":"Checking country servers…";
         GateQuality.Result quality=GateQuality.scan(directory,freeAuto()?null:freeCountry(),(GateQuality.Protector)protector::protect,()->token!=generation.get());
@@ -166,6 +167,39 @@ public final class VpnController {
             }
         }
         if(token==generation.get())throw new IOException("No tested community server responded. Choose another country or connect WARP to refresh its transport. Your profiles were kept.");
+    }
+    private void connectTor(int token)throws Exception{
+        var prefs=context.getSharedPreferences("settings",0);
+        if(!prefs.getBoolean("tor_terms_accepted",false))throw new IOException("Review the Tor connection notice first.");
+        String transport=null;if(prefs.getBoolean("warp_terms_accepted",false)&&store.hasPersonalDefault()){try{transport=store.personalTransportProfile();}catch(Exception ignored){}}
+        boolean prefer=transport!=null&&prefs.getBoolean("tor_prefer_warp",false);IOException last=new IOException("Tor could not connect. Your profiles were kept.");
+        for(int phase=0;phase<(transport==null?1:2);phase++){
+            if(token!=generation.get())return;boolean chained=transport!=null&&(prefer?phase==0:phase==1);usingWarpTransport=chained;String label=chained?"Tor via WARP":"Tor";endpoint=label+" · Automatic circuit";message="Starting "+label+"…";
+            try{
+                freeService.startTor(chained?transport:null,()->token==generation.get(),progress->{if(token==generation.get())message=chained?progress.replace("Tor ·","Tor via WARP ·"):progress;});
+                if(token!=generation.get())return;message="Verifying Tor connection…";
+                long deadline=SystemClock.elapsedRealtime()+45000;
+                while(token==generation.get()&&SystemClock.elapsedRealtime()<deadline){
+                    try{
+                        android.net.Network network=ownedFreeNetwork();if(network==null)throw new IOException("VPN network unavailable");
+                        org.json.JSONObject result=new org.json.JSONObject(torGet(network,"https://check.torproject.org/api/ip"));
+                        String ip=result.optString("IP","");if(!result.optBoolean("IsTor",false)||!GateDirectory.publicIp(ip))throw new IOException("Tor exit not verified");
+                        torGet(network,"https://example.com/");
+                        if(token!=generation.get())return;verification="Tor verified";exitIp=ip;connectedAt=SystemClock.elapsedRealtime();message=chained?"Tor active via personal WARP transport":"Your Tor connection is active";prefs.edit().putBoolean("tor_prefer_warp",chained).apply();status=Status.CONNECTED;lookupExitLocation(token);return;
+                    }catch(Exception ignored){}Thread.sleep(1000);
+                }
+                last=new IOException("Tor started but internet access through Tor could not be verified. Try another VPN mode or reconnect. Your profiles were kept.");
+            }catch(IOException error){last=error;}
+            freeService.stopEngine();
+        }
+        if(token==generation.get())throw last;
+    }
+    private android.net.Network ownedFreeNetwork(){
+        android.net.ConnectivityManager cm=(android.net.ConnectivityManager)context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        for(android.net.Network n:cm.getAllNetworks()){android.net.NetworkCapabilities caps=cm.getNetworkCapabilities(n);android.net.LinkProperties links=cm.getLinkProperties(n);if(caps==null||!caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)||links==null)continue;for(android.net.LinkAddress a:links.getLinkAddresses())if("172.29.91.1".equals(a.getAddress().getHostAddress()))return n;}return null;
+    }
+    private String torGet(android.net.Network network,String url)throws Exception{
+        HttpsURLConnection c=(HttpsURLConnection)network.openConnection(new URL(url),Proxy.NO_PROXY);c.setConnectTimeout(8000);c.setReadTimeout(8000);c.setUseCaches(false);try(InputStream in=c.getInputStream()){if(c.getResponseCode()!=200)throw new IOException("Tor HTTPS check failed");return new String(Streams.read(in,32768),StandardCharsets.UTF_8);}finally{c.disconnect();}
     }
     private void connectVless(int token)throws Exception{
         if(publicVlessMode()){connectPublicVless(token);return;}

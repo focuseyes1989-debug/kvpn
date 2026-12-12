@@ -4,3 +4,5 @@ Bridge and application source: https://github.com/focuseyes1989-debug/kvpn
 Engine source: https://github.com/SagerNet/sing-box/tree/v1.14.8
 Go runtime: BSD-3-Clause; gVisor: Apache-2.0; WireGuard Android: Apache-2.0; wireguard-go: MIT.
 Upstream components retain their own licenses. See repository THIRD_PARTY_NOTICES.md and corresponding module sources.
+Tor Android: info.guardianproject:tor-android:0.4.9.18.1 (BSD-3-Clause), https://github.com/guardianproject/tor-android .
+See Tor-Android-LICENSE.txt and Tor-LICENSE.txt in these assets for Tor and component notices. Tor mode is independent of and not endorsed by the Tor Project.

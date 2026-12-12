@@ -1,16 +1,34 @@
 # K VPN
 
-Windows desktop app: **Windows 1.2.1**, Windows 10/11 x64. See [Windows build and usage](windows/README.md). The Android and Windows release channels are separate.
+Windows desktop app: **Windows 1.5.0**, Windows 10/11 x64. See [Windows build and usage](windows/README.md). The Android and Windows release channels are separate.
 
-Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.8.0**. Android 8.0/API 26 or newer.
+Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.8.2**. Android 8.0/API 26 or newer.
 
 Download the signed APK from [GitHub Releases](https://github.com/focuseyes1989-debug/kvpn/releases/latest).
 
-Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.8.0 fallback if the API is unavailable.
+Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.8.2 fallback if the API is unavailable.
+
+## Android Tor mode (1.8.2, experimental)
+
+Choose network → **Tor · Automatic circuit**, then Connect → Agree & connect.
+No account, access key or VPS is required. TCP and DNS use Tor; other UDP is
+blocked, so this mode does not support general UDP calls/games. It does not add
+Tor Browser's fingerprint protections. Country/speed/availability are not guaranteed.
+The first bootstrap can take minutes. A previously consented personal WARP profile
+may carry Tor's relay connections on blocked networks; the UI explicitly shows
+WARP transport and the final exit must still pass check.torproject.org's `IsTor`
+check plus independent HTTPS. Successful transport choice is remembered.
+
+Native byte totals are not carrier billing. With Tor-over-WARP, the current engine
+tracker includes application TUN flows and internal Tor relay flows, so these
+figures include transport traffic and may count payload at both layers.
+Android 1.8.2 and Windows 1.5.0 include experimental Tor mode. Windows full-system Tor testing remains pending; its isolated Tor proxy/HTTPS check passed.
+The upstream Java/native build pins are documented in
+[third-party/tor-android/README.md](third-party/tor-android/README.md).
 
 ## Ready-made use
 
-1. Install `dist/K-VPN-1.8.0.apk`.
+1. Install `dist/K-VPN-1.8.2.apk`.
 2. Tap **Connect** and accept the first-use Cloudflare terms explanation.
 3. Approve Android's VPN connection request. No `.conf` file is required.
 4. The app finds a working setup route, creates a separate WARP identity for this device over that temporary tunnel, stores it encrypted, switches to the personal identity and verifies WARP again.
@@ -139,6 +157,8 @@ Android 1.7.5 and Windows 1.3.2 add Free VPN Auto selection, country TCP-respons
 
 
 ## Android free Shadowsocks provider (1.8.0)
+
+Android 1.8.1 previews also show native-mode download/upload totals for OpenVPN, Shadowsocks and VLESS. These are routed application bytes from the active engine, sampled about every 1.5 seconds, not carrier billing totals or transfer rates. A fresh engine starts from zero; WARP retains its backend counters.
 
 Choose network → Free Shadowsocks · VPNBook loads the provider’s current public server keys (Poland/Canada) and keeps an encrypted, separate cache. No provider key is bundled in the APK or source. Choose a provider server or Auto, then Connect and review the provider consent. If direct access to VPNBook is blocked, connect WARP and use Settings → Free Shadowsocks keys (refresh), disconnect WARP, then choose Shadowsocks. The ＋ action accepts a current public VPNBook ss:// key copied on another working network. Only the three explicitly supported VPNBook hostnames and supported AEAD ciphers are accepted; this is not general ssconf:// subscription import. Cache freshness is 15 minutes with a 24-hour offline fallback; keys may rotate or be revoked earlier. A previously consented personal WARP profile can carry Shadowsocks when direct connections fail; the verified final exit remains the Shadowsocks provider. Successful connections schedule a best-effort live key refresh through the tunnel. WARP and VPN Gate stay available. Provider: https://www.vpnbook.com/freevpn/outline-vpn ; terms/privacy: https://www.vpnbook.com/contact (personal use; provider describes weekly deletion of connection IP/time logs).
 
