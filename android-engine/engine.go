@@ -20,7 +20,7 @@ import (
 type Protector interface { Protect(fd int32) bool }
 type platform struct { fd int; protector Protector; interfaces []adapter.NetworkInterface; defaultInterface *control.Interface }
 type interfaceData struct {Name string;Index int;MTU int;Addresses []string}
-type Engine struct { instance *box.Box }
+type Engine struct { instance *box.Box; traffic *trafficCounter }
 func Start(config string, fd int32, protector Protector, interfaceJSON string, defaultName string) (*Engine,error) {
  ctx:=box.Context(context.Background(),include.InboundRegistry(),include.OutboundRegistry(),include.EndpointRegistry(),include.DNSTransportRegistry(),include.ServiceRegistry(),include.CertificateProviderRegistry())
  p:=&platform{fd:int(fd),protector:protector};var data []interfaceData
@@ -30,7 +30,8 @@ func Start(config string, fd int32, protector Protector, interfaceJSON string, d
  ctx=service.ContextWith[adapter.PlatformInterface](ctx,p)
  options,err:=json.UnmarshalExtendedContext[option.Options](ctx,[]byte(config));if err!=nil{return nil,err}
  instance,err:=box.New(box.Options{Context:ctx,Options:options});if err!=nil{return nil,err}
- if err=instance.Start();err!=nil{instance.Close();return nil,err};return &Engine{instance:instance},nil
+ counters:=&trafficCounter{};instance.Router().AppendTracker(counters)
+ if err=instance.Start();err!=nil{instance.Close();return nil,err};return &Engine{instance:instance,traffic:counters},nil
 }
 func(e *Engine) Close() error {if e.instance!=nil{err:=e.instance.Close();e.instance=nil;return err};return nil}
 func (s *platform) Initialize(networkManager adapter.NetworkManager) error {
