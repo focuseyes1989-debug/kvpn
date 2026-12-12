@@ -3,7 +3,7 @@ import com.wireguard.config.Config;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import org.json.*;
-/** A verified personal WARP profile can carry OpenVPN when its direct transport is blocked. */
+/** A verified personal WARP profile can carry community VPN transports when their direct route is blocked. */
 final class NativeWarpTransport {
  static void attach(JSONObject root,String text)throws Exception{
   Config config=Config.parse(new ByteArrayInputStream(ConfigTools.wireguardConfig(text).getBytes(StandardCharsets.UTF_8)));
@@ -14,6 +14,9 @@ final class NativeWarpTransport {
   byte[] reserved=ConfigTools.reserved(text);JSONArray bytes=new JSONArray();for(byte value:reserved==null?new byte[]{0,0,0}:reserved)bytes.put(value&255);
   JSONObject peer=new JSONObject().put("address",host).put("port",port).put("public_key",config.getPeers().get(0).getPublicKey().toBase64()).put("allowed_ips",new JSONArray().put("0.0.0.0/0").put("::/0")).put("persistent_keepalive_interval",25).put("reserved",bytes);
   JSONObject warp=new JSONObject().put("type","wireguard").put("tag","warp-transport").put("system",false).put("mtu",1280).put("address",addresses).put("private_key",config.getInterface().getKeyPair().getPrivateKey().toBase64()).put("peers",new JSONArray().put(peer));
-  root.getJSONArray("endpoints").getJSONObject(0).put("detour","warp-transport");root.getJSONArray("endpoints").put(warp);
+  JSONArray endpoints=root.optJSONArray("endpoints");if(endpoints==null){endpoints=new JSONArray();root.put("endpoints",endpoints);}
+  JSONObject target=null;JSONArray outbounds=root.optJSONArray("outbounds");if(outbounds!=null)for(int i=0;i<outbounds.length();i++){JSONObject outbound=outbounds.getJSONObject(i);if("free-vpn".equals(outbound.optString("tag"))&&"shadowsocks".equals(outbound.optString("type")))target=outbound;}
+  if(target==null&&endpoints.length()>0)target=endpoints.getJSONObject(0);if(target==null)throw new IOException("No community transport to chain.");
+  target.put("detour","warp-transport");endpoints.put(warp);
  }
 }

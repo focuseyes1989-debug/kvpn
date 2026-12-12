@@ -11,9 +11,9 @@ go install github.com/sagernet/gomobile/cmd/gomobile@v0.1.12
 gomobile init
 go mod tidy
 go get github.com/sagernet/gomobile/bind@v0.1.12
-gomobile bind -target=android -androidapi=26 -javapkg=com.kvpn -libname=kvpnengine -tags=with_gvisor,with_openvpn,with_wireguard -trimpath -ldflags="-s -w" -o kvpnengine.aar .
+gomobile bind -target=android -androidapi=26 -javapkg=com.kvpn -libname=kvpnengine -tags=with_gvisor,with_openvpn,with_wireguard,with_utls -trimpath -ldflags="-s -w" -o kvpnengine.aar .
 ```
 
-Copy kvpnengine.aar to app/libs/ before building the Android APK. The Android VPN engine GitHub Actions workflow reproduces this build and supplies the AAR, SHA-256 and resolved module checksums. All four Android ABIs are built. Unrelated proxy protocols are not enabled by additional build tags.
+Copy kvpnengine.aar to app/libs/ before building the Android APK. The Android VPN engine GitHub Actions workflow reproduces this build and supplies the AAR, SHA-256 and resolved module checksums. All four Android ABIs are built. The with_utls build tag enables the REALITY client TLS implementation used by imported VLESS profiles. VLESS and Shadowsocks outbound registries are included by upstream defaults.
 
 The checked-in artifact.properties records the trusted CI build SHA-256. build-apk.ps1 verifies the local AAR against this pin. Rebuilding with a different NDK/toolchain may produce a different binary; review and update the pin after verifying your own source build. The final app APK uses compressed/extracted JNI libraries to stay below older clients' update size limit.

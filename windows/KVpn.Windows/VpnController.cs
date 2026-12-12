@@ -16,8 +16,9 @@ public sealed class VpnController:IDisposable {
     private CancellationTokenSource? cancellation;
     private readonly SemaphoreSlim gate=new(1,1);
     private int generation;
+    public string Mode=>!Preferences.FreeVpn?"warp":Preferences.ProxyMode is "shadowsocks" or "vless" or "vless-public"?Preferences.ProxyMode:"openvpn";
     public bool Busy=>Status==State.Connecting;
-    private void Notify(){try{Directory.CreateDirectory(ProfileVault.DirectoryPath);File.WriteAllText(Path.Combine(ProfileVault.DirectoryPath,"connection-status.json"),JsonSerializer.Serialize(new{at=DateTimeOffset.UtcNow,state=Status.ToString(),mode=Preferences.FreeVpn?"free-vpn":"warp",country=Preferences.FreeVpn?(Preferences.FreeAuto?"AUTO":Preferences.FreeCountry):null,reason=engine.FailureCode,engineAlive=engine.Alive}));}catch(IOException){}catch(UnauthorizedAccessException){}Changed?.Invoke();}
+    private void Notify(){try{Directory.CreateDirectory(ProfileVault.DirectoryPath);File.WriteAllText(Path.Combine(ProfileVault.DirectoryPath,"connection-status.json"),JsonSerializer.Serialize(new{at=DateTimeOffset.UtcNow,state=Status.ToString(),mode=Mode=="openvpn"?"free-vpn":Mode,country=Mode=="vless-public"?Preferences.ProxyCountry:Mode=="openvpn"?(Preferences.FreeAuto?"AUTO":Preferences.FreeCountry):null,reason=engine.FailureCode,engineAlive=engine.Alive}));}catch(IOException){}catch(UnauthorizedAccessException){}Changed?.Invoke();}
     private void Stage(string message){Message=message;Notify();}
     private static IEnumerable<string> Routes(string? first)=>new[]{first,"188.114.99.1:500","188.114.98.1:500","188.114.98.205:4500","162.159.192.1:500","162.159.193.1:500","162.159.195.1:500","188.114.97.1:500"}.Where(x=>!string.IsNullOrEmpty(x)).Select(x=>x!).Distinct();
     private async Task<Profile?> TryProfile(Profile profile,bool tun,CancellationToken token){
@@ -35,6 +36,7 @@ public sealed class VpnController:IDisposable {
         int run=Interlocked.Increment(ref generation);cancellation=new();var token=cancellation.Token;Status=State.Connecting;Location="";Notify();
         await gate.WaitAsync();
         try{
+            if(Mode is "shadowsocks" or "vless" or "vless-public"){await ConnectProxy(run,token);return;}
             if(Preferences.FreeVpn){await ConnectFree(run,token);return;}
             string slot=Preferences.Imported?"imported":"personal";Profile? original=null;
             if(vault.Exists(slot)){try{original=vault.Load(slot);}catch when(!Preferences.Imported){}}
@@ -67,7 +69,31 @@ public sealed class VpnController:IDisposable {
     }
     public bool CheckAlive(){if(Status==State.Connected&&!engine.Alive){Status=State.Error;Message="The VPN engine stopped. Reconnect to restore protection.";Location="";Notify();return false;}return true;}
     public async Task Disconnect(){Interlocked.Increment(ref generation);cancellation?.Cancel();await gate.WaitAsync();try{engine.Stop();Status=State.Idle;Message=Preferences.FreeVpn?"Choose a country and connect with Free VPN.":"One tap to connect with free WARP.";Location="";Notify();}finally{gate.Release();}}
-    public void SelectMode(bool free,string country,bool automatic=false){if(Busy||Status==State.Connected)throw new IOException("Disconnect before changing networks.");Preferences.FreeVpn=free;Preferences.FreeCountry=country;Preferences.FreeAuto=automatic;Message=free?"Choose a country and connect with Free VPN.":"One tap to connect with free WARP.";Preferences.Save();Notify();}
+    public void SelectMode(bool free,string country,bool automatic=false){if(Busy||Status==State.Connected)throw new IOException("Disconnect before changing networks.");Preferences.FreeVpn=free;Preferences.ProxyMode="";Preferences.FreeCountry=country;Preferences.FreeAuto=automatic;Message=free?"Choose a country and connect with Free VPN.":"One tap to connect with free WARP.";Preferences.Save();Notify();}
+    public void SelectNetwork(string mode,string country="AUTO",bool automatic=false){
+        if(Busy||Status==State.Connected)throw new IOException("Disconnect before changing networks.");if(mode is not ("warp" or "openvpn" or "shadowsocks" or "vless" or "vless-public"))throw new IOException("Invalid mode.");
+        if(mode=="openvpn"){SelectMode(true,country=="AUTO"?Preferences.FreeCountry:country,automatic);return;}Preferences.FreeVpn=mode!="warp";Preferences.ProxyMode=mode=="warp"?"":mode;if(mode=="shadowsocks")Preferences.OutlineServer=country;if(mode=="vless-public")Preferences.ProxyCountry=country;Preferences.Save();Message="Ready to connect · "+mode;Notify();
+    }
+    public void ImportProxy(string text){if(Busy||Status==State.Connected)throw new IOException("Disconnect first.");var profile=ProxyProfile.Parse(text.Trim());if(profile.Kind!="vless")throw new IOException("Import a VLESS + REALITY key.");ProxySecrets.Save("vless-import",profile.Original);Preferences.VlessTerms=false;SelectNetwork("vless");}
+    private async Task<bool> VerifyProxy(ProxyProfile profile,int run,string label,Profile? transport,CancellationToken token){
+        token.ThrowIfCancellationRequested();Endpoint=label;Stage("Connecting · "+label+(transport==null?"":" · WARP transport")+"…");
+        try{string ip=await profile.Resolve(token);await engine.StartConfig(port=>profile.Config(port,true,ip,transport),token);using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);deadline.CancelAfter(TimeSpan.FromSeconds(20));
+            while(!deadline.IsCancellationRequested){try{using var client=engine.Client();string trace=await client.GetStringAsync("https://1.1.1.1/cdn-cgi/trace",deadline.Token);string? exit=trace.Split('\n').FirstOrDefault(x=>x.StartsWith("ip="))?[3..].Trim();if(!GateServer.IsPublicIp(exit??""))throw new IOException("No verified exit.");using var system=engine.Client(false);string systemTrace=await system.GetStringAsync("https://1.1.1.1/cdn-cgi/trace",deadline.Token);if(!systemTrace.Split('\n').Any(x=>x.Trim()=="ip="+exit))throw new IOException("System tunnel did not verify.");await system.GetStringAsync("https://example.com",deadline.Token);token.ThrowIfCancellationRequested();Status=State.Connected;ConnectedAt=DateTimeOffset.UtcNow;Message=label+" connected"+(transport==null?".":" via WARP transport.");Location="VPN IP · "+exit;if(Mode=="shadowsocks"){Preferences.OutlinePreferWarp=transport!=null;Preferences.Save();_=RefreshOutline(run,token);}Notify();_=Locate(run,token);return true;}catch(HttpRequestException){await Task.Delay(1000,deadline.Token);}}
+        }catch(OperationCanceledException)when(token.IsCancellationRequested){throw;}catch(Exception error)when(error is IOException or HttpRequestException or OperationCanceledException or System.Net.Sockets.SocketException){}
+        bool denied=engine.NetworkAccessDenied;engine.Stop();if(denied)throw new IOException("Windows denied the VPN engine network operation. Retry using the administrator launch.");return false;
+    }
+    private async Task RefreshOutline(int run,CancellationToken token){try{if(run==generation&&Status==State.Connected)await ProxyDirectory.Outline(true,token);}catch{}}
+    private async Task ConnectProxy(int run,CancellationToken token){
+        if(Mode=="vless"){if(!Preferences.VlessTerms)throw new IOException("Review the imported server notice first.");if(await VerifyProxy(ProxyProfile.Parse(ProxySecrets.Load("vless-import")),run,"VLESS + REALITY",null,token))return;}
+        else if(Mode=="shadowsocks"){
+            if(!Preferences.OutlineTerms)throw new IOException("Review the VPNBook notice first.");Profile? transport=null;if(Preferences.TermsAccepted&&vault.Exists("personal"))try{transport=vault.Load("personal");}catch{}
+            for(int phase=0;phase<(transport==null?1:2);phase++){bool chained=transport!=null&&(Preferences.OutlinePreferWarp?phase==0:phase==1);Stage("Refreshing VPNBook public keys…");var keys=await ProxyDirectory.Outline(phase>0,token);foreach(var profile in keys.Where(p=>Preferences.OutlineServer=="AUTO"||Preferences.OutlineServer==p.Host).Take(3)){if(await VerifyProxy(profile,run,"Shadowsocks · "+new RegionInfo(ProxyProfile.SsCountry(profile.Host)).EnglishName,chained?transport:null,token))return;}}
+        }else{
+            if(!Preferences.PublicVlessTerms)throw new IOException("Review the public server notice first.");var countries=Preferences.ProxyCountry=="AUTO"?new[]{"SG","JP","HK"}:new[]{Preferences.ProxyCountry};var tried=new HashSet<string>();int attempts=0;using var budget=CancellationTokenSource.CreateLinkedTokenSource(token);budget.CancelAfter(TimeSpan.FromMinutes(3));
+            try{for(int refresh=0;refresh<2&&attempts<6;refresh++)foreach(string country in countries){budget.Token.ThrowIfCancellationRequested();if(attempts>=6)break;Stage("Getting public REALITY keys · "+new RegionInfo(country).EnglishName+"…");List<ProxyProfile> keys;try{keys=await ProxyDirectory.Vless(country,refresh>0,budget.Token);}catch(IOException){continue;}int sampled=0;foreach(var profile in keys){if(sampled>=(Preferences.ProxyCountry=="AUTO"?1:3)||attempts>=6)break;if(!tried.Add(profile.Original))continue;sampled++;attempts++;if(await VerifyProxy(profile,run,"REALITY · "+new RegionInfo(country).EnglishName,null,budget.Token))return;}}}catch(OperationCanceledException)when(!token.IsCancellationRequested){}
+        }
+        throw new IOException("No verified proxy server responded. Refresh keys, choose another country or use WARP. Saved profiles were kept.");
+    }
     private async Task ConnectFree(int run,CancellationToken token){
         Stage("Refreshing community servers…");var directory=await GateDirectory.Load(token);
         Stage(Preferences.FreeAuto?"Auto · checking available countries…":"Checking country servers…");

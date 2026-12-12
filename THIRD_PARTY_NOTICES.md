@@ -1,5 +1,7 @@
 # Third-party notices
 
+Public REALITY mode fetches bounded country classifications and keys from https://github.com/Au1rxx/free-vpn-subscriptions at runtime. This independent directory does not operate the listed servers or guarantee their privacy, country accuracy or availability. Subscription content is parsed and validated as data, never executed.
+
 K VPN uses the WireGuard Android embeddable tunnel library, version 1.0.20260102.
 
 Copyright © 2017–2025 WireGuard LLC. The Java tunnel/config/crypto library is distributed under Apache License 2.0. Source and notices: https://git.zx2c4.com/wireguard-android/ and https://github.com/WireGuard/wireguard-android . The bundled wireguard-go native implementation is MIT licensed; the Go runtime and its standard library are BSD licensed. Native components and transitive libraries retain their respective copyright and license notices.
@@ -20,3 +22,9 @@ Cloudflare WARP and WireGuard are names of their respective owners. K VPN is an 
 
 
 Android Free VPN uses sing-box 1.14.8 (GPL-3.0-or-later), pinned to upstream commit b5576563db0e9cd475f2140d40c269e99dab0085, with a small GPL Android platform bridge under android-engine/. Source: https://github.com/SagerNet/sing-box/tree/v1.14.8 . The combined Android application is distributed under GPL-3.0-or-later; see LICENSES/GPL-3.0.txt. Go runtime, gVisor and other engine dependencies retain their upstream licenses. Native engine build uses github.com/sagernet/gomobile v0.1.12. Corresponding bridge source, module manifest and build workflow are included in this repository. VPN Gate provides a public volunteer server directory, not a no-logs service: https://www.vpngate.net/en/about_abuse.aspx . Country flags are offline Unicode regional-indicator pairs rendered by Android.
+
+Android provider HTTP requests additionally use OkHttp 4.12.0 (Square), Okio 3.6.0 (Square) and Kotlin standard libraries (JetBrains), under Apache License 2.0. The full license is included in LICENSES/Apache-2.0.txt and the Android APK assets. TLS certificate/hostname validation remains enabled. These libraries do not supply VPN servers.
+
+VPNBook is an independent public Shadowsocks provider, not the Outline Foundation or Cloudflare. Its public directory is fetched at runtime and keys are not included in the application distribution. Service terms and availability belong to VPNBook: https://www.vpnbook.com/freevpn/outline-vpn and https://www.vpnbook.com/contact .
+
+Android REALITY client support additionally enables the pinned engine's uTLS implementation (github.com/metacubex/utls v1.9.0-alpha.1). Upstream source and licensing: https://github.com/MetaCubeX/utls/tree/v1.9.0-alpha.1 . The resolved module checksums are included in android-engine/go.sum. Imported VLESS servers are supplied by users, not by K VPN.

@@ -13,4 +13,8 @@ public class NativeWarpTransportTest {
  @Test public void refusesBootstrapDnsLoops()throws Exception{
   try{NativeWarpTransport.attach(new JSONObject().put("endpoints",new JSONArray().put(new JSONObject())),ConfigTools.withEndpoint(profile(),"example.invalid:500"));fail();}catch(java.io.IOException expected){}
  }
+ @Test public void chainsShadowsocksButKeepsProviderAsFinalExit()throws Exception{
+  JSONObject root=new JSONObject().put("outbounds",new JSONArray().put(new JSONObject().put("type","shadowsocks").put("tag","free-vpn"))).put("route",new JSONObject().put("final","free-vpn")).put("dns",new JSONObject().put("servers",new JSONArray().put(new JSONObject().put("detour","free-vpn"))));
+  NativeWarpTransport.attach(root,ConfigTools.withEndpoint(profile(),"188.114.98.1:500"));assertEquals("warp-transport",root.getJSONArray("outbounds").getJSONObject(0).getString("detour"));assertEquals("free-vpn",root.getJSONObject("route").getString("final"));assertEquals("free-vpn",root.getJSONObject("dns").getJSONArray("servers").getJSONObject(0).getString("detour"));assertEquals("wireguard",root.getJSONArray("endpoints").getJSONObject(0).getString("type"));
+ }
 }

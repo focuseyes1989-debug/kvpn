@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <instrumentation android:name="android.test.InstrumentationTestRunner" android:targetPackage="com.kvpn.app" android:targetProcesses="${kvpnTestProcesses}" />
     <application>
         <uses-library android:name="android.test.runner" android:required="true" />
         <uses-library android:name="android.test.base" android:required="true" />

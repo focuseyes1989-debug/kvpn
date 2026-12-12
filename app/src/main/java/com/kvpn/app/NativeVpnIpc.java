@@ -12,7 +12,7 @@ final class NativeVpnIpc {
  }
  static String start(Context c){
   var p=c.getSharedPreferences("settings",0);String session=UUID.randomUUID().toString();
-  Intent i=new Intent(c,FreeVpnService.class).setAction(CONNECT).putExtra("session",session).putExtra("country",p.getString("free_country","JP")).putExtra("auto",p.getBoolean("free_auto",false)).putExtra("free_consent",p.getBoolean("free_terms_accepted",false)).putExtra("warp_consent",p.getBoolean("warp_terms_accepted",false)).putExtra("prefer_warp",p.getBoolean("free_prefer_warp",false));
+  Intent i=new Intent(c,FreeVpnService.class).setAction(CONNECT).putExtra("session",session).putExtra("country",p.getString("free_country","JP")).putExtra("auto",p.getBoolean("free_auto",false)).putExtra("vless",p.getBoolean("vless_mode",false)).putExtra("vless_public",p.getBoolean("vless_public_mode",false)).putExtra("vless_country",p.getString("vless_country","AUTO")).putExtra("vless_consent",p.getBoolean(p.getBoolean("vless_public_mode",false)?"vless_public_terms":"vless_terms_accepted",false)).putExtra("outline",p.getBoolean("outline_mode",false)).putExtra("outline_prefer_warp",p.getBoolean("outline_prefer_warp",false)).putExtra("outline_consent",p.getBoolean("outline_terms_accepted",false)).putExtra("outline_server",p.getString("outline_server","AUTO")).putExtra("free_consent",p.getBoolean("free_terms_accepted",false)).putExtra("warp_consent",p.getBoolean("warp_terms_accepted",false)).putExtra("prefer_warp",p.getBoolean("free_prefer_warp",false));
   c.startForegroundService(i);return session;
  }
  static void stop(Context c,String session){c.startService(new Intent(c,FreeVpnService.class).setAction(TunnelService.STOP).putExtra("session",session));}

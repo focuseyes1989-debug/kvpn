@@ -22,14 +22,25 @@ public final class FreeVpnService extends VpnService {
  @Override public int onStartCommand(Intent intent,int flags,int id){
   if(intent!=null&&TunnelService.STOP.equals(intent.getAction())){String requested=intent.getStringExtra("session");if(requested==null||requested.isEmpty()||requested.equals(session))controller.disconnect();}
   else if(intent!=null&&NativeVpnIpc.CONNECT.equals(intent.getAction())){
-   if(!intent.getBooleanExtra("free_consent",false)){stopSelf();return START_NOT_STICKY;}
+   boolean vless=intent.getBooleanExtra("vless",false),outline=intent.getBooleanExtra("outline",false);if(!(vless?intent.getBooleanExtra("vless_consent",false):outline?intent.getBooleanExtra("outline_consent",false):intent.getBooleanExtra("free_consent",false))){stopSelf();return START_NOT_STICKY;}
    session=intent.getStringExtra("session");String country=intent.getStringExtra("country");if(country==null||!java.util.Arrays.asList(java.util.Locale.getISOCountries()).contains(country)){stopSelf();return START_NOT_STICKY;}
-   getSharedPreferences("free-settings",0).edit().putBoolean("free_vpn",true).putString("free_country",country).putBoolean("free_auto",intent.getBooleanExtra("auto",false)).putBoolean("free_terms_accepted",true).putBoolean("warp_terms_accepted",intent.getBooleanExtra("warp_consent",false)).putBoolean("free_prefer_warp",intent.getBooleanExtra("prefer_warp",false)).commit();
+   getSharedPreferences("free-settings",0).edit().putBoolean("free_vpn",true).putBoolean("vless_mode",vless).putBoolean("vless_public_mode",intent.getBooleanExtra("vless_public",false)).putString("vless_country",intent.getStringExtra("vless_country")==null?"AUTO":intent.getStringExtra("vless_country")).putBoolean("vless_public_terms",intent.getBooleanExtra("vless_public",false)&&intent.getBooleanExtra("vless_consent",false)).putBoolean("vless_terms_accepted",intent.getBooleanExtra("vless_consent",false)).putString("free_country",country).putBoolean("free_auto",intent.getBooleanExtra("auto",false)).putBoolean("outline_prefer_warp",intent.getBooleanExtra("outline_prefer_warp",false)).putBoolean("outline_mode",outline).putBoolean("outline_terms_accepted",intent.getBooleanExtra("outline_consent",false)).putString("outline_server",intent.getStringExtra("outline_server")==null?"AUTO":intent.getStringExtra("outline_server")).putBoolean("free_terms_accepted",intent.getBooleanExtra("free_consent",false)).putBoolean("warp_terms_accepted",intent.getBooleanExtra("warp_consent",false)).putBoolean("free_prefer_warp",intent.getBooleanExtra("prefer_warp",false)).commit();
    startForeground(8,notification());connectingWake.acquire(240000);controller.connect(this);
   }else{stopSelf();return START_NOT_STICKY;}
   handler.removeCallbacks(monitor);handler.postDelayed(monitor,500);return START_NOT_STICKY;
  }
  public synchronized void startEngine(GateDirectory.Server server,String warpTransport)throws Exception{
+  org.json.JSONObject config=new org.json.JSONObject(server.engineConfig());if(warpTransport!=null)NativeWarpTransport.attach(config,warpTransport);startConfig(config,server.name(),false);
+ }
+ public synchronized void startVlessEngine(VlessProfile profile)throws Exception{
+  String ip="";for(java.net.InetAddress address:java.net.InetAddress.getAllByName(profile.host))if(address instanceof java.net.Inet4Address&&GateDirectory.publicIp(address.getHostAddress())){ip=address.getHostAddress();break;}
+  if(ip.isEmpty())throw new java.io.IOException("Server address unavailable.");startConfig(new org.json.JSONObject(profile.engineConfig(ip)),profile.label(),true);
+ }
+ public synchronized void startOutlineEngine(OutlineServer server,String warpTransport)throws Exception{
+  String ip="";for(java.net.InetAddress address:java.net.InetAddress.getAllByName(server.host))if(address instanceof java.net.Inet4Address&&GateDirectory.publicIp(address.getHostAddress())){ip=address.getHostAddress();break;}
+  if(ip.isEmpty())throw new java.io.IOException("Provider address unavailable.");org.json.JSONObject config=new org.json.JSONObject(server.engineConfig(ip));if(warpTransport!=null)NativeWarpTransport.attach(config,warpTransport);startConfig(config,"Shadowsocks · "+server.label(),true);
+ }
+ private synchronized void startConfig(org.json.JSONObject config,String label,boolean secret)throws Exception{
   stopEngine();org.json.JSONArray interfaces=new org.json.JSONArray();String defaultName="";
   android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
   for(android.net.Network network:cm.getAllNetworks()){
@@ -41,9 +52,9 @@ public final class FreeVpnService extends VpnService {
    if(defaultName.isEmpty()||network.equals(cm.getActiveNetwork())){defaultName=name;underlying=network;}
   }
   if(defaultName.isEmpty())throw new java.io.IOException("No underlying internet network is available.");
-  tun=new Builder().setSession("K VPN · "+server.name()).setUnderlyingNetworks(new android.net.Network[]{underlying}).setMtu(1280).addAddress("172.29.91.1",30).addAddress("fdfe:dcba:9911::1",126).addRoute("0.0.0.0",0).addRoute("::",0).addDnsServer("1.1.1.1").establish();
+  tun=new Builder().setSession("K VPN · "+label).setUnderlyingNetworks(new android.net.Network[]{underlying}).setMtu(1280).addAddress("172.29.91.1",30).addAddress("fdfe:dcba:9911::1",126).addRoute("0.0.0.0",0).addRoute("::",0).addDnsServer("1.1.1.1").establish();
   if(tun==null)throw new java.io.IOException("Android VPN permission is required.");
-  try{org.json.JSONObject config=new org.json.JSONObject(server.engineConfig());if(warpTransport!=null)NativeWarpTransport.attach(config,warpTransport);if(BuildConfig.NATIVE_DIAGNOSTICS){java.io.File log=new java.io.File(getExternalFilesDir(null),"free-vpn-diagnostics.log");try(java.io.FileOutputStream clear=new java.io.FileOutputStream(log)){}config.getJSONObject("log").put("output",log.getAbsolutePath());}engine=Kvpnengine.start(config.toString(),tun.getFd(),fd->protect(fd),interfaces.toString(),defaultName);}catch(Exception|LinkageError e){if(BuildConfig.NATIVE_DIAGNOSTICS)android.util.Log.w("KVPN","Free engine startup: "+String.valueOf(e.getMessage()).replaceAll("[A-Za-z0-9+/]{32,}={0,2}","[redacted]").replaceAll("[\\r\\n]"," "));stopEngine();throw new java.io.IOException("Could not start the Free VPN engine.",e);}
+  try{if(BuildConfig.NATIVE_DIAGNOSTICS&&!secret){java.io.File log=new java.io.File(getExternalFilesDir(null),"free-vpn-diagnostics.log");try(java.io.FileOutputStream clear=new java.io.FileOutputStream(log)){}config.getJSONObject("log").put("output",log.getAbsolutePath());}engine=Kvpnengine.start(config.toString(),tun.getFd(),fd->protect(fd),interfaces.toString(),defaultName);}catch(Exception|LinkageError e){if(BuildConfig.NATIVE_DIAGNOSTICS&&!secret)android.util.Log.w("KVPN","Free engine startup: "+String.valueOf(e.getMessage()).replaceAll("[A-Za-z0-9+/]{32,}={0,2}","[redacted]").replaceAll("[\\r\\n]"," "));stopEngine();throw new java.io.IOException("Could not start the Free VPN engine.",e);}
  }
  public synchronized void stopEngine(){if(engine!=null){try{engine.close();}catch(Exception ignored){}engine=null;}if(tun!=null){try{tun.close();}catch(Exception ignored){}tun=null;}}
  @Override public void onRevoke(){controller.disconnect();super.onRevoke();}

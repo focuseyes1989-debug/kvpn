@@ -14,3 +14,5 @@ https://github.com/dotnet/runtime/blob/v10.0.0/THIRD-PARTY-NOTICES.TXT
 
 Country flag PNGs: Flagpedia / flagcdn.com, public-domain country flags. https://flagpedia.net/download/api
 VPN Gate directory: https://www.vpngate.net/ (volunteer service; connection logs retained).
+
+Windows public proxy directories are independent services: VPNBook (https://www.vpnbook.com/freevpn/outline-vpn ; https://www.vpnbook.com/contact) and Au1rxx public subscriptions (https://github.com/Au1rxx/free-vpn-subscriptions). Keys are fetched at runtime, never bundled. Operators control privacy, logging and availability. Remote subscription data is strictly parsed as data, not executed. sing-box's existing pinned binary provides Shadowsocks and VLESS/REALITY/uTLS; no new engine binary is introduced.

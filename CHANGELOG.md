@@ -1,5 +1,27 @@
 # Changelog
 
+## Windows 1.4.0 (2026-12-12)
+
+- Add automatic public REALITY country selection and masked private-key import, plus VPNBook Shadowsocks with optional personal WARP transport.
+- Encrypt proxy imports/cache separately with DPAPI and verify proxy/system HTTPS egress before Connected.
+- Replace network selection with compact animated protocol sections, vector icons, circular loading and color-coded TCP ms/signal samples; retain WARP, OpenVPN, themes, tray and updater.
+
+
+## Android 1.8.0 (2026-12-12)
+
+- Add automatic public REALITY country selection, availability-based Auto, bounded server retries and encrypted directory/key caching; retain private key import separately.
+
+- Add encrypted single-profile VLESS + REALITY TCP key import with optional Vision, isolated native uTLS support and VPN-bound HTTPS verification.
+- Keep WARP as one-tap selection; add inline collapsible Shadowsocks/OpenVPN sections, vector icons and animated chevrons without Show/Hide text.
+
+- Add free VPNBook Shadowsocks server selection alongside WARP and VPN Gate.
+- Refresh public keys over strict HTTPS, validate supported AEAD profiles and cache keys encrypted for at most 24 hours. No provider keys are bundled in source/APK.
+- Keep provider consent separate; verify HTTPS egress through the owned VPN network before Connected.
+- Carry Shadowsocks over a previously consented personal WARP profile when direct access fails; verify the final provider exit and refresh public keys while connected.
+- Reuse the isolated native process and retain all WARP/profile/settings storage.
+- Add colored TCP response samples/signal bars for public REALITY countries and Shadowsocks servers.
+- Fix latency-row tooltips consuming country-selection taps; name and ms areas both select immediately.
+
 ## Android 1.7.5 (2026-12-11)
 
 - Replace the network-picker loading bar with a centered circular spinner in theme-aware blue.

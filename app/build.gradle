@@ -13,9 +13,10 @@ android {
         buildConfigField 'boolean', 'NATIVE_DIAGNOSTICS', providers.gradleProperty('kvpnDiagnostics').getOrElse('false')
         minSdk 26
         targetSdk 35
-        versionCode providers.gradleProperty('kvpnVersionCode').map { it.toInteger() }.getOrElse(32)
-        versionName providers.gradleProperty('kvpnVersionName').getOrElse('1.7.5')
+        versionCode providers.gradleProperty('kvpnVersionCode').map { it.toInteger() }.getOrElse(33)
+        versionName providers.gradleProperty('kvpnVersionName').getOrElse('1.8.0')
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
+        manifestPlaceholders = [kvpnTestProcesses: providers.gradleProperty('kvpnNativeTest').isPresent() ? 'com.kvpn.app:free' : 'com.kvpn.app']
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -38,6 +39,7 @@ android {
 }
 dependencies {
     implementation files('libs/kvpnengine.aar')
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     implementation 'com.wireguard.android:tunnel:1.0.20260102'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
     testImplementation 'junit:junit:4.13.2'

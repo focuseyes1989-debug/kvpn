@@ -1,0 +1,12 @@
+package com.kvpn.app;
+import org.junit.Test;
+import static org.junit.Assert.*;
+import org.json.*;
+import java.io.IOException;
+public final class VlessProfileTest {
+ static final String KEY="vless://11111111-2222-4333-8444-555555555555@server.example:443?security=reality&type=tcp&encryption=none&sni=www.example.com&pbk=jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0&sid=0123456789abcdef&fp=chrome&flow=xtls-rprx-vision#Test";
+ @Test public void importsVisionWithoutExposingKeyInLabel()throws Exception{VlessProfile p=VlessProfile.parse(KEY);assertEquals("server.example",p.host);assertEquals(443,p.port);assertEquals(KEY,p.key);assertEquals("VLESS + REALITY",p.label());}
+ @Test public void rejectsUnsupportedAndAmbiguousKeys()throws Exception{for(String key:new String[]{KEY.replace("security=reality","security=tls"),KEY.replace("type=tcp","type=ws"),KEY.replace("#Test","&security=reality#Test"),KEY.replace("&sid=0123456789abcdef","&sid=a"),KEY.replace("fp=chrome","fp=unknown"),KEY.replace("server.example","127.0.0.1"),KEY.replace("11111111-2222-4333-8444-555555555555","not-a-uuid"),KEY.replace("&sid=","&insecure=1&sid="),KEY.replace("pbk=jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0","pbk=bad"),KEY.replace("&fp=chrome","&fp=chrome&fp=firefox")}){try{VlessProfile.parse(key);fail("Invalid key accepted");}catch(IOException expected){assertFalse(expected.getMessage().contains("11111111"));}}}
+ @Test public void configPinsRealityAndTunnelsDns()throws Exception{JSONObject c=new JSONObject(VlessProfile.parse(KEY).engineConfig("8.8.8.8"));JSONObject o=c.getJSONArray("outbounds").getJSONObject(0),tls=o.getJSONObject("tls");assertEquals("vless",o.getString("type"));assertEquals("xtls-rprx-vision",o.getString("flow"));assertTrue(tls.getJSONObject("reality").getBoolean("enabled"));assertTrue(tls.getJSONObject("utls").getBoolean("enabled"));assertFalse(tls.optBoolean("insecure"));assertEquals("free-vpn",c.getJSONObject("route").getString("final"));assertEquals("free-vpn",c.getJSONObject("dns").getJSONArray("servers").getJSONObject(0).getString("detour"));assertFalse(c.toString().contains("shadowsocks"));try{VlessProfile.parse(KEY).engineConfig("192.168.1.1");fail();}catch(IOException expected){}}
+ @Test public void acceptsEmptyShortIdAndOptionalVision()throws Exception{VlessProfile p=VlessProfile.parse(KEY.replace("sid=0123456789abcdef","sid=").replace("&flow=xtls-rprx-vision",""));assertEquals("",p.shortId);assertFalse(new JSONObject(p.engineConfig("8.8.8.8")).getJSONArray("outbounds").getJSONObject(0).has("flow"));}
+}

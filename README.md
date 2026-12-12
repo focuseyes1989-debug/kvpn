@@ -2,15 +2,15 @@
 
 Windows desktop app: **Windows 1.2.1**, Windows 10/11 x64. See [Windows build and usage](windows/README.md). The Android and Windows release channels are separate.
 
-Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.7.5**. Android 8.0/API 26 or newer.
+Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.8.0**. Android 8.0/API 26 or newer.
 
 Download the signed APK from [GitHub Releases](https://github.com/focuseyes1989-debug/kvpn/releases/latest).
 
-Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.7.5 fallback if the API is unavailable.
+Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.8.0 fallback if the API is unavailable.
 
 ## Ready-made use
 
-1. Install `dist/K-VPN-1.7.5.apk`.
+1. Install `dist/K-VPN-1.8.0.apk`.
 2. Tap **Connect** and accept the first-use Cloudflare terms explanation.
 3. Approve Android's VPN connection request. No `.conf` file is required.
 4. The app finds a working setup route, creates a separate WARP identity for this device over that temporary tunnel, stores it encrypted, switches to the personal identity and verifies WARP again.
@@ -136,3 +136,24 @@ Build the native AAR as documented in android-engine/README.md, copy it into app
 
 
 Android 1.7.5 and Windows 1.3.2 add Free VPN Auto selection, country TCP-response samples and immediate country selection with a single tap/click. Samples are not VPN throughput tests. Android also includes a compact two-column landscape screen and an icon-only header. WARP and existing profiles remain available.
+
+
+## Android free Shadowsocks provider (1.8.0)
+
+Choose network → Free Shadowsocks · VPNBook loads the provider’s current public server keys (Poland/Canada) and keeps an encrypted, separate cache. No provider key is bundled in the APK or source. Choose a provider server or Auto, then Connect and review the provider consent. If direct access to VPNBook is blocked, connect WARP and use Settings → Free Shadowsocks keys (refresh), disconnect WARP, then choose Shadowsocks. The ＋ action accepts a current public VPNBook ss:// key copied on another working network. Only the three explicitly supported VPNBook hostnames and supported AEAD ciphers are accepted; this is not general ssconf:// subscription import. Cache freshness is 15 minutes with a 24-hour offline fallback; keys may rotate or be revoked earlier. A previously consented personal WARP profile can carry Shadowsocks when direct connections fail; the verified final exit remains the Shadowsocks provider. Successful connections schedule a best-effort live key refresh through the tunnel. WARP and VPN Gate stay available. Provider: https://www.vpnbook.com/freevpn/outline-vpn ; terms/privacy: https://www.vpnbook.com/contact (personal use; provider describes weekly deletion of connection IP/time logs).
+
+## Android VLESS + REALITY import (1.8.0)
+
+Choose network → VLESS + REALITY → Import vless:// key. One imported profile is stored in a separate Android-Keystore-encrypted no-backup slot; importing replaces only that VLESS profile. An existing profile can be selected again using Use imported REALITY server. The first connection after each import shows an independent server-privacy notice. No provider or free server subscription is included.
+
+Supported: IPv4/public IPv4-resolving hostname endpoint, REALITY over TCP, UUID authentication, required SNI and X25519 public key, empty or up-to-eight-byte hexadecimal short ID, optional xtls-rprx-vision, chrome/firefox/safari/edge fingerprint. Unsupported query parameters/transports are rejected rather than silently downgraded; WebSocket, gRPC, XHTTP, subscriptions, IPv6 endpoints and alternative VLESS encryption are not included. The compatibility spx parameter is accepted but not used by sing-box. Server UUID/public-key material remains in encrypted storage and memory, not preferences, IPC or diagnostic files.
+
+The isolated native engine is built with with_utls. VLESS uses its imported server directly, with full-tunnel routing and HTTPS DNS through VLESS. Connected requires a VPN-bound HTTPS trace with a public exit IP; country lookup then follows the existing tunneled lookup. This import mode does not silently fall back to WARP or another provider. A working, authorized access key is required for an actual connection test.
+
+### Automatic public REALITY countries
+
+VLESS country rows and Shadowsocks server rows also show a live TCP response sample with signal bars: green ≤150 ms, orange 151–300 ms, red >300 ms or unreachable. These are current-connection TCP samples, not authenticated VPN connectivity, mobile signal strength or download speed. VLESS samples up to two compatible candidates per visible country and displays the lower response; unavailable keys show Not tested. Results refresh when the picker is reopened or the section is refreshed, and closing the list cancels pending work.
+
+The REALITY section also loads the fixed Au1rxx/free-vpn-subscriptions directory over verified HTTPS. Tap a country (flag/name), then Connect: the app downloads that country's feed and accepts only the strict TCP REALITY/Vision subset above. The country index covers all source protocols, so a listed country may have no compatible REALITY key at connection time. Auto tries SG, JP and HK in order; it is availability fallback, not a measured speed ranking. Connection attempts are bounded to six candidates and a three-minute retry budget (an in-flight directory request may finish after that budget). Failed manual-country candidates trigger one forced directory refresh before retrying remaining keys. Countries are directory classifications; the verified public exit may differ.
+
+Country and key caches are encrypted, fresh for 15 minutes and usable offline for at most 24 hours. Public candidates are separate from vless_import: public selection/refresh never overwrites the imported key. The ＋ action imports a private key; Use imported key returns to it. Public mode has a separate first-use privacy notice because operators/logging policies are unknown. No public credentials are bundled in the APK, logged, sent over IPC or committed. Source: https://github.com/Au1rxx/free-vpn-subscriptions .
