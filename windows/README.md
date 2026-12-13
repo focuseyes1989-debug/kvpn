@@ -15,6 +15,37 @@ Build with the .NET 10 SDK: `powershell -File windows/build-windows.ps1`. The sc
 Source: https://github.com/focuseyes1989-debug/kvpn/tree/main/windows
 
 
+## Faster WARP discovery (Windows 1.6.1)
+
+Automatic route discovery tries the saved endpoint's host on UDP port 500 first,
+then the other port-500 candidates. The exact saved endpoint and 4500/2408/1701
+fallbacks remain available. Successful endpoints are saved only after HTTPS WARP
+verification succeeds through the local proxy and, for system VPN connections,
+through the system tunnel.
+
+One linked cancellation deadline covers engine startup and both checks: six
+seconds per discovery attempt and twelve seconds per patient retry. Fast
+discovery stops launching routes after sixty seconds; patient retries use the
+remaining time in an eighty-four-second per-profile search window. Local
+timeouts advance to the next route, while user cancellation propagates and
+cleans up the owned engine. Windows network-access denials stop with an error
+instead of repeating every route. DNS-only, community VPN, Tor, profile
+registration and persistent keepalive behavior are unchanged.
+
+These budgets apply to each profile search, not the whole first-time setup or
+recovery flow; engine shutdown/OS cleanup can add time. Profile generation and
+recovery still use their existing limits and retain the previous profile until
+the replacement verifies. No connection-time guarantee is claimed.
+
+Validation: the signed-hash-pinned engine, Release build and 136 self-checks
+passed, including updater package extraction, route ordering/deduplication,
+IPv6 endpoint preservation, shared proxy/system deadline expiry and user
+cancellation. Live testing on 2026-12-13 verified the saved personal profile on
+`188.114.99.1:500`: controller Connecting-to-Connected time was 0.937 seconds,
+excluding the administrator approval prompt. The KVPN adapter was Up, a direct
+system HTTPS trace returned `warp=on`, and independent HTTPS returned HTTP 200.
+This is one measurement on the current network, not a connection-time guarantee.
+
 ## DNS-only mode (Windows 1.6.0)
 
 Choose network → **1.1.1.1 · DNS only** to encrypt system DNS queries using Cloudflare DNS over HTTPS. Ordinary traffic keeps its original route and public IP. WARP remains independently selectable. DNS-only does not replace WARP/VPN for blocked sites. Apps with their own DNS can bypass this setting. Disconnect before changing modes.

@@ -23,14 +23,25 @@ public sealed class VpnController:IDisposable {
     public bool Busy=>Status==State.Connecting;
     private void Notify(){try{Directory.CreateDirectory(ProfileVault.DirectoryPath);File.WriteAllText(Path.Combine(ProfileVault.DirectoryPath,"connection-status.json"),JsonSerializer.Serialize(new{at=DateTimeOffset.UtcNow,state=Status.ToString(),mode=Mode=="openvpn"?"free-vpn":Mode,country=Mode=="vless-public"?Preferences.ProxyCountry:Mode=="openvpn"?(Preferences.FreeAuto?"AUTO":Preferences.FreeCountry):null,reason=engine.FailureCode,engineAlive=engine.Alive}));}catch(IOException){}catch(UnauthorizedAccessException){}Changed?.Invoke();}
     private void Stage(string message){Message=message;Notify();}
-    private static IEnumerable<string> Routes(string? first)=>new[]{first,"188.114.99.1:500","188.114.98.1:500","188.114.98.205:4500","162.159.192.1:500","162.159.193.1:500","162.159.195.1:500","188.114.97.1:500"}.Where(x=>!string.IsNullOrEmpty(x)).Select(x=>x!).Distinct();
     private async Task<Profile?> TryProfile(Profile profile,bool tun,CancellationToken token){
-        foreach(string route in Routes(profile.Endpoint)){
-            token.ThrowIfCancellationRequested();Endpoint=route;Stage((tun?"Connecting":"Setup")+" · trying a WARP route…");
-            try{var candidate=profile with{Endpoint=route};await engine.Start(candidate,tun,token);if(await engine.Verify(token)&&(!tun||await engine.Verify(token,false)))return candidate;}
+        var elapsed=System.Diagnostics.Stopwatch.StartNew();int attempt=0;
+        for(int phase=0;phase<2;phase++)foreach(string route in phase==0?WarpRoutePolicy.Candidates(profile.Endpoint):WarpRoutePolicy.PatientCandidates(profile.Endpoint)){
+            TimeSpan remaining=(phase==0?WarpRoutePolicy.FastSearch:WarpRoutePolicy.Search)-elapsed.Elapsed;
+            if(remaining<=TimeSpan.Zero)break;
+            token.ThrowIfCancellationRequested();Endpoint=route;attempt++;Stage((tun?"Connecting":"Setup")+(phase==0?" · route ":" · slow-network retry ")+attempt);
+            try{
+                var candidate=profile with{Endpoint=route};
+                bool verified=await WarpRoutePolicy.Probe(async probe=>{
+                    await engine.Start(candidate,tun,probe);
+                    return await engine.Verify(probe)&&(!tun||await engine.Verify(probe,false));
+                },WarpRoutePolicy.Budget(remaining,phase==0?WarpRoutePolicy.FastProbe:WarpRoutePolicy.PatientProbe),token);
+                if(verified){token.ThrowIfCancellationRequested();return candidate;}
+            }
             catch(OperationCanceledException)when(token.IsCancellationRequested){throw;}
             catch(Exception error)when(error is IOException or HttpRequestException or System.Net.Sockets.SocketException){}
+            bool denied=engine.NetworkAccessDenied;
             StopEngines();
+            if(denied)throw new IOException("Windows denied the VPN engine network operation. Retry using the administrator launch.");
         }
         return null;
     }
