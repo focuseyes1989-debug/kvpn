@@ -1,12 +1,18 @@
 # K VPN
 
-Windows desktop app: **Windows 1.5.0**, Windows 10/11 x64. See [Windows build and usage](windows/README.md). The Android and Windows release channels are separate.
+Windows desktop app: **Windows 1.6.0**, Windows 10/11 x64. See [Windows build and usage](windows/README.md). The Android and Windows release channels are separate.
 
-Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.8.2**. Android 8.0/API 26 or newer.
+Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.9.0**. Android 8.0/API 26 or newer.
 
 Download the signed APK from [GitHub Releases](https://github.com/focuseyes1989-debug/kvpn/releases/latest).
 
-Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.8.2 fallback if the API is unavailable.
+Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.9.0 fallback if the API is unavailable.
+
+## DNS-only mode (Android 1.9.0 / Windows 1.6.0)
+
+Choose network → **1.1.1.1 · DNS only** encrypts system DNS queries over HTTPS while ordinary traffic keeps its original connection and IP. WARP remains a separate choice. DNS-only does not replace a VPN for IP/SNI-based blocks. Private DNS and applications with their own resolver can bypass system DNS.
+
+Android includes a matching globe/card UI and WARP connection/switching fixes using the isolated native engine. Existing profiles, automatic endpoint selection and verified profile recovery remain available. See [DNS-only implementation and validation](DNS-ONLY.md).
 
 ## Android Tor mode (1.8.2, experimental)
 
@@ -28,7 +34,7 @@ The upstream Java/native build pins are documented in
 
 ## Ready-made use
 
-1. Install `dist/K-VPN-1.8.2.apk`.
+1. Install `dist/K-VPN-1.9.0.apk`.
 2. Tap **Connect** and accept the first-use Cloudflare terms explanation.
 3. Approve Android's VPN connection request. No `.conf` file is required.
 4. The app finds a working setup route, creates a separate WARP identity for this device over that temporary tunnel, stores it encrypted, switches to the personal identity and verifies WARP again.

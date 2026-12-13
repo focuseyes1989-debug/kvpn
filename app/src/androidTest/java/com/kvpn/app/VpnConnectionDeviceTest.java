@@ -19,11 +19,11 @@ public final class VpnConnectionDeviceTest extends InstrumentationTestCase {
   Context c=getInstrumentation().getTargetContext();if(VpnService.prepare(c)!=null)fail("User must approve Android VPN permission first");
   var prefs=c.getSharedPreferences("settings",0);assertTrue("User terms consent required",prefs.getBoolean(free?"free_terms_accepted":"warp_terms_accepted",false));
   boolean previousTor=prefs.getBoolean("tor_mode",false),previous=prefs.getBoolean("free_vpn",false),previousAuto=prefs.getBoolean("free_auto",false),previousOutline=prefs.getBoolean("outline_mode",false),previousVless=prefs.getBoolean("vless_mode",false);String country=prefs.getString("free_country","JP");
-  prefs.edit().putBoolean("tor_mode",false).putBoolean("free_vpn",free).putBoolean("outline_mode",false).putBoolean("vless_mode",false).putBoolean("free_auto",automatic).putString("free_country","JP").commit();
+  prefs.edit().putBoolean("dns_only",false).putBoolean("tor_mode",false).putBoolean("free_vpn",free).putBoolean("outline_mode",false).putBoolean("vless_mode",false).putBoolean("free_auto",automatic).putString("free_country","JP").commit();
   getInstrumentation().runOnMainSync(()->c.startActivity(new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));Thread.sleep(1000);
   VpnController vpn=((KApplication)c.getApplicationContext()).controller();
   try{
-   getInstrumentation().runOnMainSync(()->{c.stopService(new Intent(c,free?TunnelService.class:FreeVpnService.class));if(free)vpn.connectRemoteFree();else c.startForegroundService(new Intent(c,TunnelService.class));});
+   getInstrumentation().runOnMainSync(()->{vpn.connectRemoteFree();});
    long until=android.os.SystemClock.elapsedRealtime()+(free?360000:240000);
    while(android.os.SystemClock.elapsedRealtime()<until){if(vpn.status==VpnController.Status.CONNECTED)break;if(vpn.status==VpnController.Status.ERROR)fail(vpn.message);android.os.Bundle result=new android.os.Bundle();result.putString("stream",vpn.status+" - "+vpn.message+"\n");getInstrumentation().sendStatus(0,result);Thread.sleep(3000);}
    assertEquals("Connection deadline: "+vpn.message,VpnController.Status.CONNECTED,vpn.status);
@@ -53,9 +53,9 @@ public final class VpnConnectionDeviceTest extends InstrumentationTestCase {
  public void testOutlineProvider()throws Exception{
   Context c=getInstrumentation().getTargetContext();assertNull("User VPN approval required",VpnService.prepare(c));var prefs=c.getSharedPreferences("settings",0);assertTrue("User must accept VPNBook provider consent first",prefs.getBoolean("outline_terms_accepted",false));
   boolean free=prefs.getBoolean("free_vpn",false),outline=prefs.getBoolean("outline_mode",false),vless=prefs.getBoolean("vless_mode",false),tor=prefs.getBoolean("tor_mode",false);String chosen=prefs.getString("outline_server","AUTO");
-  VpnController vpn=((KApplication)c.getApplicationContext()).controller();prefs.edit().putBoolean("tor_mode",false).putBoolean("free_vpn",true).putBoolean("outline_mode",true).putBoolean("vless_mode",false).putString("outline_server","AUTO").commit();
+  VpnController vpn=((KApplication)c.getApplicationContext()).controller();prefs.edit().putBoolean("dns_only",false).putBoolean("tor_mode",false).putBoolean("free_vpn",true).putBoolean("outline_mode",true).putBoolean("vless_mode",false).putString("outline_server","AUTO").commit();
   try{
-   getInstrumentation().runOnMainSync(()->{c.startActivity(new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));c.stopService(new Intent(c,TunnelService.class));vpn.connectRemoteFree();});
+   getInstrumentation().runOnMainSync(()->{c.startActivity(new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));vpn.connectRemoteFree();});
    long deadline=android.os.SystemClock.elapsedRealtime()+300000;while(android.os.SystemClock.elapsedRealtime()<deadline){if(vpn.status==VpnController.Status.CONNECTED)break;if(vpn.status==VpnController.Status.ERROR)fail(vpn.message);android.os.Bundle status=new android.os.Bundle();status.putString("stream",vpn.status+" - "+vpn.message+"\n");getInstrumentation().sendStatus(0,status);Thread.sleep(3000);}
    assertEquals(vpn.message,VpnController.Status.CONNECTED,vpn.status);Network tunnel=null;ConnectivityManager cm=(ConnectivityManager)c.getSystemService(Context.CONNECTIVITY_SERVICE);
    for(Network n:cm.getAllNetworks()){NetworkCapabilities caps=cm.getNetworkCapabilities(n);if(caps!=null&&caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)){tunnel=n;break;}}assertNotNull(tunnel);

@@ -36,16 +36,15 @@ public final class TunnelService extends Service {
         if (intent != null && STOP.equals(intent.getAction())) { controller.disconnect(); }
         else {
             startForeground(7, notification());connectingWake.acquire(240000);
-            // protect() is a UID-scoped public API and does not need an attached Service context.
-            // Keep this coordinator a plain Service so Android cannot revoke it as a second VPN.
-            controller.connect(new android.net.VpnService());
+            // Retain the old service entry point while delegating to the single native owner.
+            controller.connectRemoteFree();
         }
         handler.removeCallbacks(monitor); handler.postDelayed(monitor, 1000);
         return START_NOT_STICKY;
     }
     @Override public void onDestroy() {
         handler.removeCallbacks(monitor);if(connectingWake.isHeld())connectingWake.release();
-        if (!controller.freeMode() && controller.status != VpnController.Status.IDLE && controller.status != VpnController.Status.ERROR) controller.disconnect();
+        // The isolated native service owns the connection lifecycle.
         stopForeground(STOP_FOREGROUND_REMOVE); super.onDestroy();
     }
     @Override public IBinder onBind(Intent intent) { return null; }

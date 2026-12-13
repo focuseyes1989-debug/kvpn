@@ -25,6 +25,7 @@ public final class ProfileRepositoryDeviceTest extends InstrumentationTestCase {
     }
     @Override protected void tearDown()throws Exception {
         real.deleteSharedPreferences(prefix+"profiles");
+        real.deleteSharedPreferences(prefix+"warp-recovery");
         File[] files=directory.listFiles();if(files!=null)for(File file:files)assertTrue(file.delete());
         assertTrue(directory.delete());super.tearDown();
     }

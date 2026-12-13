@@ -10,10 +10,14 @@ import java.security.SecureRandom;
 public final class ProfileRepository {
     private final Context context;
     private final SharedPreferences preferences;
+    private final SharedPreferences recoveryPreferences;
     private final ProfileStore personal, imported;
     public ProfileRepository(Context context) {
         this.context=context.getApplicationContext();
         preferences=context.getSharedPreferences("profiles",Context.MODE_PRIVATE);
+        // Keep native recovery throttling separate from UI profile-selection writes.
+        recoveryPreferences=context.getSharedPreferences("warp-recovery",Context.MODE_PRIVATE);
+        if(!recoveryPreferences.contains("recovery_registration_at"))recoveryPreferences.edit().putLong("recovery_registration_at",preferences.getLong("recovery_registration_at",0)).commit();
         personal=new ProfileStore(context,"device");
         imported=new ProfileStore(context); // Retain imports from versions 1.0.x.
     }
@@ -43,11 +47,11 @@ public final class ProfileRepository {
         }
     }
     public boolean recoveryAllowed() {
-        long last=preferences.getLong("recovery_registration_at",0), now=System.currentTimeMillis();
+        long last=recoveryPreferences.getLong("recovery_registration_at",0), now=System.currentTimeMillis();
         return last==0 || now-last>=30*60*1000L;
     }
     public boolean beginRecoveryRegistration() {
-        return recoveryAllowed() && preferences.edit().putLong("recovery_registration_at",System.currentTimeMillis()).commit();
+        return recoveryAllowed() && recoveryPreferences.edit().putLong("recovery_registration_at",System.currentTimeMillis()).commit();
     }
     /** Update the selected slot. Editing an initial route must never promote a public bootstrap key. */
     public synchronized void save(String config)throws Exception {

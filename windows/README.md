@@ -15,6 +15,12 @@ Build with the .NET 10 SDK: `powershell -File windows/build-windows.ps1`. The sc
 Source: https://github.com/focuseyes1989-debug/kvpn/tree/main/windows
 
 
+## DNS-only mode (Windows 1.6.0)
+
+Choose network → **1.1.1.1 · DNS only** to encrypt system DNS queries using Cloudflare DNS over HTTPS. Ordinary traffic keeps its original route and public IP. WARP remains independently selectable. DNS-only does not replace WARP/VPN for blocked sites. Apps with their own DNS can bypass this setting. Disconnect before changing modes.
+
+A temporary TUN carries only synthetic DNS host routes; physical-adapter DNS settings are retained. Connected requires DNS and system resolution checks. Elevated live validation confirmed HTTPS connectivity, unchanged public IP and engine cleanup. See ../DNS-ONLY.md for details.
+
 ## In-app updates
 
 Use Settings > Check for updates, or the version button at the bottom. The app checks the stable Windows release channel (not Android), shows the available version and download size, and offers Download & install. A quiet daily check can show an update banner.

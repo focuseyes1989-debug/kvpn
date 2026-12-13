@@ -5,6 +5,12 @@ import java.nio.charset.StandardCharsets;
 import org.json.*;
 /** A verified personal WARP profile can carry community VPN transports when their direct route is blocked. */
 final class NativeWarpTransport {
+ static JSONObject tunnel(String profile)throws Exception{
+  String ep=ConfigTools.endpoint(profile);int colon=ep.lastIndexOf(':');String host=ep.substring(0,colon).replace("[","").replace("]","");
+  if(!host.matches("[0-9a-fA-F:.]+")){String ip="";for(java.net.InetAddress address:java.net.InetAddress.getAllByName(host))if(address instanceof java.net.Inet4Address){ip=address.getHostAddress();break;}if(ip.isEmpty())throw new IOException("WARP endpoint could not be resolved.");profile=ConfigTools.withEndpoint(profile,ip+ep.substring(colon));}
+  JSONObject root=new JSONObject(OutlineServer.tunnelConfig(new JSONObject().put("type","direct").put("tag","unused")));
+  root.put("endpoints",new JSONArray().put(endpoint(profile)));root.getJSONObject("route").put("final","warp-transport");root.getJSONObject("dns").getJSONArray("servers").getJSONObject(0).put("detour","warp-transport");return root;
+ }
  static void attach(JSONObject root,String text)throws Exception{
   JSONObject warp=endpoint(text);
   JSONArray endpoints=root.optJSONArray("endpoints");if(endpoints==null){endpoints=new JSONArray();root.put("endpoints",endpoints);}

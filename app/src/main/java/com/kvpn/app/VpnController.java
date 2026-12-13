@@ -2,8 +2,6 @@ package com.kvpn.app;
 
 import android.content.Context;
 import android.os.SystemClock;
-import com.wireguard.android.backend.*;
-import com.wireguard.config.Config;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -27,42 +25,33 @@ public final class VpnController {
     private final ExecutorService locationWorker = Executors.newSingleThreadExecutor();
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AtomicInteger generation = new AtomicInteger();
-    private GoBackend backend;
     private FreeVpnService freeService;
     public boolean freeMode(){return context.getSharedPreferences("settings",0).getBoolean("free_vpn",false);}
     public String freeCountry(){return context.getSharedPreferences("settings",0).getString("free_country","JP");}
     public boolean publicVlessMode(){return vlessMode()&&context.getSharedPreferences("settings",0).getBoolean("vless_public_mode",false);}
     public String vlessCountry(){return context.getSharedPreferences("settings",0).getString("vless_country","AUTO");}
-    public boolean torMode(){return freeMode()&&context.getSharedPreferences("settings",0).getBoolean("tor_mode",false);}
-    public boolean vlessMode(){return !torMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("vless_mode",false);}
-    public boolean outlineMode(){return !torMode()&&!vlessMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("outline_mode",false);}
+    public boolean dnsMode(){return freeMode()&&context.getSharedPreferences("settings",0).getBoolean("dns_only",false);}
+    public boolean torMode(){return !dnsMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("tor_mode",false);}
+    public boolean vlessMode(){return !dnsMode()&&!torMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("vless_mode",false);}
+    public boolean outlineMode(){return !dnsMode()&&!torMode()&&!vlessMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("outline_mode",false);}
     public boolean freeAuto(){return context.getSharedPreferences("settings",0).getBoolean("free_auto",false);}
-    public String freeCountryName(){return torMode()?"Tor":vlessMode()?"VLESS + REALITY":outlineMode()?"Shadowsocks":freeAuto()?"Auto":new Locale("",freeCountry()).getDisplayCountry(Locale.ENGLISH);}
-    private WarpRelay relay;
-    private final Tunnel tunnel = new Tunnel() {
-        public String getName() { return "KVPN"; }
-        public void onStateChange(State state) {
-            if (state == State.DOWN && status == Status.CONNECTED) {
-                status = Status.IDLE; message = "VPN disconnected"; connectedAt = 0;
-            }
-        }
-    };
+    public String freeCountryName(){return !freeMode()?"WARP":dnsMode()?"DNS only":torMode()?"Tor":vlessMode()?"VLESS + REALITY":outlineMode()?"Shadowsocks":freeAuto()?"Auto":new Locale("",freeCountry()).getDisplayCountry(Locale.ENGLISH);}
     public VpnController(Context context){this(context,false);}
     public VpnController(Context context,boolean nativeProcess){this.context=context.getApplicationContext();this.nativeProcess=nativeProcess;store=new ProfileRepository(context);}
-    public void connectRemoteFree(){if(busy()||status==Status.CONNECTED)return;status=Status.CONNECTING;message="Preparing Free VPN…";connectedAt=rx=tx=0;exitLocation=exitIp=verification="";remoteSeen=SystemClock.elapsedRealtime();remoteSession=NativeVpnIpc.start(context);}
-    void acceptNativeState(android.content.Intent i){if(nativeProcess||!freeMode())return;String session=i.getStringExtra("session");if(session==null||(!remoteSession.isEmpty()&&!remoteSession.equals(session)))return;remoteSession=session;remoteSeen=SystemClock.elapsedRealtime();try{status=Status.valueOf(i.getStringExtra("state"));}catch(Exception ignored){return;}message=i.getStringExtra("message");endpoint=i.getStringExtra("endpoint");exitLocation=i.getStringExtra("location");exitIp=i.getStringExtra("ip");verification=i.getStringExtra("verified");rx=Math.max(0,i.getLongExtra("rx",0));tx=Math.max(0,i.getLongExtra("tx",0));connectedAt=i.getLongExtra("connected",0);usingWarpTransport=i.getBooleanExtra("warp_transport",false);if(status==Status.CONNECTED&&torMode())context.getSharedPreferences("settings",0).edit().putBoolean("tor_prefer_warp",usingWarpTransport).apply();if(status==Status.CONNECTED&&!torMode()&&!vlessMode())context.getSharedPreferences("settings",0).edit().putBoolean(outlineMode()?"outline_prefer_warp":"free_prefer_warp",usingWarpTransport).apply();}
-    public void refreshRemote(){if(!nativeProcess&&freeMode()){remoteSeen=SystemClock.elapsedRealtime();NativeVpnIpc.request(context);}}
-    public void checkRemote(){if(!nativeProcess&&freeMode()&&(status==Status.CONNECTED||busy())&&remoteSeen>0&&SystemClock.elapsedRealtime()-remoteSeen>20000){status=Status.ERROR;message="Free VPN service is not responding. Tap Connect to retry.";connectedAt=0;}}
+    public void connectRemoteFree(){if(busy()||status==Status.CONNECTED)return;status=Status.CONNECTING;message=freeMode()?"Preparing Free VPN…":"Preparing WARP…";connectedAt=rx=tx=0;exitLocation=exitIp=verification="";remoteSeen=SystemClock.elapsedRealtime();remoteSession=NativeVpnIpc.start(context);}
+    void acceptNativeState(android.content.Intent i){if(nativeProcess)return;String session=i.getStringExtra("session");if(session==null||(!remoteSession.isEmpty()&&!remoteSession.equals(session)))return;remoteSession=session;remoteSeen=SystemClock.elapsedRealtime();try{status=Status.valueOf(i.getStringExtra("state"));}catch(Exception ignored){return;}message=i.getStringExtra("message");endpoint=i.getStringExtra("endpoint");exitLocation=i.getStringExtra("location");exitIp=i.getStringExtra("ip");verification=i.getStringExtra("verified");rx=Math.max(0,i.getLongExtra("rx",0));tx=Math.max(0,i.getLongExtra("tx",0));connectedAt=i.getLongExtra("connected",0);usingWarpTransport=i.getBooleanExtra("warp_transport",false);if(status==Status.CONNECTED&&torMode())context.getSharedPreferences("settings",0).edit().putBoolean("tor_prefer_warp",usingWarpTransport).apply();if(status==Status.CONNECTED&&freeMode()&&!dnsMode()&&!torMode()&&!vlessMode())context.getSharedPreferences("settings",0).edit().putBoolean(outlineMode()?"outline_prefer_warp":"free_prefer_warp",usingWarpTransport).apply();}
+    public void refreshRemote(){if(!nativeProcess){remoteSeen=SystemClock.elapsedRealtime();NativeVpnIpc.request(context);}}
+    public void checkRemote(){if(!nativeProcess&&(status==Status.CONNECTED||busy())&&remoteSeen>0&&SystemClock.elapsedRealtime()-remoteSeen>20000){status=Status.ERROR;message="Connection service is not responding. Tap Connect to retry.";connectedAt=0;}}
 
-    private GoBackend backend() { if (backend == null) backend = new GoBackend(context); return backend; }
     public boolean busy() { return status == Status.CONNECTING || status == Status.STOPPING; }
     public void connect(android.net.VpnService protector) {
+        if(!nativeProcess){connectRemoteFree();return;}
         if (busy() || status == Status.CONNECTED) return;
         int token = generation.incrementAndGet(); status = Status.CONNECTING; message = "Preparing your connection…";
         usingWarpTransport=false;rx = tx = connectedAt = 0; verification = ""; exitLocation = ""; exitIp = "";
         worker.execute(() -> {
             try {
-                if(nativeProcess){connectFree(protector,token);return;}
+                if(nativeProcess&&freeMode()){connectFree(protector,token);return;}
                 String original;
                 try { original=store.load(); }
                 catch(Exception unreadable) {
@@ -139,9 +128,20 @@ public final class VpnController {
             }
         });
     }
+    private void connectDns(int token)throws Exception {
+        endpoint="Cloudflare · DNS over HTTPS";message="Checking encrypted DNS…";
+        freeService.startDnsEngine();
+        long until=SystemClock.elapsedRealtime()+20000;
+        while(token==generation.get()&&SystemClock.elapsedRealtime()<until){
+            android.net.Network network=ownedFreeNetwork();
+            if(network!=null){try{if(DnsOnlyProbe.verify(network)){if(token!=generation.get()){down();return;}verification="Encrypted DNS verified";exitLocation="DNS only · your IP stays unchanged";exitIp="";connectedAt=SystemClock.elapsedRealtime();message="Encrypted DNS is active";status=Status.CONNECTED;return;}}catch(Exception ignored){}}
+            Thread.sleep(500);
+        }
+        if(token==generation.get())throw new IOException("Encrypted DNS could not be reached on this network. Try WARP; your profiles were kept.");
+    }
     private void connectFree(android.net.VpnService protector,int token)throws Exception {
         if(!(protector instanceof FreeVpnService))throw new IOException("Restart Free VPN from the app.");
-        freeService=(FreeVpnService)protector;if(torMode()){connectTor(token);return;}if(vlessMode()){connectVless(token);return;}if(outlineMode()){connectOutline(token);return;}message="Refreshing community servers…";
+        freeService=(FreeVpnService)protector;if(dnsMode()){connectDns(token);return;}if(torMode()){connectTor(token);return;}if(vlessMode()){connectVless(token);return;}if(outlineMode()){connectOutline(token);return;}message="Refreshing community servers…";
         List<GateDirectory.Server> directory=GateRepository.forConnection(context).servers;
         message=freeAuto()?"Auto · checking available countries…":"Checking country servers…";
         GateQuality.Result quality=GateQuality.scan(directory,freeAuto()?null:freeCountry(),(GateQuality.Protector)protector::protect,()->token!=generation.get());
@@ -196,7 +196,13 @@ public final class VpnController {
     }
     private android.net.Network ownedFreeNetwork(){
         android.net.ConnectivityManager cm=(android.net.ConnectivityManager)context.getSystemService(Context.CONNECTIVITY_SERVICE);
-        for(android.net.Network n:cm.getAllNetworks()){android.net.NetworkCapabilities caps=cm.getNetworkCapabilities(n);android.net.LinkProperties links=cm.getLinkProperties(n);if(caps==null||!caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)||links==null)continue;for(android.net.LinkAddress a:links.getLinkAddresses())if("172.29.91.1".equals(a.getAddress().getHostAddress()))return n;}return null;
+        android.net.Network newest=null,active=cm.getActiveNetwork();
+        for(android.net.Network n:cm.getAllNetworks()){
+            android.net.NetworkCapabilities caps=cm.getNetworkCapabilities(n);android.net.LinkProperties links=cm.getLinkProperties(n);if(caps==null||!caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)||links==null)continue;
+            boolean own=false,full=false;for(android.net.LinkAddress a:links.getLinkAddresses())if("172.29.91.1".equals(a.getAddress().getHostAddress()))own=true;for(android.net.RouteInfo route:links.getRoutes())if(route.isDefaultRoute())full=true;
+            if(!own||full==dnsMode())continue;
+            if(n.equals(active))return n;if(newest==null||n.getNetworkHandle()>newest.getNetworkHandle())newest=n;
+        }return newest;
     }
     private String torGet(android.net.Network network,String url)throws Exception{
         HttpsURLConnection c=(HttpsURLConnection)network.openConnection(new URL(url),Proxy.NO_PROXY);c.setConnectTimeout(8000);c.setReadTimeout(8000);c.setUseCaches(false);try(InputStream in=c.getInputStream()){if(c.getResponseCode()!=200)throw new IOException("Tor HTTPS check failed");return new String(Streams.read(in,32768),StandardCharsets.UTF_8);}finally{c.disconnect();}
@@ -302,22 +308,25 @@ public final class VpnController {
         ProvisioningException(){super("The setup route connected, but your device profile could not be created. Tap Connect to retry, or import your own configuration in Settings.");}
     }
     private void up(android.net.VpnService protector,String configText,String candidate)throws Exception {
-        byte[] reserved=ConfigTools.reserved(configText);
-        String transport=ConfigTools.wireguardConfig(configText);
-        if(reserved!=null){relay=new WarpRelay(protector::protect,candidate,reserved);transport=ConfigTools.withEndpoint(transport,relay.endpoint());android.util.Log.i("KVPN","WARP reserved-byte transport enabled");}
-        Config config=Config.parse(new ByteArrayInputStream(transport.getBytes(StandardCharsets.UTF_8)));
-        backend().setState(tunnel,Tunnel.State.UP,config);
+        if(!(protector instanceof FreeVpnService))throw new IOException("Restart WARP from the app.");
+        freeService=(FreeVpnService)protector;freeService.startWarpEngine(configText);
+        // Android publishes the VPN before its route/socket policy has settled.
+        // Do not start the HTTPS probe against the interface being replaced.
+        Thread.sleep(1500);
     }
     private String verify(int token) throws Exception {
+        long readyUntil=SystemClock.elapsedRealtime()+4000;
+        while(token==generation.get()&&ownedFreeNetwork()==null&&SystemClock.elapsedRealtime()<readyUntil)Thread.sleep(100);
         for (int retry = 0; retry < 2 && token == generation.get(); retry++) {
             // The certificate covers 1.1.1.1. An IP URL avoids negative DNS caches poisoning later route attempts.
-            HttpsURLConnection connection = (HttpsURLConnection)new URL("https://1.1.1.1/cdn-cgi/trace").openConnection(Proxy.NO_PROXY);
-            connection.setConnectTimeout(4500); connection.setReadTimeout(4500); connection.setUseCaches(false);
-            connection.setRequestProperty("Connection","close");
+            android.net.Network network=ownedFreeNetwork();if(network==null){Thread.sleep(500);continue;}
+            HttpsURLConnection connection = (HttpsURLConnection)network.openConnection(new URL("https://1.1.1.1/cdn-cgi/trace"),Proxy.NO_PROXY);
+            connection.setConnectTimeout(6000); connection.setReadTimeout(6000); connection.setUseCaches(false);
             try (InputStream in = connection.getInputStream()) {
                 String trace = new String(Streams.read(in, 8192), StandardCharsets.UTF_8);
+                android.util.Log.i("KVPN","WARP trace checked: "+(trace.contains("warp=on")||trace.contains("warp=plus")?"verified":"not WARP"));
                 if (trace.contains("warp=on") || trace.contains("warp=plus")) return trace;
-            } catch (IOException ignored) { }
+            } catch (IOException error) { android.util.Log.i("KVPN","WARP trace request: "+error.getClass().getSimpleName()); }
             finally { connection.disconnect(); }
         }
         return "";
@@ -331,11 +340,7 @@ public final class VpnController {
                 if (token != generation.get() || status != Status.CONNECTED) return;
                 // Unprotected request follows the VPN; never use the WireGuard endpoint's location.
                 android.net.ConnectivityManager connectivity = (android.net.ConnectivityManager)context.getSystemService(Context.CONNECTIVITY_SERVICE);
-                android.net.Network vpnNetwork = null;
-                for (android.net.Network network : connectivity.getAllNetworks()) {
-                    android.net.NetworkCapabilities caps = connectivity.getNetworkCapabilities(network);
-                    if (caps != null && caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) {if(freeMode()){android.net.LinkProperties links=connectivity.getLinkProperties(network);boolean ours=false;if(links!=null)for(android.net.LinkAddress address:links.getLinkAddresses())if("172.29.91.1".equals(address.getAddress().getHostAddress()))ours=true;if(!ours)continue;}vpnNetwork=network; break; }
-                }
+                android.net.Network vpnNetwork = ownedFreeNetwork();
                 if (vpnNetwork == null) throw new IOException("VPN network unavailable");
                 connection = (HttpsURLConnection)vpnNetwork.openConnection(new URL("https://ipwho.is/?fields=success,ip,country_code"),Proxy.NO_PROXY);
                 connection.setConnectTimeout(5000); connection.setReadTimeout(5000); connection.setUseCaches(false);
@@ -354,27 +359,18 @@ public final class VpnController {
         });
     }
     public void disconnect() {
-        if(!nativeProcess&&freeMode()){status=Status.STOPPING;message="Disconnecting…";remoteSeen=SystemClock.elapsedRealtime();NativeVpnIpc.stop(context,remoteSession);return;}
+        if(status==Status.IDLE||status==Status.STOPPING)return;
+        if(!nativeProcess){status=Status.STOPPING;message="Disconnecting…";remoteSeen=SystemClock.elapsedRealtime();NativeVpnIpc.stop(context,remoteSession);return;}
         generation.incrementAndGet(); status = Status.STOPPING; message = "Disconnecting…";
         worker.execute(() -> { down(); connectedAt = 0; verification = ""; status = Status.IDLE; message = "Ready when you are"; });
     }
     private void down() {
         usingWarpTransport=false;
         if(freeService!=null){freeService.stopEngine();freeService=null;}
-        try { if (backend != null) backend.setState(tunnel, Tunnel.State.DOWN, null); } catch (Exception ignored) { }
-        if(relay!=null){android.util.Log.i("KVPN","WARP transport packets sent="+relay.sentPackets()+" received="+relay.receivedPackets());relay.close();relay=null;}
     }
-    private volatile boolean polling;
-    public void updateStatistics() {
-        if (status != Status.CONNECTED || polling || freeMode() || nativeProcess) return;
-        polling = true;
-        worker.execute(() -> {
-            try {
-                if (backend().getState(tunnel) != Tunnel.State.UP) { status = Status.IDLE; connectedAt = 0; return; }
-                Statistics stats = backend().getStatistics(tunnel); rx = stats.totalRx(); tx = stats.totalTx();
-            } catch(Exception ignored) { } finally { polling = false; }
-        });
-    }
+    boolean ownsNativeService(FreeVpnService service){return freeService==service;}
+    /** The native foreground service publishes counters for every network mode. */
+    public void updateStatistics(){}
     public static String safeError(Exception error) {
         if (error instanceof java.net.UnknownHostException) return "Cannot reach WARP. Check your internet connection or import a profile.";
         if (error instanceof java.net.SocketTimeoutException) return "WARP request timed out. Try another network or import a profile.";

@@ -23,6 +23,7 @@ public sealed class ProtocolNetworkDialog:Window {
 """);
         var root=new DockPanel{Margin=new Thickness(14)};var title=new TextBlock{Text="Choose network",FontSize=17,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,12)};DockPanel.SetDock(title,Dock.Top);root.Children.Add(title);root.Children.Add(new ScrollViewer{Content=sections,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});Content=root;
         var warp=Header("WARP · Automatic location","cloud",out _);warp.Click+=(_,_)=>Choose("warp");sections.Children.Add(warp);
+        var dns=Header("1.1.1.1 · DNS only","cloud",out _);dns.Click+=(_,_)=>Choose("dns");sections.Children.Add(dns);
         var tor=Header("Tor · Automatic circuit","tor",out _);tor.Click+=(_,_)=>Choose("tor");sections.Children.Add(tor);
         Section("VLESS + REALITY","lock",LoadVless);Section("Shadowsocks","plane",LoadOutline);Section("OpenVPN","lock",LoadGate);
         Closed+=(_,_)=>cancellation.Cancel();
