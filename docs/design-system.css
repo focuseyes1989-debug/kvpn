@@ -15,7 +15,7 @@
  --soft-shadow:0 5px 22px #00000014;
 }
 html {scroll-padding-top:130px; -webkit-text-size-adjust:100%;}
-body.site-page {font-family:Inter,"Segoe UI","Myanmar Text",system-ui,sans-serif; background:var(--bg); color:var(--text); font-size:14px; line-height:1.55;}
+body.site-page {font-family:"Noto Sans Myanmar","Myanmar Text",sans-serif; background:var(--bg); color:var(--text); font-size:14px; line-height:1.55;}
 .site-page a {text-decoration:none;}
 .site-page :focus-visible {outline:3px solid var(--accent); outline-offset:3px;}
 .site-page header {background:var(--surface); border-bottom:1px solid var(--line); box-shadow:none;}
@@ -156,3 +156,6 @@ body.site-page {font-family:Inter,"Segoe UI","Myanmar Text",system-ui,sans-serif
  .download-page .download-card>p {min-height:0;}
 }
 @media(prefers-reduced-motion:reduce) {.site-page *, .site-page *:before, .site-page *:after {scroll-behavior:auto; transition:none;}}
+
+/* Use one typeface for Burmese, English, navigation and form controls. */
+.site-page header .header-inner, .site-page button, .site-page input, .site-page select, .site-page textarea {font-family:"Noto Sans Myanmar","Myanmar Text",sans-serif;}
