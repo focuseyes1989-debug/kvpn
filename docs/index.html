@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1018">
+  <meta name="theme-color" content="#f4f6fb">
   <meta name="description" content="K VPN Android နဲ့ Windows app ကို အခမဲ့ download လုပ်ပါ။ Built-in Free WARP နဲ့ configuration file ရွေးစရာမလိုဘဲ စတင်အသုံးပြုနိုင်ပါတယ်။">
   <meta property="og:title" content="K VPN — One tap. Free WARP.">
   <meta property="og:description" content="Ready-to-use Free WARP for Android and Windows. Download and connect.">
@@ -11,16 +11,24 @@
   <meta property="og:url" content="https://focuseyes1989-debug.github.io/kvpn/">
   <link rel="canonical" href="https://focuseyes1989-debug.github.io/kvpn/">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <script src="./theme.js?v=1"></script>
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./design-system.css?v=1">
+  <link rel="stylesheet" href="./vpn-theme.css?v=1">
   <script src="./site.js" defer></script>
   <title>K VPN — Android &amp; Windows Download</title>
 </head>
-<body>
+<body class="site-page vpn-page">
   <a class="skip" href="#main">အဓိကအကြောင်းအရာသို့</a>
   <div class="site-wrap">
     <header class="header">
-      <a class="brand" href="./" aria-label="K VPN home"><img src="./icon.svg" width="44" height="44" alt=""><span lang="en">K VPN</span></a>
-      <a class="nav-link" href="https://github.com/focuseyes1989-debug/kvpn">GitHub <span class="small-tag">OPEN SOURCE</span></a>
+      <div class="header-inner">
+        <a class="brand" href="./" aria-label="K VPN home"><img src="./icon.svg" width="34" height="34" alt=""><strong>K VPN</strong></a>
+        <nav aria-label="Main navigation">
+          <a href="/">Home</a><a href="/live/#watch-view">Watch live</a><a href="/live/#myanmar-tv">Myanmar TV</a><a href="/kvpn/" aria-current="page">VPN</a><a href="/kay-live-sport/">Download apps</a>
+          <button id="theme" class="theme-toggle" type="button" hidden aria-label="Switch to dark theme" title="Switch to dark theme"><svg class="theme-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><svg class="theme-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.9 13.4A9 9 0 0 1 10.6 3.1 9 9 0 1 0 20.9 13.4Z"/></svg></button>
+        </nav>
+      </div>
     </header>
 
     <main id="main">

@@ -1,0 +1,67 @@
+/* K VPN adaptations of the shared KAY website design. */
+.vpn-page {--card:var(--surface);}
+.vpn-page .site-wrap {max-width:none; padding:0;}
+.vpn-page header.header {height:auto; display:block; position:sticky; top:0; z-index:10;}
+.vpn-page .brand {letter-spacing:.02em;}
+.vpn-page main .hero {min-height:0; padding:28px; margin-bottom:20px;}
+.vpn-page h1 span {color:var(--accent);}
+.vpn-page .download {min-height:44px; border-radius:9px; padding:12px 18px; background:var(--watch-bg); color:#fff; font-size:13px; transform:none;}
+.vpn-page .download:hover {background:var(--watch-bg); filter:brightness(1.1); transform:none;}
+.vpn-page .windows-download {background:var(--selected); color:var(--accent); border:1px solid var(--line); margin-top:0;}
+.vpn-page .windows-download:hover {background:var(--selected);}
+.vpn-page .download-meta {font-size:11px; margin:9px 0 0; gap:7px;}
+.vpn-page .download-group {margin:16px 0 0;}
+.vpn-page .windows-help {font-size:11px; line-height:1.9; max-width:440px; margin:6px 0 0;}
+.vpn-page .benefits {font-size:10px; gap:7px 12px; margin-top:18px; color:var(--muted);}
+.vpn-page .benefits span {padding:4px 7px; background:var(--control); border:1px solid var(--line); border-radius:6px;}
+.vpn-page .benefits span:before {color:var(--accent); margin-right:5px;}
+.vpn-page .preview-wrap {padding:18px 0; border-radius:13px; background:radial-gradient(ellipse at 30% 10%,#396dde,#182d59 75%); overflow:hidden;}
+.vpn-page .preview-wrap:before, .vpn-page .orbit {display:none;}
+.vpn-page .phone {width:230px; height:440px; transform:none; padding:30px 14px 18px; border-radius:28px; background:linear-gradient(145deg,#18263d,#0d1422); border-color:#456087; box-shadow:0 12px 36px #08142b55; color:#eaf0fa;}
+.vpn-page .notch {width:72px; height:16px; left:78px; top:6px;}
+.vpn-page .phone-header {font-size:13px;}
+.vpn-page .phone-header img {width:26px; height:26px; border-radius:7px;}
+.vpn-page .phone-pill {margin:20px auto 12px; padding:6px 10px; background:#213c5b; color:#91b1ff;}
+.vpn-page .phone-heading {font-size:20px;}
+.vpn-page .power-rings {margin-top:18px; width:140px; height:140px; padding:0; border:0; box-shadow:none;}
+.vpn-page .power-circle {width:136px; height:136px; background:#1b354f; border-color:#6497ff; color:#91b1ff;}
+.vpn-page .power-circle svg {stroke:#91b1ff; width:48px; height:48px;}
+.vpn-page .phone-caption {margin-top:14px;}
+.vpn-page .phone-network {margin-top:14px; padding:10px 8px; border-color:#2a3950; background:#19263a;}
+.vpn-page .phone-network small {color:#a4b2c8;}
+.vpn-page .network-symbol {color:#91b1ff;}
+.vpn-page .free-tag {background:#223759; color:#91b1ff;}
+.vpn-page .phone-bottom {left:78px;}
+.vpn-page .preview-label {font-size:10px; margin-top:16px; color:#d9e6ff;}
+.vpn-page .start {padding:24px 0 28px; border-top:0;}
+.vpn-page h2 {font-size:24px; margin:6px 0 0; line-height:1.7;}
+.vpn-page .steps {gap:12px; margin:18px 0 0;}
+.vpn-page .steps li {padding:20px; border:1px solid var(--line); border-radius:13px; background:var(--surface);}
+.vpn-page .step-symbol {background:var(--selected); border-color:var(--line); color:var(--accent); width:36px; height:36px; border-radius:9px; position:static;}
+.vpn-page .step-symbol svg {width:20px; height:20px;}
+.vpn-page .steps h3 {font-size:14px; margin:12px 0 8px;}
+.vpn-page .steps p, .vpn-page .custom p {font-size:12px; line-height:1.95;}
+.vpn-page .custom {background:var(--surface); padding:22px; margin:0 0 4px; border-radius:14px; gap:24px;}
+.vpn-page .custom h2 {font-size:20px;}
+.vpn-page .text-link {font-size:12px; color:var(--accent); border-color:var(--line);}
+.vpn-page footer.footer {gap:20px; flex-wrap:wrap;}
+.vpn-page .footer-brand {font-size:15px;}
+.vpn-page .footer p {color:var(--muted); font-size:10px; max-width:420px;}
+.vpn-page .footer nav {font-size:11px; gap:14px; color:var(--muted);}
+.vpn-page .footer nav a:hover {color:var(--accent);}
+.vpn-page .theme-toggle svg {display:block; margin:auto; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;}
+.vpn-page .theme-toggle .theme-sun, [data-theme="dark"] .vpn-page .theme-toggle .theme-moon {display:none;}
+[data-theme="dark"] .vpn-page .theme-toggle .theme-sun {display:block;}
+.vpn-page .skip {background:var(--watch-bg); color:#fff; position:fixed; z-index:20;}
+@media(max-width:650px) {
+ .vpn-page main .hero {padding:22px; gap:22px;}
+ .vpn-page .preview-wrap {display:none;}
+ .vpn-page .download {width:100%;}
+ .vpn-page .download-meta {justify-content:flex-start;}
+ .vpn-page .benefits {justify-content:flex-start;}
+ .vpn-page .steps {grid-template-columns:1fr; gap:10px;}
+ .vpn-page .steps li {padding:16px;}
+ .vpn-page .custom {padding:18px;}
+ .vpn-page .text-link {margin-top:14px;}
+ .vpn-page footer.footer {padding-block:18px;}
+}

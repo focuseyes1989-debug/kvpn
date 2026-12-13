@@ -1,0 +1,158 @@
+/* KAY shared visual system. Keep the same file in all three website sources. */
+:root, :root[data-theme="light"] {
+ color-scheme:light; --bg:#f4f6fb; --surface:#fff; --control:#f8faff; --line:#e1e7f0;
+ --text:#17243b; --muted:#5c6c82; --accent:#285de5; --selected:#edf2ff;
+ --live:#db3a55; --watch-bg:#285de5; --watch-text:#fff; --nav-search:#edf2fb;
+ --nav-accent:#285de5; --crest-bg:#eaf0f8; --crest-text:#344964;
+ --ink:var(--text); --paper:var(--bg); --green:var(--accent); --lime:var(--accent);
+ --soft-shadow:0 5px 22px #16294a06;
+}
+:root[data-theme="dark"] {
+ color-scheme:dark; --bg:#0d1422; --surface:#151f30; --control:#19263a; --line:#2a3950;
+ --text:#eaf0fa; --muted:#a4b2c8; --accent:#91b1ff; --selected:#223759;
+ --live:#ff8196; --watch-bg:#3565e3; --watch-text:#fff; --nav-search:#1d2c43;
+ --nav-accent:#91b1ff; --crest-bg:#e2e9f4; --crest-text:#344964;
+ --soft-shadow:0 5px 22px #00000014;
+}
+html {scroll-padding-top:130px; -webkit-text-size-adjust:100%;}
+body.site-page {font-family:Inter,"Segoe UI","Myanmar Text",system-ui,sans-serif; background:var(--bg); color:var(--text); font-size:14px; line-height:1.55;}
+.site-page a {text-decoration:none;}
+.site-page :focus-visible {outline:3px solid var(--accent); outline-offset:3px;}
+.site-page header {background:var(--surface); border-bottom:1px solid var(--line); box-shadow:none;}
+.site-page header .header-inner {max-width:1240px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 24px; padding:12px 24px;}
+.site-page header .brand, .site-page header .header-brand {display:flex; align-items:center; gap:9px; font-size:14px; letter-spacing:.02em; color:var(--text); white-space:nowrap;}
+.site-page header .brand img, .site-page header .header-brand img {width:34px; height:34px; border-radius:10px;}
+.site-page header .brand b, .site-page header .brand span span, .site-page header strong span {color:var(--accent);}
+.site-page header .header-inner nav {display:flex; align-items:center; gap:4px; flex-wrap:wrap; margin:0; width:auto; justify-content:flex-end;}
+.site-page header .header-inner nav a, .site-page header .header-inner #watch {display:inline-flex; align-items:center; justify-content:center; min-height:38px; padding:7px 11px; margin:0; border-radius:8px; color:var(--muted); font-size:12px; line-height:1.5; font-weight:600; background:transparent; text-decoration:none; white-space:nowrap;}
+.site-page header .header-inner nav a:hover {background:var(--control); color:var(--accent);}
+.site-page header .header-inner nav a[aria-current="page"] {background:var(--selected); color:var(--accent); text-decoration:none;}
+.site-page header .header-inner #myanmar-tv-nav {font-size:12px; padding:7px 11px; min-height:38px; color:var(--muted); font-weight:600; line-height:1.5;}
+.site-page header .header-inner #watch[aria-current="page"], .site-page header .header-inner #myanmar-tv-nav[aria-current="page"] {color:var(--accent); background:var(--selected); text-decoration:none;}
+.site-page header .header-inner .theme-toggle {width:38px; height:38px; min-height:38px; padding:0; border:1px solid var(--line); background:var(--surface); color:var(--muted); border-radius:9px; flex:none;}
+.site-page header .header-inner .theme-toggle:hover {background:var(--selected); color:var(--accent);}
+.site-page header .header-inner .theme-toggle svg {width:17px; height:17px;}
+.site-page .header-search {order:3; flex-basis:100%; width:100%; max-width:none;}
+.site-page #match-search {border:1px solid var(--line); background:var(--control); border-radius:10px; padding:10px 40px 10px 14px; font-size:14px;}
+.site-page main, .site-page .shell {width:min(1192px,calc(100% - 48px)); max-width:1192px; margin-inline:auto; padding-inline:0;}
+.site-page main {padding-block:28px;}
+.site-page h1 {letter-spacing:-.045em; line-height:1.15;}
+.site-page h2 {letter-spacing:-.025em;}
+.site-page .eyebrow, .site-page .live-label {color:var(--accent); font-size:10px; letter-spacing:.12em; font-weight:700; margin:0 0 12px;}
+.site-page .hero {width:100%; max-width:none; padding:28px; margin:0 0 20px; gap:32px; display:grid; grid-template-columns:1.2fr 1fr; align-items:center; background:var(--surface); border:1px solid var(--line); border-radius:18px; box-shadow:var(--soft-shadow);}
+.site-page .hero-copy {padding:0;}
+.site-page .hero h1 {font-size:clamp(34px,4.5vw,56px); line-height:1.08; margin:0 0 16px; letter-spacing:-.05em;}
+.site-page .hero h1 em {color:var(--accent); font-style:normal;}
+.site-page .intro, .site-page .hero-description {max-width:480px; font-size:13px; line-height:1.95; margin:0 0 18px; color:var(--muted);}
+.site-page .hero-art {min-height:250px; border:1px solid #ffffff18; border-radius:13px; background:radial-gradient(ellipse at 30% 10%,#396dde,#182d59 75%); box-shadow:none; color:#d9e6ff;}
+.home-page .hero-art img {width:108px; border-radius:24px; box-shadow:0 14px 36px #060e323d;}
+.site-page .pitch {border-color:#d2e2ff30; background:repeating-linear-gradient(90deg,#b5d3ff0c 0 10%,transparent 10% 20%);}
+.site-page .watch, .site-page .button {min-height:42px; border-radius:9px; padding:11px 15px; font-size:12px; gap:12px; box-shadow:none; transition:background .15s;}
+.site-page .watch, .site-page .primary {background:var(--watch-bg); color:var(--watch-text);}
+.site-page .button:hover {transform:none;}
+.site-page .destinations {grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px;}
+.site-page .destinations a {background:var(--surface); border:1px solid var(--line); padding:20px; border-radius:13px; box-shadow:var(--soft-shadow); align-items:flex-start;}
+.site-page .destinations h2 {font-size:15px; line-height:1.5;}
+.site-page .destinations p {font-size:12px; margin-top:7px;}
+.site-page .destination-label {font-size:10px; font-weight:700; color:var(--accent); letter-spacing:.08em; display:block; margin-bottom:12px;}
+.site-page footer {max-width:1192px; width:calc(100% - 48px); margin:0 auto; padding:20px 0; font-size:11px; border-top:1px solid var(--line); color:var(--muted);}
+.site-page .site-footer {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;}
+.site-page .site-footer nav {display:flex; gap:18px;}
+.live-page #football-heading {font-size:24px; margin:0 0 20px; letter-spacing:0;}
+.live-page .watch-layout {gap:16px;}
+.live-page .matches-panel {border-radius:14px; background:var(--surface); padding:16px; box-shadow:var(--soft-shadow);}
+.live-page .matches-panel .row {padding-bottom:12px; margin-bottom:12px;}
+.live-page .matches-panel h2 {font-size:15px;}
+.live-page #myanmar-tv-heading {font-size:24px; letter-spacing:-.03em;}
+.live-page .matches-panel .grid {grid-template-columns:repeat(auto-fill,minmax(min(100%,215px),1fr)); gap:10px;}
+.live-page .card {border-radius:10px; padding:12px; background:var(--control);}
+.live-page #sutbong-matches .card, .live-page .card.upcoming-card {gap:10px;}
+.live-page .match-teams .crest {width:34px; height:34px;}
+.live-page .match-play {background:var(--watch-bg); color:#fff; border-radius:6px; padding:6px;}
+.live-page .match-play.waiting {background:var(--surface); color:var(--muted);}
+.live-page #sutbong-refresh {font-size:11px; border-radius:8px; padding:8px 12px;}
+.live-page #myanmar-tv-channels {grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr)); gap:10px;}
+.live-page #myanmar-tv-channels .card {min-height:142px; padding:14px 10px; gap:8px; font-size:12px;}
+.live-page #myanmar-tv-channels img {width:54px; height:54px;}
+.download-page .hero-art {min-height:280px;}
+.download-page .play-orbit {width:160px; height:160px; border-color:#d9e6ff30;}
+.download-page .play-orbit:before {inset:-18px; border-color:#d9e6ff30;}
+.download-page .play-orbit img {width:100px; height:100px; border-radius:22px;}
+.download-page .art-top, .download-page .art-live {top:16px;}
+.download-page .art-bottom {bottom:16px;}
+.download-page .app-benefits {margin:0 0 8px; gap:6px;}
+.download-page .app-benefits li {font-size:9px; padding:5px 8px; border-radius:6px;}
+.download-page .benefits-description {font-size:11px; margin-bottom:14px;}
+.download-page .benefits-description small {font-size:10px;}
+.download-page .hero-actions {gap:18px; flex-wrap:wrap;}
+.download-page .hero-note {margin-bottom:0;}
+.download-page .platform-strip {max-width:none; margin:0; padding:14px 4px; gap:12px; flex-wrap:wrap; border-top:0;}
+.download-page .platform-strip p {font-size:11px;}
+.download-page .section {padding:26px 0; max-width:none;}
+.download-page .section-heading {margin-bottom:18px; gap:18px;}
+.download-page h2 {font-size:26px;}
+.download-page .section-heading .eyebrow {margin-bottom:6px;}
+.download-page .section-heading>p {font-size:11px;}
+.download-page .download-grid {gap:12px;}
+.download-page .download-card {padding:18px 16px 14px; background:var(--surface); border-radius:13px; box-shadow:var(--soft-shadow);}
+.download-page .download-card.featured {background:var(--surface); border-color:var(--accent);}
+.download-page .card-top {margin-bottom:16px;}
+.download-page .device-icon {width:36px; height:36px; border-radius:9px;}
+.download-page .device-icon svg {width:24px; height:24px;}
+.download-page .download-card h3 {font-size:21px; margin-bottom:8px;}
+.download-page .download-card>p {font-size:11px; line-height:1.9; min-height:64px; margin-bottom:16px;}
+.download-page .download-card .button {padding:10px; font-size:11px;}
+.download-page .alternative {margin-top:9px; min-height:30px;}
+.download-page .card-links {padding-top:10px;}
+.download-page .faq {gap:30px; grid-template-columns:1fr 2fr;}
+.download-page summary {font-size:12px; padding-block:15px;}
+.download-page summary:after {top:14px;}
+.download-page .closing {padding:22px; border:1px solid var(--line); border-radius:14px; gap:18px;}
+.download-page .closing img {width:42px; height:42px; border-radius:10px;}
+.download-page .closing h2 {font-size:23px;}
+.download-page .closing .primary {margin-left:auto;}
+@media(min-width:1000px) {.live-page .header-search {order:3; flex-basis:100%; max-width:100%;}}
+@media(max-width:900px) {
+ .site-page header .header-inner {gap:10px;}
+ .site-page header .header-inner nav {gap:2px;}
+ .site-page .hero {gap:20px; padding:22px;}
+ .download-page .download-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+ .site-page .destinations {grid-template-columns:1fr;}
+ .site-page .destinations a {padding:16px;}
+ .site-page .destination-label {margin-bottom:6px;}
+}
+@media(max-width:650px) {
+ .site-page header .header-inner {position:relative; padding:10px 16px; gap:10px;}
+ .site-page header .header-inner nav {width:100%; justify-content:flex-start; flex-wrap:wrap; gap:2px;}
+ .site-page header .header-inner nav a, .site-page header .header-inner #watch {font-size:11px; padding:7px 8px; min-height:36px;}
+ .site-page header .header-inner #myanmar-tv-nav {font-size:11px; padding:7px 8px; min-height:36px;}
+ .site-page header .header-inner .theme-toggle {position:absolute; top:10px; right:16px; margin:0; width:34px; height:34px; min-height:34px;}
+ .site-page main, .site-page .shell {width:calc(100% - 28px);}
+ .site-page main {padding-block:18px;}
+ .site-page .hero {grid-template-columns:1fr; padding:22px; gap:20px; border-radius:14px;}
+ .site-page .hero h1 {font-size:36px;}
+ .site-page .hero-art {min-height:160px;}
+ .home-page .hero-art img {width:80px; border-radius:18px;}
+ .download-page .hero-art {display:none;}
+ .download-page .section-heading {align-items:start; flex-direction:column; gap:8px;}
+ .download-page .section-heading>p br {display:none;}
+ .download-page .faq {grid-template-columns:1fr; gap:12px;}
+ .download-page .download-card {padding:14px 12px;}
+ .download-page .download-card h3 {font-size:19px;}
+ .download-page .pill {display:none;}
+ .download-page .download-card .button {white-space:normal; font-size:10px; min-height:46px;}
+ .download-page .download-card>p {min-height:84px;}
+ .download-page .closing {flex-wrap:wrap; justify-content:flex-start;}
+ .download-page .closing .primary {margin-left:0; width:100%;}
+ .site-page footer {width:calc(100% - 28px); padding-block:18px;}
+ .live-page .matches-panel {padding:12px;}
+ .live-page #football-heading {font-size:21px;}
+ .live-page #myanmar-tv-channels {grid-template-columns:repeat(auto-fill,minmax(min(100%,120px),1fr));}
+}
+@media(max-width:360px) {
+ .site-page header .header-inner nav a, .site-page header .header-inner #watch {font-size:10px; padding-inline:6px;}
+ .site-page header .header-inner #myanmar-tv-nav {font-size:10px; padding-inline:6px;}
+ .download-page .download-grid {grid-template-columns:1fr;}
+ .download-page .download-card>p {min-height:0;}
+}
+@media(prefers-reduced-motion:reduce) {.site-page *, .site-page *:before, .site-page *:after {scroll-behavior:auto; transition:none;}}
