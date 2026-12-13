@@ -43,7 +43,7 @@ public final class PowerView extends View {
   paint.setStyle(Paint.Style.FILL);paint.setColor(dark?0xFFF1F5F9:Color.WHITE);paint.setShadowLayer(5*d,0,2*d,dark?0x66000000:0x30314050);canvas.drawCircle(cx,cy,thumbRadius,paint);paint.clearShadowLayer();
   paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeWidth(3*d);paint.setColor(busy?0xFF2563EB:connected?0xFF087A45:0xFF8D626B);
   float symbol=thumbRadius*.38f;
-  if(busy){arc.set(cx-symbol,cy-symbol,cx+symbol,cy+symbol);paint.setColor(0xFFD7E4F8);canvas.drawOval(arc,paint);paint.setColor(0xFF2563EB);canvas.drawArc(arc,(SystemClock.uptimeMillis()%1200)*.3f,105,false,paint);postInvalidateOnAnimation();}
+  if(busy){arc.set(cx-symbol,cy-symbol,cx+symbol,cy+symbol);paint.setColor(0xFFD7E4F8);canvas.drawOval(arc,paint);paint.setColor(0xFF2563EB);canvas.drawArc(arc,(SystemClock.uptimeMillis()%1200)*.3f,105,false,paint);if(isShown()&&getWindowVisibility()==VISIBLE)postInvalidateOnAnimation();}
   else if(connected){canvas.drawLine(cx-symbol*.65f,cy,cx-symbol*.15f,cy+symbol*.5f,paint);canvas.drawLine(cx-symbol*.15f,cy+symbol*.5f,cx+symbol*.75f,cy-symbol*.6f,paint);}
   else{arc.set(cx-symbol,cy-symbol,cx+symbol,cy+symbol);canvas.drawArc(arc,-48,276,false,paint);canvas.drawLine(cx,cy-symbol*1.15f,cx,cy-symbol*.15f,paint);}
  }

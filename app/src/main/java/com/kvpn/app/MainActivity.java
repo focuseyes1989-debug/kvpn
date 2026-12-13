@@ -28,6 +28,7 @@ public final class MainActivity extends Activity {
     private TextView status, title, subtitle, duration, download, upload, route, profileStatus,updateBanner,exitLocation,networkLabel;
     private PowerView power;
     private Dialog networkPicker;
+    private SpeedTestDialog speedTestDialog;
     private boolean outlinePickerShowing;
     private boolean dark;
     private int BORDER=0xFFDCE3E9, BADGE=0xFFE5F1EA;
@@ -35,7 +36,8 @@ public final class MainActivity extends Activity {
     private boolean checkingUpdate,downloadingUpdate;
     private File pendingInstall;
     private AppUpdater.Release availableUpdate;
-    private final Runnable refresh = new Runnable() { public void run() { render(); handler.postDelayed(this, 1000); } };
+    private long lastUiLease;
+    private final Runnable refresh = new Runnable() { public void run() {long now=SystemClock.elapsedRealtime();if(now-lastUiLease>=ConnectionMonitorPolicy.UI_RENEW_MS){NativeVpnIpc.observe(MainActivity.this,true);lastUiLease=now;}render();handler.postDelayed(this,vpn.status==VpnController.Status.CONNECTED?2000:1000);} };
 
     @Override public void onCreate(Bundle state) {
         dark=getSharedPreferences("settings",0).getBoolean("dark_theme",false);
@@ -88,6 +90,7 @@ public final class MainActivity extends Activity {
         ImageButton theme=iconButton(dark?R.drawable.ic_sun:R.drawable.ic_moon,dark?"Switch to light theme":"Switch to dark theme");
         header.addView(theme,new LinearLayout.LayoutParams(dp(48),dp(48)));
         theme.setOnClickListener(v->{getSharedPreferences("settings",0).edit().putBoolean("dark_theme",!dark).apply();recreate();});
+        ImageButton speed=iconButton(R.drawable.ic_speed_test,"Internet speed test");header.addView(speed,new LinearLayout.LayoutParams(dp(48),dp(48)));speed.setOnClickListener(v->speedTest());
         ImageButton settings=iconButton(R.drawable.ic_settings,"Settings and WARP profile");
         header.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(48)));settings.setOnClickListener(v->settings());root.addView(header);
         updateBanner=text("",13,MINT,true);updateBanner.setPadding(dp(14),dp(12),dp(14),dp(12));updateBanner.setBackground(shape(CARD,12,0));updateBanner.setVisibility(View.GONE);updateBanner.setOnClickListener(v->showUpdate(availableUpdate));root.addView(updateBanner);
@@ -139,13 +142,13 @@ public final class MainActivity extends Activity {
         LinearLayout card=column();card.setPadding(dp(14),dp(12),dp(14),dp(12));card.setBackground(shape(CARD,18,0));card.addView(text(label,10,MUTED,true));gap(card,6);
         TextView value=text("0 B",20,TEXT,true);card.addView(value);parent.addView(card,new LinearLayout.LayoutParams(0,-2,1));return value;
     }
-    @Override protected void onResume(){super.onResume();vpn.refreshRemote();handler.removeCallbacks(refresh);handler.post(refresh);if(pendingInstall!=null&&getPackageManager().canRequestPackageInstalls())installPendingUpdate();}
-    @Override protected void onPause(){handler.removeCallbacks(refresh);super.onPause();}
-    @Override protected void onDestroy(){if(networkPicker!=null)networkPicker.dismiss();io.shutdown();super.onDestroy();}
+    @Override protected void onResume(){super.onResume();NativeVpnIpc.observe(this,true);lastUiLease=SystemClock.elapsedRealtime();vpn.refreshRemote();handler.removeCallbacks(refresh);handler.post(refresh);if(pendingInstall!=null&&getPackageManager().canRequestPackageInstalls())installPendingUpdate();}
+    @Override protected void onPause(){if(speedTestDialog!=null){speedTestDialog.close();speedTestDialog=null;}handler.removeCallbacks(refresh);NativeVpnIpc.observe(this,false);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);super.onPause();}
+    @Override protected void onDestroy(){if(speedTestDialog!=null)speedTestDialog.close();if(networkPicker!=null)networkPicker.dismiss();io.shutdown();super.onDestroy();}
     private void render() {
         vpn.checkRemote();
         boolean up=vpn.status==VpnController.Status.CONNECTED, busy=vpn.busy()||provisioning;
-        if(busy)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         exitLocation.setVisibility(up?View.VISIBLE:getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE?View.GONE:View.INVISIBLE);
         exitLocation.setText(up ? vpn.exitLocation + (vpn.exitIp.isEmpty()?"":"\nVPN IP · "+vpn.exitIp) : "");
         power.state(up,busy);download.setText(vpn.dnsMode()?"—":bytes(vpn.rx));upload.setText(vpn.dnsMode()?"—":bytes(vpn.tx));
@@ -353,8 +356,9 @@ public final class MainActivity extends Activity {
         EditText field=new EditText(this);field.setHint("ss:// access key from VPNBook");field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);field.setSingleLine(false);field.setMinLines(2);field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);LinearLayout content=column();content.setPadding(dp(20),dp(8),dp(20),dp(8));content.addView(field);
         new AlertDialog.Builder(this).setTitle("VPNBook access key").setMessage("Copy a current public key from VPNBook on a working network. Only supported VPNBook servers are accepted. Your WARP profiles are kept.").setView(content).setNegativeButton("Cancel",null).setPositiveButton("Save key",(d,w)->{String key=field.getText().toString();io.execute(()->{try{OutlineProvider.importKey(this,key);runOnUiThread(()->{if(isFinishing()||isDestroyed())return;picker.dismiss();outlineMenu();});}catch(Exception error){runOnUiThread(()->notice("Key not added","Use a valid current VPNBook ss:// access key."));}});}).show();
     }
+    private void speedTest(){if(speedTestDialog!=null)speedTestDialog.close();speedTestDialog=new SpeedTestDialog(this,vpn);speedTestDialog.show();}
     private void settings(){new AlertDialog.Builder(this).setTitle("K VPN settings")
-        .setItems(new String[]{"Connection profile", "Endpoint & route", "Check for updates", "Why is first connection slower?", "About & privacy", "Free Shadowsocks keys (refresh)"},(d,which)->{if(which==0)profileMenu();else if(which==1)endpointDialog();else if(which==2)checkUpdates(true);else if(which==5)outlineMenu(true);else if(which==3)notice("First connection setup","The first connection finds a working WARP route, creates your device's personal profile, then reconnects and verifies that new profile.\n\nLater connections reuse the encrypted profile and saved endpoint, so they are faster. Timing also depends on your network.");else about();}).setNegativeButton("Close",null).show();}
+        .setItems(new String[]{"Connection profile", "Endpoint & route", "Check for updates", "Why is first connection slower?", "About & privacy", "Free Shadowsocks keys (refresh)", "Internet speed test"},(d,which)->{if(which==0)profileMenu();else if(which==1)endpointDialog();else if(which==2)checkUpdates(true);else if(which==5)outlineMenu(true);else if(which==6)speedTest();else if(which==3)notice("First connection setup","The first connection finds a working WARP route, creates your device's personal profile, then reconnects and verifies that new profile.\n\nLater connections reuse the encrypted profile and saved endpoint, so they are faster. Timing also depends on your network.");else about();}).setNegativeButton("Close",null).show();}
     private void profileMenu(){
         if(vpn.busy()||vpn.status==VpnController.Status.CONNECTED||provisioning){notice("Disconnect first","Disconnect K VPN before changing your profile or route.");return;}
         new AlertDialog.Builder(this).setTitle(vpn.store.usingDefault()?"Built-in Free WARP · selected":"Imported configuration · selected")
