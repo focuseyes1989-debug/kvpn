@@ -2,11 +2,15 @@
 
 Windows desktop app: **Windows 1.6.0**, Windows 10/11 x64. See [Windows build and usage](windows/README.md). The Android and Windows release channels are separate.
 
-Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.9.2**. Android 8.0/API 26 or newer.
+Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.9.3**. Android 8.0/API 26 or newer.
 
 Download the signed APK from [GitHub Releases](https://github.com/focuseyes1989-debug/kvpn/releases/latest).
 
-Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.9.2 fallback if the API is unavailable.
+Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.9.3 fallback if the API is unavailable.
+
+## Android launcher icon (1.9.3)
+
+The launcher icon has a multicolor cyan/blue/purple/pink/orange gradient and a high-contrast white K. Adaptive foreground/background layers support launcher masks, with a matching fallback and an Android 13+ monochrome variant for system-themed icons. The launcher theme controls themed-icon colors.
 
 ## Android speed test and battery improvements (1.9.2)
 
@@ -40,7 +44,7 @@ The upstream Java/native build pins are documented in
 
 ## Ready-made use
 
-1. Install `dist/K-VPN-1.9.2.apk`.
+1. Install `dist/K-VPN-1.9.3.apk`.
 2. Tap **Connect** and accept the first-use Cloudflare terms explanation.
 3. Approve Android's VPN connection request. No `.conf` file is required.
 4. The app finds a working setup route, creates a separate WARP identity for this device over that temporary tunnel, stores it encrypted, switches to the personal identity and verifies WARP again.
