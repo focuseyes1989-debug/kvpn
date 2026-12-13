@@ -24,6 +24,8 @@ public final class VpnController {
     public volatile String exitLocation = "", exitIp = "";
     private final ExecutorService locationWorker = Executors.newSingleThreadExecutor();
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ScheduledExecutorService probeTimer=Executors.newSingleThreadScheduledExecutor();
+    private volatile HttpsURLConnection activeWarpProbe;
     private final AtomicInteger generation = new AtomicInteger();
     private FreeVpnService freeService;
     public boolean freeMode(){return context.getSharedPreferences("settings",0).getBoolean("free_vpn",false);}
@@ -60,30 +62,27 @@ public final class VpnController {
                     throw new IOException("Could not read the saved profile or recover it. The saved profile was kept. Try another network or import a configuration.");
                 }
                 boolean needsPersonal=store.needsDeviceProfile();
-                LinkedHashSet<String> endpoints = new LinkedHashSet<>();
-                endpoints.add(ConfigTools.endpoint(original));
                 boolean auto = context.getSharedPreferences("settings", 0).getBoolean("auto_endpoint", true);
-                if (auto) {
-                    endpoints.add("188.114.98.205:4500"); endpoints.add("162.159.195.88:2408");
-                    endpoints.add("188.114.98.29:2408");
-                    // Try multiple anycast ranges and consumer WARP fallback ports.
-                    // Keep the previously verified route first so later connections stay fast.
-                    String[] hosts={"162.159.192.1","162.159.193.1","162.159.195.1","188.114.96.1","188.114.97.1","188.114.98.1","188.114.99.1"};
-                    int[] ports={500,4500,1701,2408};
-                    for(int port:ports)for(String host:hosts)endpoints.add(host+":"+port);
-                    endpoints.add("engage.cloudflareclient.com:2408");
-                }
-                boolean recoveryTried=false;
+                List<String> endpoints=WarpRoutePolicy.candidates(ConfigTools.endpoint(original),auto);
+                long searchStart=SystemClock.elapsedRealtime();
+                List<String> slowRoutes=new ArrayList<>();
+                if(!endpoints.isEmpty())slowRoutes.add(endpoints.get(0));
+                if(auto){if(!slowRoutes.contains("188.114.98.1:500"))slowRoutes.add("188.114.98.1:500");slowRoutes.add("188.114.98.205:4500");}
                 int attempt = 0;
-                for (String candidate : endpoints) {
+                for(int pass=0;pass<2;pass++)for (String candidate : pass==0?endpoints:slowRoutes) {
+                    long deadline=searchStart+(pass==0?WarpRoutePolicy.FAST_SEARCH_MS:WarpRoutePolicy.SEARCH_MS);
+                    if(SystemClock.elapsedRealtime()+2000>=deadline)break;
                     if (token != generation.get()) return;
                     if (!ConfigTools.validEndpoint(candidate)) continue;
-                    attempt++; endpoint = candidate; message = (needsPersonal?"First setup · 1/3 · finding a route ":"Connecting · route ") + attempt + " of " + endpoints.size();
+                    attempt++; endpoint = candidate; message = (needsPersonal?"First setup · finding a route ":pass==0?"Connecting · route ":"Slow-network retry · route ") + attempt;
+                    long routeStarted=SystemClock.elapsedRealtime();
+                    android.util.Log.i("KVPN","WARP route start: "+candidate+" · "+(pass==0?"fast":"patient"));
                     String configText = ConfigTools.withEndpoint(original, candidate);
                     try {
                         up(protector,configText,candidate);
                         // A running VPN interface is not proof of a working internet connection.
-                        String trace = verify(token);
+                        int budget=WarpRoutePolicy.remaining(deadline,SystemClock.elapsedRealtime(),pass==0?WarpRoutePolicy.FAST_PROBE_MS:WarpRoutePolicy.SLOW_PROBE_MS);
+                        String trace = verify(token,budget);
                         if (token != generation.get()) { down(); return; }
                         if (trace.contains("warp=on") || trace.contains("warp=plus")) {
                             if(needsPersonal){
@@ -105,19 +104,17 @@ public final class VpnController {
                             if(store.usingDefault())store.savePersonalDefault(configText);else store.save(configText);
                             verification = "WARP verified";
                             connectedAt = SystemClock.elapsedRealtime(); status = Status.CONNECTED;
-                            message = "Your WARP connection is active"; lookupExitLocation(token); updateStatistics(); return;
+                            message = "Your WARP connection is active";
+                            android.util.Log.i("KVPN","WARP connected in "+(SystemClock.elapsedRealtime()-searchStart)+" ms · "+candidate);
+                            lookupExitLocation(token); updateStatistics(); return;
                         }
                     } catch (ProvisioningException error) { throw error; }
                     catch (Exception error) { android.util.Log.w("KVPN","Route attempt failed: "+error.getClass().getSimpleName()); }
                     down();
-                    // After the saved route and several alternatives fail, try one bounded repair.
-                    if(attempt>=8 && !recoveryTried && store.usingDefault() && store.hasPersonalDefault()) {
-                        recoveryTried=true;
-                        if(recoverProfile(protector,token,ConfigTools.endpoint(original)))return;
-                        if(token!=generation.get())return;
-                    }
+                    android.util.Log.i("KVPN","WARP route unavailable after "+(SystemClock.elapsedRealtime()-routeStarted)+" ms");
                 }
-                if(!recoveryTried && store.usingDefault() && store.hasPersonalDefault()) {
+                // Network failures alone must not interrupt route discovery with a registration.
+                if(store.usingDefault() && store.hasPersonalDefault()) {
                     if(recoverProfile(protector,token,ConfigTools.endpoint(original)))return;
                     if(token!=generation.get())return;
                 }
@@ -315,19 +312,27 @@ public final class VpnController {
         Thread.sleep(1500);
     }
     private String verify(int token) throws Exception {
-        long readyUntil=SystemClock.elapsedRealtime()+4000;
-        while(token==generation.get()&&ownedFreeNetwork()==null&&SystemClock.elapsedRealtime()<readyUntil)Thread.sleep(100);
+        return verify(token,WarpRoutePolicy.SLOW_PROBE_MS);
+    }
+    private String verify(int token,int budgetMs) throws Exception {
+        if(budgetMs<=0)return "";
+        long deadline=SystemClock.elapsedRealtime()+budgetMs;
+        while(token==generation.get()&&ownedFreeNetwork()==null&&SystemClock.elapsedRealtime()<deadline)Thread.sleep(100);
         for (int retry = 0; retry < 2 && token == generation.get(); retry++) {
+            int remaining=WarpRoutePolicy.remaining(deadline,SystemClock.elapsedRealtime(),budgetMs);
+            if(remaining<=0)return "";
             // The certificate covers 1.1.1.1. An IP URL avoids negative DNS caches poisoning later route attempts.
             android.net.Network network=ownedFreeNetwork();if(network==null){Thread.sleep(500);continue;}
             HttpsURLConnection connection = (HttpsURLConnection)network.openConnection(new URL("https://1.1.1.1/cdn-cgi/trace"),Proxy.NO_PROXY);
-            connection.setConnectTimeout(6000); connection.setReadTimeout(6000); connection.setUseCaches(false);
+            connection.setConnectTimeout(Math.min(2500,remaining)); connection.setReadTimeout(Math.min(2500,remaining)); connection.setUseCaches(false);
+            activeWarpProbe=connection;
+            ScheduledFuture<?> expiry=probeTimer.schedule(connection::disconnect,remaining,TimeUnit.MILLISECONDS);
             try (InputStream in = connection.getInputStream()) {
                 String trace = new String(Streams.read(in, 8192), StandardCharsets.UTF_8);
                 android.util.Log.i("KVPN","WARP trace checked: "+(trace.contains("warp=on")||trace.contains("warp=plus")?"verified":"not WARP"));
                 if (trace.contains("warp=on") || trace.contains("warp=plus")) return trace;
             } catch (IOException error) { android.util.Log.i("KVPN","WARP trace request: "+error.getClass().getSimpleName()); }
-            finally { connection.disconnect(); }
+            finally { expiry.cancel(false);if(activeWarpProbe==connection)activeWarpProbe=null;connection.disconnect(); }
         }
         return "";
     }
@@ -362,6 +367,7 @@ public final class VpnController {
         if(status==Status.IDLE||status==Status.STOPPING)return;
         if(!nativeProcess){status=Status.STOPPING;message="Disconnecting…";remoteSeen=SystemClock.elapsedRealtime();NativeVpnIpc.stop(context,remoteSession);return;}
         generation.incrementAndGet(); status = Status.STOPPING; message = "Disconnecting…";
+        HttpsURLConnection probe=activeWarpProbe;if(probe!=null)probeTimer.execute(probe::disconnect);
         worker.execute(() -> { down(); connectedAt = 0; verification = ""; status = Status.IDLE; message = "Ready when you are"; });
     }
     private void down() {

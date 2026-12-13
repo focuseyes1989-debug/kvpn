@@ -17,7 +17,7 @@ public final class PowerView extends View {
  public void state(boolean up,boolean waiting){
   boolean changed=connected!=up||busy!=waiting;connected=up;busy=waiting;
   setContentDescription(waiting?"Connecting. Tap to cancel":up?"Disconnect VPN":"Connect VPN");
-  if(changed){if(movement!=null)movement.cancel();float target=waiting?.5f:up?1f:0f;
+  if(changed){if(movement!=null)movement.cancel();float target=up&&!waiting?1f:0f;
    if(isAttachedToWindow()&&isShown()){movement=ValueAnimator.ofFloat(position,target);movement.setDuration(200);movement.addUpdateListener(a->{position=(float)a.getAnimatedValue();invalidate();});movement.start();}else position=target;
    sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
   }invalidate();
@@ -31,7 +31,7 @@ public final class PowerView extends View {
  }
  @Override public boolean performClick(){return super.performClick();}
  @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info){super.onInitializeAccessibilityNodeInfo(info);info.setClassName("android.widget.Switch");info.setCheckable(true);info.setChecked(connected&&!busy);if(android.os.Build.VERSION.SDK_INT>=30)info.setStateDescription(busy?"Connecting":connected?"Connected":"Disconnected");}
- @Override protected void onDetachedFromWindow(){if(movement!=null)movement.cancel();position=busy?.5f:connected?1f:0f;super.onDetachedFromWindow();}
+ @Override protected void onDetachedFromWindow(){if(movement!=null)movement.cancel();position=connected&&!busy?1f:0f;super.onDetachedFromWindow();}
  @Override protected void onDraw(Canvas canvas){
   super.onDraw(canvas);bounds();if(track.height()<=0)return;
   float d=getResources().getDisplayMetrics().density,r=track.height()/2;

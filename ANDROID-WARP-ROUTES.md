@@ -1,0 +1,47 @@
+# Android WARP route selection (1.9.4)
+
+Automatic routing tries the saved host on UDP port 500 first, followed by other
+port 500 addresses. The exact saved endpoint, 4500, 2408 and 1701 fallbacks remain
+in the candidate list. Disabling automatic routing preserves the exact endpoint,
+including an imported IPv6 endpoint; it never rewrites the port.
+
+Each discovery route keeps the existing 1.5-second Android route-settle delay.
+HTTPS verification then shares a four-second elapsed-time budget across network
+readiness and up to two requests. Each request has at most 2.5-second connect/read
+timeouts, plus a scheduled disconnect at the remaining deadline. Cancellation
+also closes the active probe. A working VPN interface alone is never success:
+the certificate-validated Cloudflare trace must report `warp=on` or `warp=plus`.
+
+Discovery stops launching new routes after 60 seconds. A patient retry of up to
+three priority routes allows eight-second verification budgets, within an
+80-second search window. These are discovery limits, not a promise that profile
+registration, engine shutdown or recovery finish within 80 seconds. Existing
+profile recovery happens after route discovery, rather than interrupting it
+after eight failures. First-time device provisioning and recovery verification
+use the patient budget. Only a verified profile/endpoint is saved; imported
+profiles and their selection retain the existing behavior.
+
+No UDP-only socket connect or ICMP ping is treated as evidence of a working WARP
+route. Routes remain sequential because only one device VPN owns the TUN.
+No background pings or persistent keepalive changes were added.
+
+## Validation on the connected Android phone, 2026-12-13
+
+- Existing build: still connecting after 39 seconds; only three routes visited.
+- New build: a verified saved port-500 route connected in 2,091 ms, then 5,520 ms
+  on a reconnect. These native-controller measurements exclude UI startup and
+  state-publication latency. Network conditions can change between attempts.
+- Forced failure: temporarily saved TEST-NET `192.0.2.1:500` through the app's
+  endpoint settings with automatic routing enabled. The failed attempt ended
+  after 5,891 ms; the next `188.114.98.1:500` route verified successfully, with
+  total discovery time 8,029 ms. Success saved the verified endpoint, replacing
+  the temporary test endpoint. No keys, imports or profiles were cleared.
+- 80 JVM tests passed, including manual endpoint preservation, port ordering,
+  valid/deduplicated candidates, invalid inputs and deadline clamping.
+- Final signed 1.9.4 (versionCode 40) update installed successfully with existing
+  profiles/settings. Saved `188.114.98.1:500` verified in 2,235 ms; the foreground
+  UI showed WARP VERIFIED at the first 5.3-second observation. Release lint and
+  APK build passed. The phone was left connected through the verified route.
+
+These are measurements on one Wi-Fi connection, not guaranteed connection times
+or a test of every fallback, new-device provisioning or profile recovery.

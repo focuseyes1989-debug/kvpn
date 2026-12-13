@@ -2,11 +2,15 @@
 
 Windows desktop app: **Windows 1.6.0**, Windows 10/11 x64. See [Windows build and usage](windows/README.md). The Android and Windows release channels are separate.
 
-Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.9.3**. Android 8.0/API 26 or newer.
+Native Android app with K branding, one connect button, built-in Free WARP, optional configuration import and real tunnel byte counters. Current release: **1.9.4**. Android 8.0/API 26 or newer.
 
 Download the signed APK from [GitHub Releases](https://github.com/focuseyes1989-debug/kvpn/releases/latest).
 
-Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.9.3 fallback if the API is unavailable.
+Download page: **https://focuseyes1989-debug.github.io/kvpn/**. Its static source is in `docs/`; the download button checks GitHub for the latest APK and retains a working v1.9.4 fallback if the API is unavailable.
+
+## Faster Android WARP discovery (1.9.4)
+
+Automatic WARP route selection prioritizes port 500, uses short elapsed-time verification budgets and retains a patient retry for slower networks. Successful routes are saved for later connections. Manual endpoints stay exact; connection verification still requires a valid WARP HTTPS trace. The switch is slightly smaller, and the blue connecting thumb stays in the disconnected position. See [route behavior and phone measurements](ANDROID-WARP-ROUTES.md).
 
 ## Android launcher icon (1.9.3)
 
@@ -44,7 +48,7 @@ The upstream Java/native build pins are documented in
 
 ## Ready-made use
 
-1. Install `dist/K-VPN-1.9.3.apk`.
+1. Install `dist/K-VPN-1.9.4.apk`.
 2. Tap **Connect** and accept the first-use Cloudflare terms explanation.
 3. Approve Android's VPN connection request. No `.conf` file is required.
 4. The app finds a working setup route, creates a separate WARP identity for this device over that temporary tunnel, stores it encrypted, switches to the personal identity and verifies WARP again.
