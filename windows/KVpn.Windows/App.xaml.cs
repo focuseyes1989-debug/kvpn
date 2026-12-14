@@ -19,6 +19,7 @@ public partial class App:Application {
             catch(Exception error){try{string cache=WindowsUpdater.CachePath(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(e.Args[1]))!);System.IO.File.WriteAllText(System.IO.Path.Combine(cache,"installer-error.txt"),error.Message);}catch{}Shutdown(1);}return;
         }
         if(e.Args.Contains("--self-test")){try{ProxyTests.Ui();System.Threading.Tasks.Task.Run(SelfTests.Run).GetAwaiter().GetResult();Shutdown(0);}catch(Exception x){System.IO.File.WriteAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"self-test-failure.txt"),x.ToString());Shutdown(1);}return;}
+        if(e.Args.Contains("--ui-preview")){var preview=new MainWindow(false,true){Title="K VPN · UI preview"};MainWindow=preview;preview.Show();return;}
         single=new System.Threading.Mutex(true,"Local\\KVpn.Windows",out bool fresh);
         if(!fresh){bool acquired=false;if(e.Args.Contains("--connect")){try{acquired=single.WaitOne(TimeSpan.FromSeconds(5));}catch(System.Threading.AbandonedMutexException){acquired=true;}}if(!acquired){try{using var signal=System.Threading.EventWaitHandle.OpenExisting(ShowEvent);signal.Set();}catch{MessageBox.Show("K VPN is already running. Double-click its system tray icon to reopen it.","K VPN");}Shutdown();return;}}
         var window=new MainWindow(e.Args.Contains("--connect"));MainWindow=window;window.Show();

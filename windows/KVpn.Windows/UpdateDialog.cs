@@ -8,7 +8,7 @@ public sealed class UpdateDialog:Window {
     private bool downloading,installing;
     public UpdateDialog(MainWindow owner,WindowsRelease release){
         Owner=owner;Title="K VPN update";Width=420;SizeToContent=SizeToContent.Height;ResizeMode=ResizeMode.NoResize;WindowStartupLocation=WindowStartupLocation.CenterOwner;Background=owner.Background;Foreground=owner.Foreground;
-        var root=new StackPanel{Margin=new Thickness(24)};Content=root;
+        Resources.MergedDictionaries.Add(owner.Resources);GlassTheme.InstallStyles(Resources);var root=new StackPanel{Margin=new Thickness(24)};GlassTheme.Wrap(this,root);
         var heading=new TextBlock{Text="Windows "+release.Version.ToString(3)+" is available",FontSize=20,FontWeight=FontWeights.SemiBold,Foreground=Foreground,TextWrapping=TextWrapping.Wrap};root.Children.Add(heading);
         var status=new TextBlock{Text=$"Installed: {WindowsUpdater.DisplayVersion}\nDownload: {release.Size/1_000_000d:0.0} MB\n\nYour profiles and theme will be kept. The VPN will disconnect and K VPN will restart to finish installation.",Margin=new Thickness(0,12,0,18),Foreground=Foreground,TextWrapping=TextWrapping.Wrap};root.Children.Add(status);
         var progress=new ProgressBar{Minimum=0,Maximum=100,Height=7,Visibility=Visibility.Collapsed};root.Children.Add(progress);
@@ -18,7 +18,7 @@ public sealed class UpdateDialog:Window {
         Closing+=(_,e)=>{if(installing)e.Cancel=true;else if(downloading){cancel.Cancel();e.Cancel=true;}};
         Closed+=(_,_)=>cancel.Dispose();
         install.Click+=async(_,_)=>{
-            if(downloading||installing)return;downloading=true;install.IsEnabled=false;later.Content="Cancel";progress.Visibility=Visibility.Visible;status.Text="Downloading the verified Windows update…";
+            if(downloading||installing||owner.IsPreview)return;downloading=true;install.IsEnabled=false;later.Content="Cancel";progress.Visibility=Visibility.Visible;status.Text="Downloading the verified Windows update…";
             try{
                 string cache=await WindowsUpdater.Download(release,new Progress<int>(value=>{progress.Value=value;status.Text="Downloading… "+value+"%";}),cancel.Token);
                 downloading=false;installing=true;later.IsEnabled=false;status.Text="Download verified. Preparing installation…";progress.IsIndeterminate=true;

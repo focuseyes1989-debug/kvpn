@@ -28,7 +28,7 @@ public sealed class NetworkDialog:Window {
     <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
    </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
   </Style>
-  <Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="10,9"/><Setter Property="Margin" Value="3,2"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+  <Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="18,9,14,9"/><Setter Property="Margin" Value="3,2"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="Row" CornerRadius="8" Background="Transparent" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border><ControlTemplate.Triggers>
     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource IconHover}"/></Trigger>
     <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource IconPressed}"/></Trigger>
@@ -66,7 +66,7 @@ public sealed class NetworkDialog:Window {
         foreach(var group in groups){
             var row=new DockPanel{LastChildFill=true};var flag=Flag(group.Key);if(flag!=null){DockPanel.SetDock(flag,Dock.Left);row.Children.Add(flag);}
             int count=group.Count();long ms=quality?.Best(group.Key,servers)??long.MaxValue;string response=quality?.Label(group.Key,servers)??"Testing TCP…";
-            bool dark=Color.Equals(((SolidColorBrush)Resources["Bg"]).Color,(Color)ColorConverter.ConvertFromString("#0B1018"));
+            bool dark=Resources["IsDark"] is true;
             bool reachable=ms!=long.MaxValue;int strength=reachable?(ms<=150?4:ms<=300?2:1):0;
             var muted=(Brush)Resources["Muted"];var accent=reachable?new SolidColorBrush((Color)ColorConverter.ConvertFromString(ms<=150?(dark?"#39E58C":"#087A45"):ms<=300?(dark?"#FFBC66":"#A65D00"):(dark?"#FFA0A8":"#B54752"))):response=="TCP unreachable"?new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark?"#FFA0A8":"#B54752")):muted;
             var details=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right};var signal=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,ToolTip="TCP response: green ≤150 ms; orange 151–300 ms; red >300 ms. Not mobile signal strength."};

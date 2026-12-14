@@ -1,5 +1,27 @@
 # K VPN for Windows
 
+## Soft Light Glass (Windows 1.7.3)
+
+The desktop interface uses HyperOS-inspired frosted panels, layered glass rims and
+pointer-following hover/press light over the multicolor K VPN palette and network
+globe. The connection button retains its circular touch boundary and red/blue/green
+states. Header icons remain borderless. Network/country rows, VIP details, imports
+and update windows share the same light/dark material and slim scrollbars.
+The network chooser uses one outer scroll range: country lists expand inline,
+and the mouse wheel over a country row scrolls the complete chooser.
+
+Only the app's own decorative wallpaper is blurred and cached. Foreground text,
+keys, other applications and the desktop are never sampled. Blur is computed when
+the viewport/theme changes; the connection spinner runs only while visible and
+connecting. Existing profiles, VIP device identity, tray behavior and update flow
+are retained. Idle connection hints and the VIP allowance caption are hidden; update
+notifications are placed at the bottom.
+
+For visual review alongside an already-running VPN, launch `K VPN.exe --ui-preview`.
+This isolated preview does not acquire the normal app mutex, start a tunnel, save
+theme/network choices, import keys or apply updates. Its connection/import controls
+are inactive. Close it, then use the ordinary executable for normal connections.
+
 ## Private VIP access (Windows 1.7.0)
 
 The crown shortcut opens the dedicated VIP Private Server page. Paste an
@@ -11,8 +33,8 @@ header indicates VIP entitlement independently of the selected VPN mode.
 WARP and the existing free modes remain available. See [VIP client guide](../VIP-CLIENT-GUIDE.md).
 
 The private administration companion and server tooling are not distributed in
-this client repository/release. The Android-only QR scanner, glass styling and
-VIP IP display hiding are not included in the Windows interface.
+this client repository/release. The Android-only QR scanner and VIP IP display
+hiding are not included in the Windows interface.
 
 Native WPF client for Windows 10/11 x64. Light is the default, with an icon-only theme switch, fixed-size 3D circular connect button, red/blue/green connection states, verified WARP / OpenVPN / Shadowsocks / VLESS status, duration, route, IP country, optional configuration import and per-PC encrypted profiles.
 
