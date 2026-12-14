@@ -7,6 +7,11 @@ work/
 signing.properties
 signing/
 private/
+# Private administration and server tooling stay on this computer.
+/manager/
+/server/
+/build-manager.ps1
+/RELEASE-MANAGER-*.md
 dist/
 .idea/
 *.iml

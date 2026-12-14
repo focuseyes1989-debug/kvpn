@@ -31,6 +31,7 @@ public final class VpnController {
     public boolean freeMode(){return context.getSharedPreferences("settings",0).getBoolean("free_vpn",false);}
     public String freeCountry(){return context.getSharedPreferences("settings",0).getString("free_country","JP");}
     public boolean publicVlessMode(){return vlessMode()&&context.getSharedPreferences("settings",0).getBoolean("vless_public_mode",false);}
+    public boolean vipMode(){return vlessMode()&&!publicVlessMode()&&context.getSharedPreferences("settings",0).getBoolean("vip_mode",false);}
     public String vlessCountry(){return context.getSharedPreferences("settings",0).getString("vless_country","AUTO");}
     public boolean dnsMode(){return freeMode()&&context.getSharedPreferences("settings",0).getBoolean("dns_only",false);}
     public boolean torMode(){return !dnsMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("tor_mode",false);}
@@ -207,12 +208,12 @@ public final class VpnController {
     private void connectVless(int token)throws Exception{
         if(publicVlessMode()){connectPublicVless(token);return;}
         if(!context.getSharedPreferences("settings",0).getBoolean("vless_terms_accepted",false))throw new IOException("Review the imported server connection notice first.");
-        VlessProfile profile=VlessProfile.parse(new ProfileStore(context,"vless_import").load());usingWarpTransport=false;endpoint=profile.label();message="Connecting VLESS + REALITY…";
-        try{freeService.startVlessEngine(profile);long until=SystemClock.elapsedRealtime()+45000;
+        VlessProfile profile=vipMode()?null:VlessProfile.parse(new ProfileStore(context,"vless_import").load());usingWarpTransport=false;endpoint=vipMode()?"VIP · Private server":profile.label();message=vipMode()?"Connecting VIP…":"Connecting VLESS + REALITY…";
+        try{if(vipMode())freeService.startDeviceVipEngine();else freeService.startVlessEngine(profile);long until=SystemClock.elapsedRealtime()+45000;
             while(token==generation.get()&&SystemClock.elapsedRealtime()<until){String trace=freeTrace(),ip="",country="";for(String line:trace.split("\n")){if(line.startsWith("ip="))ip=line.substring(3).trim();if(line.startsWith("loc="))country=line.substring(4).trim();}
                 if(GateDirectory.publicIp(ip)){if(token!=generation.get()){down();return;}verification="VPN verified";exitIp=ip;exitLocation=ExitCountry.label(country);connectedAt=SystemClock.elapsedRealtime();message="VLESS + REALITY connection active";status=Status.CONNECTED;lookupExitLocation(token);return;}Thread.sleep(1200);
             }
-        }catch(Exception error){if(token==generation.get())throw new IOException("VLESS connection failed. Check the imported key and server availability.");}
+        }catch(Exception error){if(token==generation.get())throw new IOException(vipMode()?"VIP could not connect: "+error.getMessage():"VLESS connection failed. Check the imported key and server availability.");}
         freeService.stopEngine();if(token==generation.get())throw new IOException("VLESS server did not verify. Check the key or use another network. Your profiles were kept.");
     }
     private void connectPublicVless(int token)throws Exception{
@@ -364,11 +365,15 @@ public final class VpnController {
         });
     }
     public void disconnect() {
+        rejectOrDisconnect(null);
+    }
+    void rejectVip(String reason){rejectOrDisconnect(reason);}
+    private void rejectOrDisconnect(String reason) {
         if(status==Status.IDLE||status==Status.STOPPING)return;
         if(!nativeProcess){status=Status.STOPPING;message="Disconnecting…";remoteSeen=SystemClock.elapsedRealtime();NativeVpnIpc.stop(context,remoteSession);return;}
         generation.incrementAndGet(); status = Status.STOPPING; message = "Disconnecting…";
         HttpsURLConnection probe=activeWarpProbe;if(probe!=null)probeTimer.execute(probe::disconnect);
-        worker.execute(() -> { down(); connectedAt = 0; verification = ""; status = Status.IDLE; message = "Ready when you are"; });
+        worker.execute(() -> { down(); connectedAt = 0; verification = ""; status = reason==null?Status.IDLE:Status.ERROR; message = reason==null?"Ready when you are":reason; });
     }
     private void down() {
         usingWarpTransport=false;

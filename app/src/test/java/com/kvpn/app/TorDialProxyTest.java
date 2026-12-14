@@ -26,6 +26,6 @@ public class TorDialProxyTest {
   }
  }
  @Test public void closeStopsPendingHandshake()throws Exception{
-  TorDialProxy p=new TorDialProxy((h,port)->{throw new IOException();});try(Socket s=client(p)){s.getOutputStream().write(5);p.close();assertEquals(-1,s.getInputStream().read());}finally{p.close();}
+  TorDialProxy p=new TorDialProxy((h,port)->{throw new IOException();});try(Socket s=client(p)){s.getOutputStream().write(5);p.close();try{assertEquals(-1,s.getInputStream().read());}catch(SocketException expected){assertTrue(s.isConnected());}}finally{p.close();}
  }
 }

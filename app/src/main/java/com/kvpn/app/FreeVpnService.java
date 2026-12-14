@@ -9,6 +9,9 @@ import com.kvpn.kvpnengine.Kvpnengine;
 /** Owns the isolated native engine for WARP, DNS-only and community modes. */
 public final class FreeVpnService extends VpnService {
  private String session="";
+ private com.kvpn.vip.VipBridge vipBridge;
+ private long nextVipCheck;private final java.util.concurrent.atomic.AtomicBoolean vipChecking=new java.util.concurrent.atomic.AtomicBoolean();
+ private final java.util.concurrent.ExecutorService vipChecks=java.util.concurrent.Executors.newSingleThreadExecutor();
  private BroadcastReceiver requests;
  private android.net.Network underlying;
  private android.net.ConnectivityManager connectivity;
@@ -26,12 +29,18 @@ public final class FreeVpnService extends VpnService {
   monitorRuns++;
   boolean visible=ConnectionMonitorPolicy.visible(SystemClock.elapsedRealtime(),visibleUntil,getSystemService(PowerManager.class).isInteractive());
   if(visible)sampleTraffic();String state=stateKey();
+  checkVip(visible);
   if(ConnectionMonitorPolicy.publish(visible,publishedState,state)){NativeVpnIpc.publish(FreeVpnService.this,controller,session);publishedState=state;}
   if(controller.status!=VpnController.Status.CONNECTING&&connectingWake.isHeld())connectingWake.release();
   if(controller.status==VpnController.Status.IDLE||controller.status==VpnController.Status.ERROR){stopForeground(STOP_FOREGROUND_REMOVE);handler.postDelayed(finishIdle,5000);return;}
   String nextNotification=notificationKey();if(!nextNotification.equals(notifiedState)){getSystemService(NotificationManager.class).notify(8,notification());notificationUpdates++;notifiedState=nextNotification;}
   handler.postDelayed(this,ConnectionMonitorPolicy.delay(controller.busy(),visible));
  }};
+ private void checkVip(boolean visible){
+  long now=SystemClock.elapsedRealtime();if(controller.status!=VpnController.Status.CONNECTED||!controller.vipMode()||now<nextVipCheck||!vipChecking.compareAndSet(false,true))return;
+  nextVipCheck=now+(visible?60000:300000);String current=session;
+  vipChecks.execute(()->{String rejected=null;try{org.json.JSONObject account=new com.kvpn.vip.DeviceVip(this).refresh(socket->protect(socket));String state=account.getJSONObject("license").getString("status");if(!"active".equals(state))rejected="VIP "+state.replace('_',' ')+". Contact your administrator.";}catch(com.kvpn.vip.DeviceVip.ApiException e){if(e.status==403)rejected="VIP device access was revoked. Ask your administrator for a new activation key.";}catch(Exception ignored){}finally{vipChecking.set(false);}if(rejected!=null){String reason=rejected;handler.post(()->{if(current.equals(session)&&controller.status==VpnController.Status.CONNECTED&&controller.vipMode()){controller.rejectVip(reason);monitorSoon();}});}});
+ }
  @Override public void onCreate(){super.onCreate();connectingWake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"KVPN:connecting");connectingWake.setReferenceCounted(false);controller=((KApplication)getApplication()).controller();connectivity=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);connectivity.registerNetworkCallback(new android.net.NetworkRequest.Builder().addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN).addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET).build(),networkCallback);requests=new BroadcastReceiver(){public void onReceive(Context c,Intent i){if(i.hasExtra("ui_visible")){long now=SystemClock.elapsedRealtime();boolean wasVisible=now<visibleUntil,visible=i.getBooleanExtra("ui_visible",false);visibleUntil=visible?now+ConnectionMonitorPolicy.UI_LEASE_MS:0;if(wasVisible!=visible)monitorSoon();}else{sampleTraffic();NativeVpnIpc.publish(FreeVpnService.this,controller,session);}}};registerReceiver(requests,new IntentFilter(NativeVpnIpc.REQUEST),NativeVpnIpc.PERMISSION,null,Build.VERSION.SDK_INT>=33?Context.RECEIVER_NOT_EXPORTED:0);getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("community-vpn","VPN connection",NotificationManager.IMPORTANCE_LOW));}
  private Notification notification(){PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,FreeVpnService.class).setAction(TunnelService.STOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);return new Notification.Builder(this,"community-vpn").setSmallIcon(R.drawable.ic_notification).setContentTitle(controller.dnsMode()?"K VPN · DNS only":controller.freeMode()?"K VPN · Free VPN":"K VPN · WARP").setContentText(controller.status==VpnController.Status.CONNECTED?"Connected · "+controller.freeCountryName():controller.message).setOngoing(true).setContentIntent(open).addAction(new Notification.Action.Builder(null,"Disconnect",stop).build()).build();}
  @Override public int onStartCommand(Intent intent,int flags,int id){
@@ -40,7 +49,7 @@ public final class FreeVpnService extends VpnService {
   else if(intent!=null&&NativeVpnIpc.CONNECT.equals(intent.getAction())){
    boolean warp=intent.getBooleanExtra("warp",false);boolean dnsOnly=intent.getBooleanExtra("dns_only",false);boolean tor=intent.getBooleanExtra("tor",false),vless=intent.getBooleanExtra("vless",false),outline=intent.getBooleanExtra("outline",false);if(warp?!(intent.getBooleanExtra("warp_consent",false)||intent.getBooleanExtra("imported",false)):!dnsOnly&&!(tor?intent.getBooleanExtra("tor_consent",false):vless?intent.getBooleanExtra("vless_consent",false):outline?intent.getBooleanExtra("outline_consent",false):intent.getBooleanExtra("free_consent",false))){stopSelf();return START_NOT_STICKY;}
    session=intent.getStringExtra("session");String country=intent.getStringExtra("country");if(country==null||!java.util.Arrays.asList(java.util.Locale.getISOCountries()).contains(country)){stopSelf();return START_NOT_STICKY;}
-   getSharedPreferences("free-settings",0).edit().putBoolean("auto_endpoint",intent.getBooleanExtra("auto_endpoint",true)).putBoolean("dns_only",dnsOnly).putBoolean("free_vpn",!warp).putBoolean("vless_mode",vless).putBoolean("vless_public_mode",intent.getBooleanExtra("vless_public",false)).putString("vless_country",intent.getStringExtra("vless_country")==null?"AUTO":intent.getStringExtra("vless_country")).putBoolean("vless_public_terms",intent.getBooleanExtra("vless_public",false)&&intent.getBooleanExtra("vless_consent",false)).putBoolean("vless_terms_accepted",intent.getBooleanExtra("vless_consent",false)).putString("free_country",country).putBoolean("free_auto",intent.getBooleanExtra("auto",false)).putBoolean("outline_prefer_warp",intent.getBooleanExtra("outline_prefer_warp",false)).putBoolean("outline_mode",outline).putBoolean("outline_terms_accepted",intent.getBooleanExtra("outline_consent",false)).putString("outline_server",intent.getStringExtra("outline_server")==null?"AUTO":intent.getStringExtra("outline_server")).putBoolean("free_terms_accepted",intent.getBooleanExtra("free_consent",false)).putBoolean("warp_terms_accepted",intent.getBooleanExtra("warp_consent",false)).putBoolean("free_prefer_warp",intent.getBooleanExtra("prefer_warp",false)).commit();
+   getSharedPreferences("free-settings",0).edit().putBoolean("auto_endpoint",intent.getBooleanExtra("auto_endpoint",true)).putBoolean("dns_only",dnsOnly).putBoolean("free_vpn",!warp).putBoolean("vless_mode",vless).putBoolean("vip_mode",intent.getBooleanExtra("vip",false)).putBoolean("vless_public_mode",intent.getBooleanExtra("vless_public",false)).putString("vless_country",intent.getStringExtra("vless_country")==null?"AUTO":intent.getStringExtra("vless_country")).putBoolean("vless_public_terms",intent.getBooleanExtra("vless_public",false)&&intent.getBooleanExtra("vless_consent",false)).putBoolean("vless_terms_accepted",intent.getBooleanExtra("vless_consent",false)).putString("free_country",country).putBoolean("free_auto",intent.getBooleanExtra("auto",false)).putBoolean("outline_prefer_warp",intent.getBooleanExtra("outline_prefer_warp",false)).putBoolean("outline_mode",outline).putBoolean("outline_terms_accepted",intent.getBooleanExtra("outline_consent",false)).putString("outline_server",intent.getStringExtra("outline_server")==null?"AUTO":intent.getStringExtra("outline_server")).putBoolean("free_terms_accepted",intent.getBooleanExtra("free_consent",false)).putBoolean("warp_terms_accepted",intent.getBooleanExtra("warp_consent",false)).putBoolean("free_prefer_warp",intent.getBooleanExtra("prefer_warp",false)).commit();
    getSharedPreferences("free-settings",0).edit().putBoolean("tor_mode",tor).putBoolean("tor_prefer_warp",intent.getBooleanExtra("tor_prefer_warp",false)).putBoolean("tor_terms_accepted",intent.getBooleanExtra("tor_consent",false)).commit();
    if(warp)getSharedPreferences("profiles",0).edit().putBoolean("use_imported",intent.getBooleanExtra("imported",false)).commit();
    visibleUntil=intent.getBooleanExtra("ui_visible",false)?SystemClock.elapsedRealtime()+ConnectionMonitorPolicy.UI_LEASE_MS:0;publishedState="";notifiedState=notificationKey();
@@ -50,6 +59,14 @@ public final class FreeVpnService extends VpnService {
  }
  public synchronized void startEngine(GateDirectory.Server server,String warpTransport)throws Exception{
   org.json.JSONObject config=new org.json.JSONObject(server.engineConfig());if(warpTransport!=null)NativeWarpTransport.attach(config,warpTransport);startConfig(config,server.name(),false);
+ }
+ public synchronized void startDeviceVipEngine()throws Exception{
+  nextVipCheck=SystemClock.elapsedRealtime()+60000;
+  stopTunnel();com.kvpn.vip.DeviceVip identity=new com.kvpn.vip.DeviceVip(this);org.json.JSONObject account=identity.refresh(socket->protect(socket));
+  String state=account.getJSONObject("license").getString("status");if(!"active".equals(state))throw new java.io.IOException("VIP "+state.replace('_',' ')+". Contact your administrator.");
+  VlessProfile profile=VlessProfile.parse(account.getString("vless"));org.json.JSONObject config=new org.json.JSONObject(profile.engineConfig(account.getString("host")));
+  com.kvpn.vip.VipBridge bridge=new com.kvpn.vip.VipBridge(identity,account,socket->protect(socket));
+  try{bridge.attach(config);startConfig(config,"VIP",true);vipBridge=bridge;}catch(Exception e){bridge.close();throw e;}
  }
  public synchronized void startVlessEngine(VlessProfile profile)throws Exception{
   String ip="";for(java.net.InetAddress address:java.net.InetAddress.getAllByName(profile.host))if(address instanceof java.net.Inet4Address&&GateDirectory.publicIp(address.getHostAddress())){ip=address.getHostAddress();break;}
@@ -74,6 +91,9 @@ public final class FreeVpnService extends VpnService {
   }
   if(defaultName.isEmpty())throw new java.io.IOException("No underlying internet network is available.");
   Builder builder=new Builder().setSession("K VPN · "+label).setUnderlyingNetworks(new android.net.Network[]{underlying}).setMtu(1280);
+  // The private administrator app must be able to re-enable this device after
+  // disabling its VIP allowance. Other apps remain inside the VPN.
+  try{builder.addDisallowedApplication("com.kvpn.manager");}catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
   if(controller.dnsMode())builder.addAddress("172.29.91.1",32).addAddress("fdfe:dcba:9911::1",128).addRoute("172.29.91.2",32).addRoute("fdfe:dcba:9911::2",128).addDnsServer("172.29.91.2").addDnsServer("fdfe:dcba:9911::2");
   else builder.addAddress("172.29.91.1",30).addAddress("fdfe:dcba:9911::1",126).addRoute("0.0.0.0",0).addRoute("::",0).addDnsServer("1.1.1.1");
   tun=builder.establish();
@@ -88,8 +108,8 @@ public final class FreeVpnService extends VpnService {
   startConfig(warp==null?TorConfig.tunnel(port):TorConfig.viaWarp(port,torSession.relayPort(),torSession.relayPassword(),warp),"Tor",true);
   if(!torSession.bootstrap(active,progress,warp==null?60000:120000)&&active.getAsBoolean())throw new java.io.IOException("Tor could not reach its network. This Wi-Fi may block Tor. Try another VPN mode; your profiles were kept.");
  }
- private synchronized void stopTunnel(){sampleTraffic();if(engine!=null){try{engine.close();}catch(Exception ignored){}engine=null;}if(tun!=null){try{tun.close();}catch(Exception ignored){}tun=null;}}
+ private synchronized void stopTunnel(){sampleTraffic();if(vipBridge!=null){vipBridge.close();vipBridge=null;}if(engine!=null){try{engine.close();}catch(Exception ignored){}engine=null;}if(tun!=null){try{tun.close();}catch(Exception ignored){}tun=null;}}
  public synchronized void stopEngine(){stopTunnel();if(torSession!=null){torSession.close();torSession=null;}}
  @Override public void onRevoke(){controller.disconnect();monitorSoon();super.onRevoke();}
- @Override public void onDestroy(){handler.removeCallbacks(monitor);handler.removeCallbacks(finishIdle);if(connectingWake.isHeld())connectingWake.release();try{unregisterReceiver(requests);}catch(Exception ignored){}try{connectivity.unregisterNetworkCallback(networkCallback);}catch(Exception ignored){}if(controller.ownsNativeService(this)&&controller.status!=VpnController.Status.IDLE&&controller.status!=VpnController.Status.ERROR)controller.disconnect();stopEngine();NativeVpnIpc.publish(this,controller,session);stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+ @Override public void onDestroy(){vipChecks.shutdownNow();handler.removeCallbacks(monitor);handler.removeCallbacks(finishIdle);if(connectingWake.isHeld())connectingWake.release();try{unregisterReceiver(requests);}catch(Exception ignored){}try{connectivity.unregisterNetworkCallback(networkCallback);}catch(Exception ignored){}if(controller.ownsNativeService(this)&&controller.status!=VpnController.Status.IDLE&&controller.status!=VpnController.Status.ERROR)controller.disconnect();stopEngine();NativeVpnIpc.publish(this,controller,session);stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
 }

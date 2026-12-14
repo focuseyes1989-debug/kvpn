@@ -1,5 +1,16 @@
 # Third-party notices
 
+## VIP QR scanning and activation display
+
+ZXing Android Embedded 4.3.0 (Copyright 2012-2022 ZXing authors, Journey Mobile)
+and ZXing Core 3.5.4 (Copyright ZXing authors) are used under Apache License 2.0.
+Sources: https://github.com/journeyapps/zxing-android-embedded and
+https://github.com/zxing/zxing . Notices and the full license are in the APK assets.
+QR camera processing and encoding run locally; scanned keys require Import confirmation.
+The camera activity additionally uses AndroidX Core 1.15.0 (Google/Android Open
+Source Project, Apache License 2.0), compatible with this project's compile SDK 35:
+https://developer.android.com/jetpack/androidx/releases/core .
+
 Android Tor mode uses Guardian Project `info.guardianproject:tor-android:0.4.9.18.1`, including the C Tor native runtime and Java control library. Source: https://github.com/guardianproject/tor-android and https://gitlab.com/torproject/tor . Upstream BSD and component license notices are bundled as `app/src/main/assets/Tor-Android-LICENSE.txt` and `Tor-LICENSE.txt` and can be opened in Settings → About → Licenses. AndroidX LocalBroadcastManager is Apache-2.0 licensed. The Tor name is used descriptively; K VPN is independent of the Tor Project. No Tor logo is included.
 
 Public REALITY mode fetches bounded country classifications and keys from https://github.com/Au1rxx/free-vpn-subscriptions at runtime. This independent directory does not operate the listed servers or guarantee their privacy, country accuracy or availability. Subscription content is parsed and validated as data, never executed.

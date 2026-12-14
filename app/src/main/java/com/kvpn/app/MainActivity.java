@@ -27,6 +27,7 @@ public final class MainActivity extends Activity {
     private VpnController vpn;
     private TextView status, title, subtitle, duration, download, upload, route, profileStatus,updateBanner,exitLocation,networkLabel;
     private PowerView power;
+    private LinearLayout vipBadge;private ImageView vipBadgeIcon;private TextView vipBadgeText;private org.json.JSONObject vipAccount;private boolean vipLoading,vipPageShowing,vipRefreshQueued;private Runnable vipPageRender;private long vipFileTime=-1;
     private Dialog networkPicker;
     private SpeedTestDialog speedTestDialog;
     private boolean outlinePickerShowing;
@@ -54,7 +55,7 @@ public final class MainActivity extends Activity {
         if(getSharedPreferences("settings",0).getLong("update_checked_at",0)<System.currentTimeMillis()-86400000L)checkUpdates(false);
     }
     @Override public void onConfigurationChanged(android.content.res.Configuration configuration){
-        super.onConfigurationChanged(configuration);boolean choosing=networkPicker!=null&&networkPicker.isShowing(),choosingOutline=outlinePickerShowing;if(networkPicker!=null)networkPicker.dismiss();buildUi();render();if(choosing){if(choosingOutline)outlineMenu();else networkMenu();}
+        super.onConfigurationChanged(configuration);boolean choosing=networkPicker!=null&&networkPicker.isShowing(),choosingOutline=outlinePickerShowing,choosingVip=vipPageShowing;if(networkPicker!=null)networkPicker.dismiss();buildUi();render();if(choosing){if(choosingVip)vipPage();else if(choosingOutline)outlineMenu();else networkMenu();}
         if(availableUpdate!=null){updateBanner.setText("Update "+availableUpdate.version+" available · Tap to install");updateBanner.setVisibility(View.VISIBLE);}
     }
     private int dp(float value) { return Math.round(value*getResources().getDisplayMetrics().density); }
@@ -86,7 +87,12 @@ public final class MainActivity extends Activity {
             v.setPadding(0,insets.getSystemWindowInsetTop(),0,insets.getSystemWindowInsetBottom());return insets.consumeSystemWindowInsets();
         });
         setContentView(scroll);
-        LinearLayout header=row();header.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+        LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);
+        vipBadge=row();vipBadge.setPadding(dp(12),0,dp(12),0);vipBadge.setFocusable(true);
+        android.util.TypedValue vipFeedback=new android.util.TypedValue();getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless,vipFeedback,true);vipBadge.setBackgroundResource(vipFeedback.resourceId);
+        vipBadgeIcon=new ImageView(this);vipBadgeIcon.setImageResource(R.drawable.ic_network_vip);vipBadgeIcon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);vipBadge.addView(vipBadgeIcon,new LinearLayout.LayoutParams(dp(24),dp(24)));
+        vipBadgeText=text("VIP",13,MUTED,true);vipBadgeText.setPadding(dp(7),0,0,0);vipBadgeText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);vipBadge.addView(vipBadgeText);
+        vipBadge.setOnClickListener(v->vipPage());header.addView(vipBadge,new LinearLayout.LayoutParams(-2,dp(48)));header.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
         ImageButton theme=iconButton(dark?R.drawable.ic_sun:R.drawable.ic_moon,dark?"Switch to light theme":"Switch to dark theme");
         header.addView(theme,new LinearLayout.LayoutParams(dp(48),dp(48)));
         theme.setOnClickListener(v->{getSharedPreferences("settings",0).edit().putBoolean("dark_theme",!dark).apply();recreate();});
@@ -103,13 +109,13 @@ public final class MainActivity extends Activity {
         power=new PowerView(this);power.theme(dark);power.setMinimumHeight(dp(200));root.addView(power,new LinearLayout.LayoutParams(-1,0,1));power.setOnClickListener(v->toggle());
         exitLocation=text("",12,GREEN,true);center(exitLocation);exitLocation.setPadding(0,0,0,dp(8));exitLocation.setVisibility(View.INVISIBLE);root.addView(exitLocation,new LinearLayout.LayoutParams(-1,dp(56)));
         duration=text("Tap to connect",12,MUTED,false);duration.setMinLines(2);center(duration);root.addView(duration);gap(root,12);
-        LinearLayout connection=row();connection.setPadding(dp(14),dp(12),dp(14),dp(12));connection.setBackground(shape(CARD,20,BORDER));
+        LinearLayout connection=row();connection.setPadding(dp(14),dp(12),dp(14),dp(12));connection.setBackground(SoftGlassDrawable.create(dark,getResources().getDisplayMetrics().density,20,true));connection.setElevation(dp(2));
         TextView network=text("↗",28,MINT,true);connection.addView(network,new LinearLayout.LayoutParams(dp(38),-2));
         LinearLayout networkCopy=column();networkLabel=text("WARP network",15,TEXT,true);networkLabel.setSingleLine(true);networkLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);networkCopy.addView(networkLabel);gap(networkCopy,4);route=text("Automatic route · WireGuard",11,MUTED,false);networkCopy.addView(route);
-        connection.addView(networkCopy,new LinearLayout.LayoutParams(0,-2,1));TextView free=text("FREE",10,MINT,true);free.setPadding(dp(9),dp(6),dp(9),dp(6));free.setBackground(shape(BADGE,8,0));connection.addView(free);
+        connection.addView(networkCopy,new LinearLayout.LayoutParams(0,-2,1));
         connection.setContentDescription("Choose VPN network");connection.setOnClickListener(v->networkMenu());root.addView(connection);gap(root,8);
         LinearLayout stats=row();download=stat(stats,"↓  DOWNLOADED"); View spacer=new View(this);stats.addView(spacer,new LinearLayout.LayoutParams(dp(12),1));upload=stat(stats,"↑  UPLOADED");root.addView(stats);gap(root,10);
-        profileStatus=text("✓  Built-in Free WARP · ready",12,MUTED,false);center(profileStatus);profileStatus.setPadding(0,dp(6),0,dp(6));profileStatus.setOnClickListener(v->profileMenu());root.addView(profileStatus);
+        profileStatus=text("✓  Built-in Free WARP · ready",12,MUTED,false);center(profileStatus);profileStatus.setPadding(0,dp(6),0,dp(6));profileStatus.setOnClickListener(v->{if(vpn.vipMode())vipPage();else profileMenu();});root.addView(profileStatus);
         
         TextView version=text("K VPN "+BuildConfig.VERSION_NAME+" · Check for updates",12,MUTED,false);center(version);version.setPadding(0,dp(10),0,dp(10));version.setMinHeight(dp(48));version.setOnClickListener(v->checkUpdates(true));root.addView(version);
         if(getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE)
@@ -139,7 +145,7 @@ public final class MainActivity extends Activity {
         setContentView(page);page.requestApplyInsets();
     }
     private TextView stat(LinearLayout parent,String label) {
-        LinearLayout card=column();card.setPadding(dp(14),dp(12),dp(14),dp(12));card.setBackground(shape(CARD,18,0));card.addView(text(label,10,MUTED,true));gap(card,6);
+        LinearLayout card=column();card.setPadding(dp(14),dp(12),dp(14),dp(12));card.setBackground(SoftGlassDrawable.create(dark,getResources().getDisplayMetrics().density,18,false));card.setElevation(dp(2));card.addView(text(label,10,MUTED,true));gap(card,6);
         TextView value=text("0 B",20,TEXT,true);card.addView(value);parent.addView(card,new LinearLayout.LayoutParams(0,-2,1));return value;
     }
     @Override protected void onResume(){super.onResume();NativeVpnIpc.observe(this,true);lastUiLease=SystemClock.elapsedRealtime();vpn.refreshRemote();handler.removeCallbacks(refresh);handler.post(refresh);if(pendingInstall!=null&&getPackageManager().canRequestPackageInstalls())installPendingUpdate();}
@@ -147,20 +153,22 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy(){if(speedTestDialog!=null)speedTestDialog.close();if(networkPicker!=null)networkPicker.dismiss();io.shutdown();super.onDestroy();}
     private void render() {
         vpn.checkRemote();
+        renderVipBadge();checkVipFile();
         boolean up=vpn.status==VpnController.Status.CONNECTED, busy=vpn.busy()||provisioning;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         exitLocation.setVisibility(up?View.VISIBLE:getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE?View.GONE:View.INVISIBLE);
-        exitLocation.setText(up ? vpn.exitLocation + (vpn.exitIp.isEmpty()?"":"\nVPN IP · "+vpn.exitIp) : "");
+        exitLocation.setText(up ? vpn.exitLocation + (vpn.vipMode()||vpn.exitIp.isEmpty()?"":"\nVPN IP · "+vpn.exitIp) : "");
         power.state(up,busy);download.setText(vpn.dnsMode()?"—":bytes(vpn.rx));upload.setText(vpn.dnsMode()?"—":bytes(vpn.tx));
         status.setText(provisioning ? "●  CREATING PROFILE" : up ? (vpn.dnsMode()?"●  DNS VERIFIED":vpn.torMode()?"●  TOR VERIFIED":vpn.freeMode()?"●  VPN VERIFIED":"●  WARP VERIFIED") : vpn.status==VpnController.Status.CONNECTING ? "●  CONNECTING" : vpn.status==VpnController.Status.STOPPING ? "●  DISCONNECTING" : vpn.status==VpnController.Status.ERROR ? "●  CONNECTION FAILED" : "●  NOT CONNECTED");
         int stateColor=up?GREEN:busy?(dark?0xFF7DB8FF:0xFF2563EB):(dark?0xFFFFA0A8:0xFFB54752);
         status.setTextColor(stateColor);
         title.setText(up ? "Connected" : busy ? "Connecting…" : "Your connection.");
-        subtitle.setText(provisioning ? "Creating a profile for this device…" : vpn.status==VpnController.Status.ERROR ? vpn.message : busy ? vpn.message : up ? (vpn.dnsMode()?"Encrypted DNS only · your IP stays unchanged.":vpn.torMode()?"Your TCP traffic is routed through Tor.":vpn.vlessMode()?"Your VLESS + REALITY connection is active.":vpn.outlineMode()?"Your Shadowsocks connection is active.":vpn.freeMode()?"Your community VPN connection is active.":"Your internet is routed through WARP.") : vpn.dnsMode()?"Encrypt DNS queries; keep your normal internet route.":vpn.torMode()?"Connect for free through the Tor network.":vpn.vlessMode()?(vpn.publicVlessMode()?"Choose a country and connect with REALITY.":"Connect using your imported REALITY key."):vpn.outlineMode()?"Choose a free Shadowsocks server.":vpn.freeMode()?"Choose a country and connect for free.":"One tap to connect with free WARP.");
+        subtitle.setText(vpn.vipMode()&&!provisioning&&!busy&&!up&&vpn.status!=VpnController.Status.ERROR?"Connect using your private VIP key.":provisioning ? "Creating a profile for this device…" : vpn.status==VpnController.Status.ERROR ? vpn.message : busy ? vpn.message : up ? (vpn.dnsMode()?"Encrypted DNS only · your IP stays unchanged.":vpn.torMode()?"Your TCP traffic is routed through Tor.":vpn.vlessMode()?"Your VLESS + REALITY connection is active.":vpn.outlineMode()?"Your Shadowsocks connection is active.":vpn.freeMode()?"Your community VPN connection is active.":"Your internet is routed through WARP.") : vpn.dnsMode()?"Encrypt DNS queries; keep your normal internet route.":vpn.torMode()?"Connect for free through the Tor network.":vpn.vlessMode()?(vpn.publicVlessMode()?"Choose a country and connect with REALITY.":"Connect using your imported REALITY key."):vpn.outlineMode()?"Choose a free Shadowsocks server.":vpn.freeMode()?"Choose a country and connect for free.":"One tap to connect with free WARP.");
         duration.setText(up ? "CONNECTED FOR  " + elapsed(SystemClock.elapsedRealtime()-vpn.connectedAt) : busy ? !vpn.freeMode()&&vpn.store.needsDeviceProfile()?"First setup takes longer. Later connections reuse your profile.":"Keep K VPN open while connecting" : "Tap to connect");
-        networkLabel.setText(vpn.dnsMode()?"1.1.1.1 · DNS only  ›":vpn.torMode()?"Tor · Automatic circuit  ›":vpn.vlessMode()?(vpn.publicVlessMode()?(vpn.vlessCountry().equals("AUTO")?"Auto":ExitCountry.label(vpn.vlessCountry()))+" · REALITY  ›":"VLESS + REALITY  ›"):vpn.outlineMode()?"Shadowsocks · VPNBook  ›":vpn.freeMode()?(vpn.freeAuto()?"Auto · Best available":ExitCountry.label(vpn.freeCountry()))+"  ›":"WARP network  ›");
-        route.setText(up||vpn.busy() ? vpn.endpoint : vpn.dnsMode()?"Cloudflare · DNS over HTTPS":vpn.torMode()?"Free Tor network · TCP only":vpn.vlessMode()?(vpn.publicVlessMode()?"Public servers · REALITY":"Imported server · REALITY"):vpn.outlineMode()?"VPNBook · Shadowsocks":vpn.freeMode()?"Community servers · OpenVPN":"Automatic route · WireGuard");
-        profileStatus.setText(vpn.dnsMode()?"DNS only · Private DNS / app DNS may bypass this":vpn.torMode()?(vpn.usingWarpTransport?"Tor · WARP transport · experimental":"Tor · volunteer network · experimental"):vpn.vlessMode()?(vpn.publicVlessMode()?"Public directory · availability varies":"Imported key · encrypted on this device"):vpn.outlineMode()?(vpn.usingWarpTransport?"VPNBook · WARP transport":"VPNBook · free personal service"):vpn.freeMode()?(vpn.usingWarpTransport?"VPN Gate · WARP transport":"VPN Gate · volunteer servers"):vpn.store.usingDefault() ? vpn.store.hasPersonalDefault()?"✓  Built-in Free WARP · personal profile":"✓  Built-in Free WARP · ready" : "✓  Imported configuration · active");
+        if(vpn.vipMode())subtitle.setText(hideVipAddress(subtitle.getText().toString()));
+        networkLabel.setText(vpn.vipMode()?"VIP · Private server  ›":vpn.dnsMode()?"1.1.1.1 · DNS only  ›":vpn.torMode()?"Tor · Automatic circuit  ›":vpn.vlessMode()?(vpn.publicVlessMode()?(vpn.vlessCountry().equals("AUTO")?"Auto":ExitCountry.label(vpn.vlessCountry()))+" · REALITY  ›":"VLESS + REALITY  ›"):vpn.outlineMode()?"Shadowsocks · VPNBook  ›":vpn.freeMode()?(vpn.freeAuto()?"Auto · Best available":ExitCountry.label(vpn.freeCountry()))+"  ›":"WARP network  ›");
+        route.setText(up||vpn.busy() ? vpn.endpoint : vpn.vipMode()?"Private server · Device locked":vpn.dnsMode()?"Cloudflare · DNS over HTTPS":vpn.torMode()?"Free Tor network · TCP only":vpn.vlessMode()?(vpn.publicVlessMode()?"Public servers · REALITY":"Imported server · REALITY"):vpn.outlineMode()?"VPNBook · Shadowsocks":vpn.freeMode()?"Community servers · OpenVPN":"Automatic route · WireGuard");
+        profileStatus.setText(vpn.vipMode()?"VIP · device locked · managed allowance":vpn.dnsMode()?"DNS only · Private DNS / app DNS may bypass this":vpn.torMode()?(vpn.usingWarpTransport?"Tor · WARP transport · experimental":"Tor · volunteer network · experimental"):vpn.vlessMode()?(vpn.publicVlessMode()?"Public directory · availability varies":"Imported key · encrypted on this device"):vpn.outlineMode()?(vpn.usingWarpTransport?"VPNBook · WARP transport":"VPNBook · free personal service"):vpn.freeMode()?(vpn.usingWarpTransport?"VPN Gate · WARP transport":"VPN Gate · volunteer servers"):vpn.store.usingDefault() ? vpn.store.hasPersonalDefault()?"✓  Built-in Free WARP · personal profile":"✓  Built-in Free WARP · ready" : "✓  Imported configuration · active");
         if(up) vpn.updateStatistics();
     }
     static String bytes(long value) {
@@ -201,14 +209,67 @@ public final class MainActivity extends Activity {
         super.onActivityResult(code,result,data);
         if(code==101){if(result==RESULT_OK)startConnection();else notice("VPN permission needed","K VPN can only connect after you approve Android's VPN connection request.");}
         if(code==202 && result==RESULT_OK && data!=null && data.getData()!=null)importUri(data.getData());
+        if(code==205 && result==RESULT_OK && data!=null && data.getData()!=null)importVipUri(data.getData());
+        if(code==206){String scanned=result==RESULT_OK&&data!=null?data.getStringExtra(com.google.zxing.client.android.Intents.Scan.RESULT):null;
+            if(scanned==null){vipPage();return;}
+            try{showVipImport(VipQrPayload.parse(scanned));}catch(Exception error){notice("Not a VIP QR code","Scan a private kvip:// activation key supplied by your K VPN administrator. Your existing profile was kept.");}
+        }
     }
     private void freeConsent(){new AlertDialog.Builder(this).setTitle("Free VPN · privacy")
         .setMessage("Free VPN uses VPN Gate volunteer servers. Countries, speed and availability vary. VPN Gate retains connection logs for 3 months or more; volunteer servers retain packet-header logs for at least 2 weeks. Your source IP and connection details may be recorded. This is not a no-logs service. If you already accepted and set up WARP, your personal WARP profile may carry the community connection on blocked networks. Selected country is the server directory location; IP geolocation may differ. Country lookup uses ipwho.is through the VPN.")
         .setNeutralButton("Read policy",(d,w)->open("https://www.vpngate.net/en/about_abuse.aspx")).setNegativeButton("Cancel",null)
         .setPositiveButton("Agree & connect",(d,w)->{getSharedPreferences("settings",0).edit().putBoolean("free_terms_accepted",true).apply();requestConnection();}).show();}
+    private String hideVipAddress(String value){
+        if(value==null)return "";String host=vipAccount==null?"":vipAccount.optString("host","");
+        if(!host.isEmpty())value=value.replace(host,"[hidden]");
+        return value.replaceAll("(?<![\\d.])(?:\\d{1,3}\\.){3}\\d{1,3}(?![\\d.])","[hidden]");
+    }
+    private String vipState(){
+        if(vipAccount==null)return "Free";
+        org.json.JSONObject k=vipAccount.optJSONObject("license");if(k==null)return "Unavailable";
+        String state=k.optString("status","unavailable");
+        if(!k.optBoolean("enabled",true))return "Disabled";
+        long expiry=k.optLong("expires",0);if(expiry>0&&System.currentTimeMillis()/1000>=expiry)return "Expired";
+        if(!k.isNull("quota")&&k.optLong("up")+k.optLong("down")>=k.optLong("quota"))return "Data limit reached";
+        return "active".equals(state)?"Active":state.replace('_',' ');
+    }
+    private void renderVipBadge(){
+        if(vipBadge==null)return;boolean active="Active".equals(vipState());int accent=active?(dark?0xFFF5C467:0xFFA36308):MUTED;
+        vipBadgeIcon.setImageTintList(android.content.res.ColorStateList.valueOf(accent));vipBadgeText.setTextColor(accent);vipBadge.setContentDescription("VIP Private Server · "+vipState());vipBadge.setTooltipText("VIP access: "+vipState()+" · Open private server");
+    }
+    private void checkVipFile(){long time=new File(getNoBackupFilesDir(),"device-vip.enc").lastModified();if(time!=vipFileTime&&!vipLoading)loadVipDetails(false);}
+    private void loadVipDetails(boolean remote){
+        if(vipLoading){if(remote)vipRefreshQueued=true;return;}vipLoading=true;if(vipPageRender!=null)vipPageRender.run();
+        io.execute(()->{org.json.JSONObject data=null;String problem=null;try{com.kvpn.vip.DeviceVip identity=new com.kvpn.vip.DeviceVip(this);if(identity.exists())data=remote?identity.refresh(null):identity.load();}
+            catch(Exception e){problem=e instanceof com.kvpn.vip.DeviceVip.ApiException&&((com.kvpn.vip.DeviceVip.ApiException)e).status==403?"This device access was revoked. Ask your administrator to reset it.":"Could not refresh. Showing saved details.";try{data=new com.kvpn.vip.DeviceVip(this).load();if(e instanceof com.kvpn.vip.DeviceVip.ApiException&&((com.kvpn.vip.DeviceVip.ApiException)e).status==403){data.getJSONObject("license").put("status","revoked").put("enabled",false);new com.kvpn.vip.DeviceVip(this).save(data);}}catch(Exception ignored){}}
+            org.json.JSONObject result=data;String error=problem;runOnUiThread(()->{if(isFinishing()||isDestroyed())return;vipLoading=false;vipAccount=result;vipFileTime=new File(getNoBackupFilesDir(),"device-vip.enc").lastModified();renderVipBadge();if(vipPageRender!=null)vipPageRender.run();if(remote&&error!=null)android.widget.Toast.makeText(this,error,android.widget.Toast.LENGTH_LONG).show();if(vipRefreshQueued){vipRefreshQueued=false;loadVipDetails(true);}});});
+    }
+    private void vipPage(){
+        if(networkPicker!=null&&networkPicker.isShowing())return;vipPageShowing=true;outlinePickerShowing=false;
+        LinearLayout panel=column();panel.setBackgroundColor(BG);Dialog dialog=new Dialog(this,dark?R.style.AppThemeDark:R.style.AppTheme);dialog.setContentView(panel);networkPicker=dialog;
+        LinearLayout heading=row();ImageButton back=iconButton(R.drawable.ic_arrow_back,"Back from VIP Private Server");back.setOnClickListener(v->dialog.dismiss());heading.addView(back,new LinearLayout.LayoutParams(dp(44),dp(48)));heading.addView(text("VIP Private Server",18,TEXT,true),new LinearLayout.LayoutParams(0,-2,1));panel.addView(heading);
+        ScrollView scroll=new ScrollView(this);LinearLayout body=column();body.setPadding(dp(8),dp(16),dp(8),dp(16));scroll.addView(body);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        ImageView crown=new ImageView(this);crown.setImageResource(R.drawable.ic_network_vip);crown.setImageTintList(android.content.res.ColorStateList.valueOf(dark?0xFFF5C467:0xFFA36308));LinearLayout.LayoutParams crownSize=new LinearLayout.LayoutParams(dp(44),dp(44));crownSize.gravity=Gravity.CENTER_HORIZONTAL;body.addView(crown,crownSize);gap(body,12);
+        TextView access=text("",21,TEXT,true);center(access);body.addView(access);gap(body,16);
+        TextView details=text("",14,MUTED,false);details.setLineSpacing(dp(5),1);details.setPadding(dp(18),dp(16),dp(18),dp(16));details.setBackground(shape(CARD,16,BORDER));body.addView(details,new LinearLayout.LayoutParams(-1,-2));gap(body,16);
+        Button use=new Button(this);use.setText("Use VIP server");use.setAllCaps(false);body.addView(use,new LinearLayout.LayoutParams(-1,dp(48)));use.setOnClickListener(v->{if(vpn.busy()||vpn.status==VpnController.Status.CONNECTED){notice("Disconnect first","Disconnect before selecting your private server.");return;}selectVip();dialog.dismiss();render();});gap(body,8);
+        Button importKey=new Button(this);importKey.setText("Import VIP key");importKey.setAllCaps(false);body.addView(importKey,new LinearLayout.LayoutParams(-1,dp(48)));importKey.setOnClickListener(v->{if(vpn.busy()||vpn.status==VpnController.Status.CONNECTED){notice("Disconnect first","Disconnect before importing a VIP key.");return;}importVlessKey(dialog,true);});gap(body,8);
+        Button refreshKey=new Button(this);refreshKey.setText("Refresh access");refreshKey.setAllCaps(false);body.addView(refreshKey,new LinearLayout.LayoutParams(-1,dp(48)));refreshKey.setOnClickListener(v->loadVipDetails(true));
+        gap(body,16);TextView help=text("Private family access · One key, one device\nYour administrator manages expiry and total data allowance.",12,MUTED,false);center(help);help.setLineSpacing(dp(4),1);body.addView(help);
+        for(Button button:new Button[]{use,importKey,refreshKey}){button.setTextSize(14);button.setPadding(dp(12),0,dp(12),0);button.setBackgroundTintList(null);button.setBackground(shape(button==use?(dark?0xFFF5C467:0xFFA36308):CARD,14,button==use?0:BORDER));button.setTextColor(button==use?(dark?0xFF261D0B:Color.WHITE):TEXT);}
+        if(getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE){
+            body.removeAllViews();LinearLayout columns=row();columns.setGravity(Gravity.TOP);LinearLayout info=column(),actions=column();LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,-2,1);left.setMarginEnd(dp(18));columns.addView(info,left);columns.addView(actions,new LinearLayout.LayoutParams(0,-2,1));body.addView(columns);
+            LinearLayout summary=row();summary.setGravity(Gravity.CENTER);summary.addView(crown,new LinearLayout.LayoutParams(dp(26),dp(26)));access.setTextSize(18);access.setPadding(dp(10),0,0,0);summary.addView(access,new LinearLayout.LayoutParams(-2,-2));info.addView(summary);gap(info,12);details.setTextSize(12);details.setPadding(dp(14),dp(10),dp(14),dp(10));info.addView(details);
+            for(Button button:new Button[]{use,importKey,refreshKey}){actions.addView(button,new LinearLayout.LayoutParams(-1,dp(42)));gap(actions,8);}help.setTextSize(10);help.setLineSpacing(dp(2),1);actions.addView(help);
+        }
+        vipPageRender=()->{String state=vipState();refreshKey.setText(vipLoading?"Refreshing…":"Refresh access");access.setText(vipAccount==null?"No VIP access":"VIP · "+state);use.setVisibility(vipAccount==null?View.GONE:View.VISIBLE);use.setEnabled("Active".equals(state));refreshKey.setEnabled(vipAccount!=null&&!vipLoading);
+            if(vipAccount==null)details.setText("Import the activation key supplied by your administrator to use your private server.");else{org.json.JSONObject k=vipAccount.optJSONObject("license");if(k!=null){long used=k.optLong("up")+k.optLong("down"),expiry=k.optLong("expires");String until=expiry>0?android.text.format.DateFormat.getMediumDateFormat(this).format(new java.util.Date(expiry*1000)):"—";details.setText(k.optString("name","Private server")+"\nExpires  "+until+"\nUsed  "+vipBytes(used)+(k.isNull("quota")?" · Unlimited":" / "+vipBytes(k.optLong("quota"))+"\nRemaining  "+vipBytes(Math.max(0,k.optLong("quota")-used)))+"\nDevice locked · 1 device"+(vpn.vipMode()?"\nSelected network":""));}}};
+        vipPageRender.run();dialog.setOnDismissListener(d->{vipPageRender=null;vipPageShowing=false;checkVipFile();});showFullPicker(dialog,panel);loadVipDetails(true);
+    }
+    private String vipBytes(long n){return String.format(Locale.getDefault(),"%.1f %s",n>=1000000000L?n/1e9:n>=1000000?n/1e6:n/1e3,n>=1000000000L?"GB":n>=1000000?"MB":"KB");}
     private void networkMenu(){
-        outlinePickerShowing=false;
-        if(vpn.busy()||vpn.status==VpnController.Status.CONNECTED){notice("Disconnect first","Disconnect before changing VPN mode or country.");return;}
+        outlinePickerShowing=false;vipPageShowing=false;
+        if(provisioning||vpn.busy()||vpn.status==VpnController.Status.CONNECTED){notice("Disconnect first","Finish setup or disconnect before changing VPN mode or country.");return;}
         boolean wide=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
         LinearLayout panel=column();panel.setBackgroundColor(BG);panel.setPadding(dp(12),dp(4),dp(12),dp(4));
         Dialog dialog=new Dialog(this,dark?R.style.AppThemeDark:R.style.AppTheme);dialog.setContentView(panel);networkPicker=dialog;
@@ -283,7 +344,7 @@ public final class MainActivity extends Activity {
         .setNegativeButton("Cancel",null).setPositiveButton("Agree & connect",(d,w)->{getSharedPreferences("settings",0).edit().putBoolean("tor_terms_accepted",true).apply();requestConnection();}).show();}
     private void addNetworkSection(LinearLayout parent,String title,LinearLayout body,Runnable onShow,boolean fill){
         LinearLayout toggle=row();toggle.setPadding(dp(12),0,dp(12),0);toggle.setBackground(shape(CARD,10,BORDER));
-        android.widget.ImageView icon=new android.widget.ImageView(this);icon.setImageResource(title.equals("WARP")?R.drawable.ic_network_cloud:title.equals("Shadowsocks")?R.drawable.ic_network_plane:R.drawable.ic_network_lock);icon.setImageTintList(android.content.res.ColorStateList.valueOf(title.equals("WARP")?(dark?0xFFFFBC66:0xFFD96B16):title.equals("Shadowsocks")?(dark?0xFF7DB8FF:0xFF2563EB):GREEN));icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams iconSize=new LinearLayout.LayoutParams(dp(20),dp(20));iconSize.setMarginEnd(dp(10));toggle.addView(icon,iconSize);
+        android.widget.ImageView icon=new android.widget.ImageView(this);icon.setImageResource(title.startsWith("VIP")?R.drawable.ic_network_vip:title.equals("WARP")?R.drawable.ic_network_cloud:title.equals("Shadowsocks")?R.drawable.ic_network_plane:R.drawable.ic_network_lock);icon.setImageTintList(android.content.res.ColorStateList.valueOf(title.startsWith("VIP")?(dark?0xFFF5C467:0xFFA36308):title.equals("WARP")?(dark?0xFFFFBC66:0xFFD96B16):title.equals("Shadowsocks")?(dark?0xFF7DB8FF:0xFF2563EB):GREEN));icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams iconSize=new LinearLayout.LayoutParams(dp(20),dp(20));iconSize.setMarginEnd(dp(10));toggle.addView(icon,iconSize);
         toggle.addView(text(title,13,TEXT,true),new LinearLayout.LayoutParams(0,-2,1));android.widget.ImageView arrow=new android.widget.ImageView(this);arrow.setImageResource(R.drawable.ic_expand_more);arrow.setImageTintList(android.content.res.ColorStateList.valueOf(MUTED));arrow.setScaleType(android.widget.ImageView.ScaleType.CENTER);arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);toggle.addView(arrow,new LinearLayout.LayoutParams(dp(28),-1));
         toggle.setContentDescription("Show "+title);LinearLayout.LayoutParams headerSize=new LinearLayout.LayoutParams(-1,dp(44));headerSize.topMargin=dp(6);parent.addView(toggle,headerSize);
         body.setVisibility(View.GONE);LinearLayout.LayoutParams bodySize=new LinearLayout.LayoutParams(-1,fill?0:-2,fill?1:0);bodySize.topMargin=dp(4);parent.addView(body,bodySize);
@@ -314,20 +375,48 @@ public final class MainActivity extends Activity {
     }
     private void populatePublicVless(Dialog dialog,LinearLayout body,boolean refresh,java.util.concurrent.Future<?>[] task){
         LinearLayout tools=row();TextView source=text("Loading countries…",10,MUTED,false);tools.addView(source,new LinearLayout.LayoutParams(0,-2,1));TextView add=text("＋",24,MUTED,false);center(add);add.setContentDescription("Import VLESS key");tools.addView(add,new LinearLayout.LayoutParams(dp(44),dp(36)));add.setOnClickListener(v->importVlessKey(dialog));body.addView(tools);source.setOnClickListener(v->{if(task[0]!=null)task[0].cancel(true);body.removeAllViews();populatePublicVless(dialog,body,true,task);});
-        if(new ProfileStore(this,"vless_import").exists()){TextView imported=text("Use imported key  ›",12,TEXT,true);imported.setGravity(Gravity.CENTER_VERTICAL);imported.setPadding(dp(12),0,dp(12),0);body.addView(imported,new LinearLayout.LayoutParams(-1,dp(40)));imported.setOnClickListener(v->{getSharedPreferences("settings",0).edit().putBoolean("dns_only",false).putBoolean("tor_mode",false).putBoolean("free_vpn",true).putBoolean("vless_mode",true).putBoolean("outline_mode",false).putBoolean("vless_public_mode",false).apply();dialog.dismiss();render();});}
+        if(new ProfileStore(this,"vless_import").exists()){TextView imported=text("Use imported key  ›",12,TEXT,true);imported.setGravity(Gravity.CENTER_VERTICAL);imported.setPadding(dp(12),0,dp(12),0);body.addView(imported,new LinearLayout.LayoutParams(-1,dp(40)));imported.setOnClickListener(v->{getSharedPreferences("settings",0).edit().putBoolean("dns_only",false).putBoolean("tor_mode",false).putBoolean("free_vpn",true).putBoolean("vless_mode",true).putBoolean("outline_mode",false).putBoolean("vless_public_mode",false).putBoolean("vip_mode",false).putBoolean("vless_terms_accepted",false).apply();dialog.dismiss();render();});}
         FrameLayout area=new FrameLayout(this);area.setBackground(shape(CARD,12,BORDER));body.addView(area,new LinearLayout.LayoutParams(-1,0,1));ListView list=new ListView(this);list.setDivider(null);TcpQuality quality=qualitySession(list);area.addView(list,new FrameLayout.LayoutParams(-1,-1));ProgressBar spinner=new ProgressBar(this);spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(dark?0xFF7DB8FF:0xFF2563EB));area.addView(spinner,new FrameLayout.LayoutParams(dp(40),dp(40),Gravity.CENTER));
         java.util.List<String> codes=new java.util.ArrayList<>();list.setOnItemClickListener((parent,view,position,id)->{if(vpn.busy()||vpn.status==VpnController.Status.CONNECTED||position<0||position>=codes.size())return;getSharedPreferences("settings",0).edit().putBoolean("dns_only",false).putBoolean("tor_mode",false).putBoolean("free_vpn",true).putBoolean("vless_mode",true).putBoolean("outline_mode",false).putBoolean("vless_public_mode",true).putString("vless_country",codes.get(position)).apply();dialog.dismiss();render();});
         task[0]=io.submit(()->{try{VlessDirectory.Countries result=VlessDirectory.countries(this,refresh);runOnUiThread(()->{if(isFinishing()||isDestroyed()||!dialog.isShowing())return;codes.add("AUTO");codes.addAll(result.codes);java.util.List<String> labels=new java.util.ArrayList<>();for(String code:codes)labels.add(code.equals("AUTO")?"⚡ Auto · Available server":ExitCountry.label(code));list.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,labels){@Override public View getView(int position,View recycled,android.view.ViewGroup parent){String code=codes.get(position);if(!code.equals("AUTO"))quality.request(code,()->{VlessDirectory.Keys keys=VlessDirectory.keys(MainActivity.this,code,false);long best=Long.MAX_VALUE;int sampled=0;for(VlessProfile profile:keys.profiles){if(quality.closed()||Thread.currentThread().isInterrupted())return TcpQuality.UNAVAILABLE;long ms=TcpQuality.measure(profile.host,profile.port);if(ms>=0)best=Math.min(best,ms);if(++sampled==2)break;}return best==Long.MAX_VALUE?TcpQuality.FAILED:best;},()->runOnUiThread(()->{if(!quality.closed()&&dialog.isShowing())notifyDataSetChanged();}));return qualityRow(labels.get(position),code.equals("AUTO")?null:quality.value(code));}});spinner.setVisibility(View.GONE);source.setText((result.cached?"Saved":"Live")+" directory · TCP samples · Tap to refresh");});}catch(Exception error){runOnUiThread(()->{if(!dialog.isShowing())return;spinner.setVisibility(View.GONE);source.setText("Countries unavailable · Tap to retry or import ＋");});}});
     }
-    private void vlessConsent(){new AlertDialog.Builder(this).setTitle("Connect to imported server")
-        .setMessage("This server is supplied by your access-key provider. Its operator can see connection metadata and unencrypted traffic; privacy and availability depend on that provider. Importing a key does not include a free server subscription. K VPN stores the key encrypted on this device and verifies HTTPS through the VPN before showing Connected. IP country lookup uses ipwho.is through the VPN.")
+    private void vlessConsent(){new AlertDialog.Builder(this).setTitle(vpn.vipMode()?"Connect to VIP server":"Connect to imported server")
+        .setMessage(vpn.vipMode()?"This private server is supplied by your K VPN administrator. This activation is locked to this installation. Your administrator controls expiry, total uploaded/downloaded bytes and revocation. Reinstalling requires a device reset. Server operators can see connection metadata and unencrypted traffic, so use HTTPS. The key is encrypted on this device. K VPN verifies HTTPS before Connected and uses ipwho.is through the VPN for IP country lookup.":"This server is supplied by your access-key provider. Its operator can see connection metadata and unencrypted traffic; privacy and availability depend on that provider. Importing a key does not include a free server subscription. K VPN stores the key encrypted on this device and verifies HTTPS through the VPN before showing Connected. IP country lookup uses ipwho.is through the VPN.")
         .setNegativeButton("Cancel",null).setPositiveButton("Agree & connect",(d,w)->{getSharedPreferences("settings",0).edit().putBoolean("vless_terms_accepted",true).apply();requestConnection();}).show();}
-    private void importVlessKey(Dialog picker){
+    private void selectVip(){getSharedPreferences("settings",0).edit().putBoolean("vip_mode",true).putBoolean("vless_public_mode",false).putBoolean("dns_only",false).putBoolean("tor_mode",false).putBoolean("free_vpn",true).putBoolean("outline_mode",false).putBoolean("vless_mode",true).putBoolean("vless_terms_accepted",false).apply();}
+    private void importVipUri(Uri uri){
+        if(vpn.busy()||vpn.status==VpnController.Status.CONNECTED){notice("Disconnect first","Disconnect before importing a VIP key.");return;}
+        provisioning=true;render();
+        io.execute(()->{try(InputStream input=getContentResolver().openInputStream(uri)){
+            if(input==null)throw new IOException();byte[] bytes=Streams.read(input,8193);if(bytes.length>8192)throw new IOException();
+            String key=new String(bytes,StandardCharsets.UTF_8).trim();new com.kvpn.vip.DeviceVip(this).activate(key,"client",null);selectVip();
+            runOnUiThread(()->{provisioning=false;if(!isFinishing()&&!isDestroyed()){render();notice("VIP key imported","VIP is locked to this installation. Your administrator manages expiry and total usage. Other VPN profiles were kept.");}});
+        }catch(Exception error){runOnUiThread(()->{provisioning=false;if(!isFinishing()&&!isDestroyed()){render();notice("VIP key not imported","Choose a text file containing your kvip:// device activation key.");}});}});
+    }
+    private void importVlessKey(Dialog picker){importVlessKey(picker,false);}
+    private void showVipImport(String scanned){importVlessKey(new Dialog(this),true,scanned);}
+    private void scanVipQr(){
+        if(provisioning||vpn.busy()||vpn.status==VpnController.Status.CONNECTED){notice("Disconnect first","Disconnect before importing a VIP key.");return;}
+        Intent scan=new Intent(this,VipQrCaptureActivity.class).setAction(com.google.zxing.client.android.Intents.Scan.ACTION)
+            .putExtra(com.google.zxing.client.android.Intents.Scan.FORMATS,"QR_CODE")
+            .putExtra(com.google.zxing.client.android.Intents.Scan.PROMPT_MESSAGE,"Scan your private K VPN activation QR code")
+            .putExtra(com.google.zxing.client.android.Intents.Scan.BEEP_ENABLED,false)
+            .putExtra(com.google.zxing.client.android.Intents.Scan.BARCODE_IMAGE_ENABLED,false)
+            .putExtra(com.google.zxing.client.android.Intents.Scan.ORIENTATION_LOCKED,false);
+        startActivityForResult(scan,206);
+    }
+    private void importVlessKey(Dialog picker,boolean vip){importVlessKey(picker,vip,"");}
+    private void importVlessKey(Dialog picker,boolean vip,String scanned){
         picker.dismiss();
-        EditText field=new EditText(this);field.setHint("vless://…");field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);field.setSingleLine(false);field.setMinLines(3);field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        EditText field=new EditText(this);field.setHint(vip?"kvip://…":"vless://…");field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);field.setSingleLine(false);field.setMinLines(3);field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         LinearLayout content=column();content.setPadding(dp(20),dp(8),dp(20),dp(8));content.addView(field);
-        AlertDialog prompt=new AlertDialog.Builder(this).setTitle("Import VLESS + REALITY").setMessage("Paste one TCP REALITY key. Vision is supported. Import replaces only the previous VLESS key; other VPN profiles are kept.").setView(content).setNegativeButton("Cancel",null).setPositiveButton("Import",null).create();
-        prompt.setOnShowListener(d->prompt.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String key=field.getText().toString().trim();try{VlessProfile.parse(key);}catch(Exception error){field.setError(error.getMessage());return;}prompt.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);io.execute(()->{try{new ProfileStore(this,"vless_import").save(key);getSharedPreferences("settings",0).edit().putBoolean("vless_terms_accepted",false).putBoolean("vless_public_mode",false).putBoolean("dns_only",false).putBoolean("tor_mode",false).putBoolean("free_vpn",true).putBoolean("outline_mode",false).putBoolean("vless_mode",true).apply();runOnUiThread(()->{prompt.dismiss();picker.dismiss();render();});}catch(Exception error){runOnUiThread(()->{prompt.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);field.setError("Could not save the key securely. Try again.");});}});}));prompt.show();prompt.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        if(vip&&!scanned.isEmpty())field.setText(scanned);
+        Button qr=vip?new Button(this):null;
+        if(qr!=null){qr.setText("Scan QR code");qr.setAllCaps(false);qr.setContentDescription("Scan VIP QR code");content.addView(qr,new LinearLayout.LayoutParams(-1,dp(48)));}
+        AlertDialog prompt=new AlertDialog.Builder(this).setTitle(vip?"Import VIP key":"Import VLESS + REALITY").setMessage(vip?"Paste your private device activation key. First activation locks it to this installation. Reinstalling requires a device reset by your administrator.":"Paste one TCP REALITY key. Vision is supported. Import replaces only the previous VLESS key; other VPN profiles are kept.").setView(content).setNegativeButton("Cancel",null).setPositiveButton("Import",null).create();
+        if(qr!=null)qr.setOnClickListener(v->{prompt.dismiss();scanVipQr();});
+        if(vip)prompt.setButton(AlertDialog.BUTTON_NEUTRAL,"Choose key file",(d,w)->{Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("text/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(intent,205);});
+        prompt.setOnShowListener(d->prompt.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String key=field.getText().toString().trim();try{if(vip)com.kvpn.vip.DeviceVip.activation(key);else VlessProfile.parse(key);}catch(Exception error){field.setError(error.getMessage());return;}prompt.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);io.execute(()->{try{if(vip)new com.kvpn.vip.DeviceVip(this).activate(key,"client",null);else new ProfileStore(this,"vless_import").save(key);getSharedPreferences("settings",0).edit().putBoolean("vip_mode",vip).putBoolean("vless_terms_accepted",false).putBoolean("vless_public_mode",false).putBoolean("dns_only",false).putBoolean("tor_mode",false).putBoolean("free_vpn",true).putBoolean("outline_mode",false).putBoolean("vless_mode",true).apply();runOnUiThread(()->{prompt.dismiss();picker.dismiss();render();});}catch(Exception error){runOnUiThread(()->{prompt.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);field.setError(vip?"VIP activation failed: "+hideVipAddress(error.getMessage()):"Could not save the key securely. Try again.");});}});}));prompt.show();prompt.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
     }
     private void outlineConsent(){new AlertDialog.Builder(this).setTitle("Free Shadowsocks · VPNBook")
         .setMessage("VPNBook is an independent free provider, not the Outline Foundation or Cloudflare. Its public keys can rotate or stop working. The free service is for personal use only. VPNBook says it logs your source IP and connection time and deletes connection logs weekly. Your traffic uses VPNBook servers; encrypted HTTPS remains encrypted to the destination. Country lookup uses ipwho.is through the VPN. K VPN refreshes keys from the provider over HTTPS. On blocked networks, a previously consented personal WARP profile may carry the Shadowsocks connection while the final exit remains the provider. Existing WARP profiles are kept.")

@@ -1,5 +1,19 @@
 # K VPN for Windows
 
+## Private VIP access (Windows 1.7.0)
+
+The crown shortcut opens the dedicated VIP Private Server page. Paste an
+administrator-issued `kvip://` activation key, select the private server and review
+the server notice before connecting. One key binds to one Windows installation's
+non-exportable CNG identity; the server enforces expiry, combined data allowance,
+enable/disable and device reset. The page shows access, expiry and usage. The
+header indicates VIP entitlement independently of the selected VPN mode.
+WARP and the existing free modes remain available. See [VIP client guide](../VIP-CLIENT-GUIDE.md).
+
+The private administration companion and server tooling are not distributed in
+this client repository/release. The Android-only QR scanner, glass styling and
+VIP IP display hiding are not included in the Windows interface.
+
 Native WPF client for Windows 10/11 x64. Light is the default, with an icon-only theme switch, fixed-size 3D circular connect button, red/blue/green connection states, verified WARP / OpenVPN / Shadowsocks / VLESS status, duration, route, IP country, optional configuration import and per-PC encrypted profiles.
 
 Extract the complete ZIP to a folder and open `K VPN.exe`. Click Connect, accept the Free WARP terms, and approve Windows UAC. Close or disconnect other VPNs first. Close (×) hides the window to the Windows system tray and keeps the VPN running. The tray K icon is green only while Connected and gray while disconnected, connecting or failed. Double-click the K tray icon (it may be under hidden icons) to reopen. Right-click it for Open, Connect/Disconnect, Check for updates and Exit. Only Exit, a real app shutdown or an update installation disconnects the owned tunnel. The first connection finds a public setup route, creates a personal WARP identity for this Windows user, then verifies it through the full-system tunnel before saving. Subsequent connections reuse it. Failed built-in profiles can be regenerated with a persistent 30-minute registration cooldown. Imported profiles are never replaced automatically.

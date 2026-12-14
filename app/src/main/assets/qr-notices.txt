@@ -1,0 +1,6 @@
+QR decoding: ZXing Core 3.5.4, Copyright ZXing authors, Apache License 2.0.
+https://github.com/zxing/zxing
+Android camera scanning: ZXing Android Embedded 4.3.0,
+Copyright 2012-2022 ZXing authors, Journey Mobile, Apache License 2.0.
+https://github.com/journeyapps/zxing-android-embedded
+Full license: QR-Apache-2.0.txt in this app's assets.

@@ -12,6 +12,7 @@ public final class PowerView extends View {
  private final RectF track=new RectF(),arc=new RectF();
  private boolean connected,busy,dark;private float position;
  private ValueAnimator movement;
+ private Shader glass,edge,thumb;private int glassKey=-1;private float glassWidth,glassHeight;private final Matrix thumbMatrix=new Matrix();
  public PowerView(Context context){super(context);setLayerType(View.LAYER_TYPE_SOFTWARE,null);setFocusable(true);setClickable(true);}
  public void theme(boolean value){dark=value;invalidate();}
  public void state(boolean up,boolean waiting){
@@ -36,11 +37,21 @@ public final class PowerView extends View {
   super.onDraw(canvas);bounds();if(track.height()<=0)return;
   float d=getResources().getDisplayMetrics().density,r=track.height()/2;
   int accent=busy?(dark?0xFF7DB8FF:0xFF2563EB):connected?(dark?0xFF39E58C:0xFF087A45):(dark?0xFFFFA0A8:0xFFB54752);
-  int fill=busy?(dark?0xFF17344F:0xFFDCEAFF):connected?(dark?0xFF177745:0xFF21B86B):(dark?0xFF3B2932:0xFFF5E5E9);
-  paint.setStyle(Paint.Style.FILL);paint.setColor(fill);canvas.drawRoundRect(track,r,r,paint);
-  paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.5f*d);paint.setColor(connected?(dark?0xFF26995F:0xFF139951):accent);paint.setAlpha(connected?255:110);canvas.drawRoundRect(track,r,r,paint);paint.setAlpha(255);
+  int key=(dark?4:0)+(busy?2:connected?1:0);
+  if(key!=glassKey||glassWidth!=track.width()||glassHeight!=track.height()){
+   glassKey=key;glassWidth=track.width();glassHeight=track.height();
+   int tint=busy?(dark?0xC3386188:0xC5C8DDFB):connected?(dark?0xC52E745A:0xC5B5E9D1):(dark?0xC563424F:0xC5F0D4DA);
+   glass=new LinearGradient(0,0,track.width()*.65f,track.height(),new int[]{dark?0xDC526174:0xF2FFFFFF,tint,dark?0xD2223445:0xDDE4EDF4},new float[]{0,.52f,1},Shader.TileMode.CLAMP);
+   edge=new LinearGradient(0,0,0,track.height(),new int[]{dark?0xB5FFFFFF:0xFFFFFFFF,(accent&0x00FFFFFF)|0x65000000,dark?0x204D7085:0x80FFFFFF},new float[]{0,.55f,1},Shader.TileMode.CLAMP);
+   thumb=new RadialGradient(-.25f,-.4f,1.5f,dark?new int[]{0xFFFFFFFF,0xE4DFEAF3,0xB89CB4C9}:new int[]{0xFFFFFFFF,0xF0FFFFFF,0xD1C5D7E5},new float[]{0,.6f,1},Shader.TileMode.CLAMP);
+  }
+  canvas.save();canvas.translate(track.left,track.top);
+  arc.set(0,0,track.width(),track.height());paint.setStyle(Paint.Style.FILL);paint.setColor(dark?0x55233647:0x253D596D);paint.setShadowLayer(9*d,0,4*d,dark?0x50000000:0x203B566D);canvas.drawRoundRect(arc,r,r,paint);paint.clearShadowLayer();
+  paint.setAlpha(255);paint.setShader(glass);canvas.drawRoundRect(arc,r,r,paint);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.2f*d);paint.setShader(edge);canvas.drawRoundRect(arc,r,r,paint);paint.setShader(null);canvas.restore();
   float thumbRadius=r-7*d,cx=track.left+r+(track.width()-2*r)*position,cy=track.centerY();
-  paint.setStyle(Paint.Style.FILL);paint.setColor(dark?0xFFF1F5F9:Color.WHITE);paint.setShadowLayer(5*d,0,2*d,dark?0x66000000:0x30314050);canvas.drawCircle(cx,cy,thumbRadius,paint);paint.clearShadowLayer();
+  paint.setStyle(Paint.Style.FILL);paint.setColor(Color.WHITE);paint.setShadowLayer(7*d,0,3*d,dark?0x55000000:0x28445D72);canvas.drawCircle(cx,cy,thumbRadius,paint);paint.clearShadowLayer();
+  thumbMatrix.setScale(thumbRadius,thumbRadius);thumbMatrix.postTranslate(cx,cy);thumb.setLocalMatrix(thumbMatrix);paint.setShader(thumb);canvas.drawCircle(cx,cy,thumbRadius,paint);paint.setShader(null);
+  paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(d);paint.setColor(0xDAFFFFFF);canvas.drawCircle(cx,cy,thumbRadius-d*.5f,paint);
   paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeWidth(3*d);paint.setColor(busy?0xFF2563EB:connected?0xFF087A45:0xFF8D626B);
   float symbol=thumbRadius*.38f;
   if(busy){arc.set(cx-symbol,cy-symbol,cx+symbol,cy+symbol);paint.setColor(0xFFD7E4F8);canvas.drawOval(arc,paint);paint.setColor(0xFF2563EB);canvas.drawArc(arc,(SystemClock.uptimeMillis()%1200)*.3f,105,false,paint);if(isShown()&&getWindowVisibility()==VISIBLE)postInvalidateOnAnimation();}
