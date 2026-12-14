@@ -1,6 +1,20 @@
 # K VPN for Windows
 
-## Soft Light Glass (Windows 1.7.3)
+## Compact window and sign-in startup (Windows 1.7.4)
+
+The main window is 360 × 560 logical pixels, with a smaller connection button and
+compact spacing. Maximize and resizing are disabled; minimize and close-to-tray
+remain available. Opening or restoring from the tray positions the app at the
+bottom-right of the current monitor, respecting its taskbar and display scaling.
+Display/work-area changes also reposition it.
+
+Settings → Start with Windows enables or disables current-user sign-in startup.
+This opens the app without connecting automatically or requesting administrator
+permission. Startup is optional and off until enabled. Keep the extracted app in
+a permanent folder; launching it from a moved/new folder refreshes an existing
+startup registration. Windows Task Manager startup controls can still disable it.
+
+## Soft Light Glass (Windows 1.7.4)
 
 The desktop interface uses HyperOS-inspired frosted panels, layered glass rims and
 pointer-following hover/press light over the multicolor K VPN palette and network
