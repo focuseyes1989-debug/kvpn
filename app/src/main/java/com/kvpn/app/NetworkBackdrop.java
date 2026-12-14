@@ -1,26 +1,28 @@
 package com.kvpn.app;
 
-import android.content.Context;
 import android.graphics.*;
 import android.graphics.drawable.Drawable;
-import java.lang.ref.WeakReference;
 
-/** Decorative only: drawable backgrounds never participate in touch or accessibility. */
+/** Icon-matched multicolor glass wallpaper, recorded once when the viewport changes. */
 final class NetworkBackdrop extends Drawable {
- private static WeakReference<Bitmap> cached=new WeakReference<>(null);
- private final Bitmap globe;private final boolean dark;private final int surface;
- private final Paint image=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG),veil=new Paint();
- private int alpha=255;
- NetworkBackdrop(Context context,boolean dark,int surface){this.dark=dark;this.surface=surface;Bitmap bitmap=cached.get();if(bitmap==null){bitmap=BitmapFactory.decodeResource(context.getResources(),R.drawable.vpn_network_globe);cached=new WeakReference<>(bitmap);}globe=bitmap;}
- @Override public void draw(Canvas canvas){
-  Rect bounds=getBounds();canvas.save();canvas.clipRect(bounds);canvas.drawColor(surface);
-  float w=bounds.width(),h=bounds.height();if(w<=0||h<=0){canvas.restore();return;}boolean wide=w>h;float size=wide?h*1.45f:Math.max(w*1.6f,h*.65f),cx=bounds.left+w*(wide?.28f:.5f),cy=bounds.top+h*.52f;
-  int layer=canvas.saveLayer(new RectF(bounds),null);image.setAlpha(Math.round(alpha*(dark?.26f:.22f)));if(globe!=null)canvas.drawBitmap(globe,null,new RectF(cx-size/2,cy-size/2,cx+size/2,cy+size/2),image);
-  RadialGradient radial=new RadialGradient(0,0,1,new int[]{0xffffffff,0xebffffff,0x40ffffff,0x00ffffff},new float[]{0,.48f,.82f,1},Shader.TileMode.CLAMP);Matrix matrix=new Matrix();matrix.setScale(w*(wide?.47f:.65f),h*(wide?.63f:.5f));matrix.postTranslate(cx,cy);radial.setLocalMatrix(matrix);
-  LinearGradient vertical=new LinearGradient(0,bounds.top,0,bounds.bottom,new int[]{0x00ffffff,0x60ffffff,0xffffffff,0x80ffffff,0x00ffffff},new float[]{0,.2f,.5f,.8f,1},Shader.TileMode.CLAMP);
-  veil.setShader(new ComposeShader(radial,vertical,PorterDuff.Mode.DST_IN));veil.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));canvas.drawRect(bounds,veil);veil.setXfermode(null);canvas.restoreToCount(layer);canvas.restore();
- }
- @Override public void setAlpha(int alpha){this.alpha=alpha;invalidateSelf();}
- @Override public void setColorFilter(ColorFilter filter){image.setColorFilter(filter);invalidateSelf();}
- @Override public int getOpacity(){return PixelFormat.OPAQUE;}
+    private final boolean dark;private Picture picture;private int alpha=255;private final Paint layer=new Paint();
+    private static Drawable.ConstantState iconPalette;
+    private static java.lang.ref.WeakReference<Bitmap> globe=new java.lang.ref.WeakReference<>(null);
+    NetworkBackdrop(android.content.Context context,boolean dark,int surface){this.dark=dark;if(iconPalette==null){Drawable palette=context.getDrawable(R.drawable.ic_launcher_background);if(palette!=null)iconPalette=palette.getConstantState();}if(globe.get()==null)globe=new java.lang.ref.WeakReference<>(BitmapFactory.decodeResource(context.getResources(),R.drawable.vpn_network_globe));}
+    @Override protected void onBoundsChange(Rect b){picture=new Picture();Canvas c=picture.beginRecording(Math.max(1,b.width()),Math.max(1,b.height()));drawWallpaper(c,Math.max(1,b.width()),Math.max(1,b.height()),dark);picture.endRecording();}
+    static void drawWallpaper(Canvas canvas,int width,int height,boolean dark){
+        int save=canvas.save();canvas.scale(width/400f,height/840f);Paint p=new Paint(3);
+        // Use the launcher's actual vector palette, without the K foreground or the old blue wave.
+        if(iconPalette!=null){Drawable palette=iconPalette.newDrawable();palette.setBounds(0,0,400,840);palette.draw(canvas);}
+        else{p.setShader(new LinearGradient(0,0,400,840,new int[]{0xff087EBC,0xff3452E8,0xff8B37DD,0xffE43E8B},new float[]{0,.4f,.73f,1},Shader.TileMode.CLAMP));canvas.drawRect(0,0,400,840,p);}
+        p.setShader(null);p.setColor(dark?0xB20B1018:0xA8FFFFFF);canvas.drawRect(0,0,400,840,p);
+        Bitmap network=globe.get();if(network!=null){
+            int content=canvas.saveLayer(0,0,400,840,null);p.setShader(null);p.setColor(Color.WHITE);p.setAlpha(dark?58:48);p.setFilterBitmap(true);canvas.drawBitmap(network,null,new RectF(-155,90,555,800),p);p.setAlpha(255);
+            p.setShader(new RadialGradient(200,445,360,new int[]{0xffffffff,0x9cffffff,0x00ffffff},new float[]{0,.6f,1},Shader.TileMode.CLAMP));p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));canvas.drawRect(0,0,400,840,p);p.setXfermode(null);canvas.restoreToCount(content);
+        }canvas.restoreToCount(save);
+    }
+    @Override public void draw(Canvas c){if(picture==null)return;int save=c.save();c.translate(getBounds().left,getBounds().top);if(alpha<255){layer.setAlpha(alpha);int l=c.saveLayer(0,0,getBounds().width(),getBounds().height(),layer);c.drawPicture(picture);c.restoreToCount(l);}else c.drawPicture(picture);c.restoreToCount(save);}
+    @Override public void setAlpha(int value){alpha=value;invalidateSelf();}
+    @Override public void setColorFilter(ColorFilter filter){}
+    @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
 }

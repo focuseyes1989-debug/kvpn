@@ -12,9 +12,10 @@ public final class PowerView extends View {
  private final RectF track=new RectF(),arc=new RectF();
  private boolean connected,busy,dark;private float position;
  private ValueAnimator movement;
+ private android.graphics.drawable.Drawable trackGlass;
  private Shader glass,edge,thumb;private int glassKey=-1;private float glassWidth,glassHeight;private final Matrix thumbMatrix=new Matrix();
  public PowerView(Context context){super(context);setLayerType(View.LAYER_TYPE_SOFTWARE,null);setFocusable(true);setClickable(true);}
- public void theme(boolean value){dark=value;invalidate();}
+ public void theme(boolean value){dark=value;trackGlass=SoftGlassDrawable.create(dark,getResources().getDisplayMetrics().density,999,true);trackGlass.setCallback(this);invalidate();}
  public void state(boolean up,boolean waiting){
   boolean changed=connected!=up||busy!=waiting;connected=up;busy=waiting;
   setContentDescription(waiting?"Connecting. Tap to cancel":up?"Disconnect VPN":"Connect VPN");
@@ -30,6 +31,9 @@ public final class PowerView extends View {
   if((event.getActionMasked()==MotionEvent.ACTION_MOVE||event.getActionMasked()==MotionEvent.ACTION_UP)&&!inside(event.getX(),event.getY())){MotionEvent cancel=MotionEvent.obtain(event);cancel.setAction(MotionEvent.ACTION_CANCEL);super.onTouchEvent(cancel);cancel.recycle();return true;}
   return super.onTouchEvent(event);
  }
+ @Override protected boolean verifyDrawable(android.graphics.drawable.Drawable d){return d==trackGlass||super.verifyDrawable(d);}
+ @Override protected void drawableStateChanged(){super.drawableStateChanged();if(trackGlass!=null)trackGlass.setState(getDrawableState());}
+ @Override public void drawableHotspotChanged(float x,float y){super.drawableHotspotChanged(x,y);if(trackGlass!=null)trackGlass.setHotspot(x,y);}
  @Override public boolean performClick(){return super.performClick();}
  @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info){super.onInitializeAccessibilityNodeInfo(info);info.setClassName("android.widget.Switch");info.setCheckable(true);info.setChecked(connected&&!busy);if(android.os.Build.VERSION.SDK_INT>=30)info.setStateDescription(busy?"Connecting":connected?"Connected":"Disconnected");}
  @Override protected void onDetachedFromWindow(){if(movement!=null)movement.cancel();position=connected&&!busy?1f:0f;super.onDetachedFromWindow();}
@@ -40,11 +44,12 @@ public final class PowerView extends View {
   int key=(dark?4:0)+(busy?2:connected?1:0);
   if(key!=glassKey||glassWidth!=track.width()||glassHeight!=track.height()){
    glassKey=key;glassWidth=track.width();glassHeight=track.height();
-   int tint=busy?(dark?0xC3386188:0xC5C8DDFB):connected?(dark?0xC52E745A:0xC5B5E9D1):(dark?0xC563424F:0xC5F0D4DA);
-   glass=new LinearGradient(0,0,track.width()*.65f,track.height(),new int[]{dark?0xDC526174:0xF2FFFFFF,tint,dark?0xD2223445:0xDDE4EDF4},new float[]{0,.52f,1},Shader.TileMode.CLAMP);
+   int tint=busy?(dark?0x44386188:0x446CAFF0):connected?(dark?0x442E745A:0x4483D7AE):(dark?0x4463424F:0x44EFABB6);
+   glass=new LinearGradient(0,0,track.width()*.65f,track.height(),new int[]{dark?0x18526174:0x28FFFFFF,tint,dark?0x24223445:0x20E4EDF4},new float[]{0,.52f,1},Shader.TileMode.CLAMP);
    edge=new LinearGradient(0,0,0,track.height(),new int[]{dark?0xB5FFFFFF:0xFFFFFFFF,(accent&0x00FFFFFF)|0x65000000,dark?0x204D7085:0x80FFFFFF},new float[]{0,.55f,1},Shader.TileMode.CLAMP);
    thumb=new RadialGradient(-.25f,-.4f,1.5f,dark?new int[]{0xFFFFFFFF,0xE4DFEAF3,0xB89CB4C9}:new int[]{0xFFFFFFFF,0xF0FFFFFF,0xD1C5D7E5},new float[]{0,.6f,1},Shader.TileMode.CLAMP);
   }
+  if(trackGlass==null)theme(dark);trackGlass.setBounds(Math.round(track.left),Math.round(track.top),Math.round(track.right),Math.round(track.bottom));trackGlass.draw(canvas);
   canvas.save();canvas.translate(track.left,track.top);
   arc.set(0,0,track.width(),track.height());paint.setStyle(Paint.Style.FILL);paint.setColor(dark?0x55233647:0x253D596D);paint.setShadowLayer(9*d,0,4*d,dark?0x50000000:0x203B566D);canvas.drawRoundRect(arc,r,r,paint);paint.clearShadowLayer();
   paint.setAlpha(255);paint.setShader(glass);canvas.drawRoundRect(arc,r,r,paint);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.2f*d);paint.setShader(edge);canvas.drawRoundRect(arc,r,r,paint);paint.setShader(null);canvas.restore();

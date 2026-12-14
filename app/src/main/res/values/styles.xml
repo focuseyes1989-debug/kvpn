@@ -2,20 +2,20 @@
     <style name="AppThemeBase" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:statusBarColor">#F5F7FA</item>
-        <item name="android:navigationBarColor">#F5F7FA</item>
+        <item name="android:statusBarColor">#B9E6EC</item>
+        <item name="android:navigationBarColor">#B9E6EC</item>
         <item name="android:colorAccent">#176B4A</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:windowBackground">#F5F7FA</item>
+        <item name="android:windowBackground">#B9E6EC</item>
     </style>
     <style name="AppThemeDarkBase" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:statusBarColor">#0B1018</item>
-        <item name="android:navigationBarColor">#0B1018</item>
+        <item name="android:statusBarColor">#12323C</item>
+        <item name="android:navigationBarColor">#12323C</item>
         <item name="android:colorAccent">#C9F96C</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:windowBackground">#0B1018</item>
+        <item name="android:windowBackground">#12323C</item>
     </style>
     <style name="AppTheme" parent="AppThemeBase" />
     <style name="AppThemeDark" parent="AppThemeDarkBase" />

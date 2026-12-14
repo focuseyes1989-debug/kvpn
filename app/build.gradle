@@ -13,8 +13,8 @@ android {
         buildConfigField 'boolean', 'NATIVE_DIAGNOSTICS', providers.gradleProperty('kvpnDiagnostics').getOrElse('false')
         minSdk 26
         targetSdk 35
-        versionCode providers.gradleProperty('kvpnVersionCode').map { it.toInteger() }.getOrElse(41)
-        versionName providers.gradleProperty('kvpnVersionName').getOrElse('1.10.0')
+        versionCode providers.gradleProperty('kvpnVersionCode').map { it.toInteger() }.getOrElse(44)
+        versionName providers.gradleProperty('kvpnVersionName').getOrElse('1.10.3')
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
         manifestPlaceholders = [kvpnTestProcesses: providers.gradleProperty('kvpnNativeTest').isPresent() ? 'com.kvpn.app:free' : 'com.kvpn.app']

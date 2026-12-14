@@ -1,5 +1,13 @@
 # Changelog
 
+## Android 1.10.3 (2026-12-14)
+
+- Add HyperOS-inspired Soft Light Glass surfaces, cached wallpaper blur, edge reflections and touch highlights across the Android UI.
+- Replace the blue wave with the launcher icon's cyan/blue/purple/pink/orange palette while retaining the decorative network globe.
+- Keep icon-only header controls, capsule-only connection hit testing and the red/blue/green connection states.
+- Remove the idle connection hint and VIP managed-allowance caption; move update notifications to the bottom footer in both orientations.
+- Preserve existing profiles, VIP device access and settings across the signed update.
+
 ## Windows 1.5.0 (2026-12-12)
 
 - Add one-click Tor selection, bootstrap progress, Tor-verified status and IP country display alongside existing VPN modes.
