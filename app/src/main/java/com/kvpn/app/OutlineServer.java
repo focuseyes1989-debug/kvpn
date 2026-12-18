@@ -9,13 +9,16 @@ final class OutlineServer {
  final String host,country,method,password;final int port;
  private OutlineServer(String host,String country,int port,String method,String password){this.host=host;this.country=country;this.port=port;this.method=method;this.password=password;}
  static String country(String host){switch(host){case "pl134.vpnbook.com":case "pl140.vpnbook.com":return "PL";case "ca225.vpnbook.com":return "CA";default:return "";}}
- static OutlineServer parse(String key)throws IOException{
-  try{if(key==null||key.length()>2048)throw new Exception();URI uri=new URI(key);String host=uri.getHost();if(!"ss".equals(uri.getScheme())||host==null||country(host).isEmpty()||uri.getPort()<1||uri.getPort()>65535||!(uri.getPath().isEmpty()||uri.getPath().equals("/"))||uri.getRawQuery()!=null&&!uri.getRawQuery().equals("outline=1"))throw new Exception();
+ static OutlineServer parse(String key)throws IOException{return parse(key,false);}
+ static OutlineServer parsePrivate(String key)throws IOException{return parse(key,true);}
+ private static OutlineServer parse(String key,boolean personal)throws IOException{
+  try{if(key==null||key.length()>2048)throw new Exception();URI uri=new URI(key);String host=uri.getHost();if(!"ss".equals(uri.getScheme())||host==null||(!personal&&country(host).isEmpty())||uri.getPort()<1||uri.getPort()>65535||!(uri.getPath().isEmpty()||uri.getPath().equals("/"))||uri.getRawQuery()!=null&&!uri.getRawQuery().equals("outline=1"))throw new Exception();
+   if(personal&&(!host.matches("[A-Za-z0-9.-]+")||!host.contains(".")||host.matches("[0-9.]+")&&!GateDirectory.publicIp(host)))throw new Exception();
    String user=uri.getRawUserInfo();if(user==null||user.length()>1024)throw new Exception();String auth=new String(Base64.getUrlDecoder().decode(user),StandardCharsets.UTF_8);int colon=auth.indexOf(':');if(colon<1)throw new Exception();String method=auth.substring(0,colon),password=auth.substring(colon+1);
    if(!Arrays.asList("chacha20-ietf-poly1305","aes-128-gcm","aes-256-gcm").contains(method)||password.isEmpty()||password.length()>256||password.indexOf('\n')>=0||password.indexOf('\r')>=0)throw new Exception();return new OutlineServer(host,country(host),uri.getPort(),method,password);
-  }catch(Exception error){throw new IOException("Unsupported VPNBook access key.");}
+  }catch(Exception error){throw new IOException("Unsupported Shadowsocks key. Use an ss:// key with a public server address and supported AEAD cipher.");}
  }
- String label(){return new Locale("",country).getDisplayCountry(Locale.ENGLISH)+" · "+host.split("\\.")[0];}
+ String label(){if(country.isEmpty())return "VIP · Outline";return new Locale("",country).getDisplayCountry(Locale.ENGLISH)+" · "+host.split("\\.")[0];}
  String encoded(){return "ss://"+Base64.getUrlEncoder().withoutPadding().encodeToString((method+":"+password).getBytes(StandardCharsets.UTF_8))+"@"+host+":"+port;}
  String engineConfig(String ip)throws Exception{
   if(!GateDirectory.publicIp(ip))throw new IOException("Provider address unavailable.");

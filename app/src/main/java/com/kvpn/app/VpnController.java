@@ -36,9 +36,11 @@ public final class VpnController {
     public boolean dnsMode(){return freeMode()&&context.getSharedPreferences("settings",0).getBoolean("dns_only",false);}
     public boolean torMode(){return !dnsMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("tor_mode",false);}
     public boolean vlessMode(){return !dnsMode()&&!torMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("vless_mode",false);}
+    public boolean privateTrojanMode(){return outlineMode()&&"TROJAN".equals(context.getSharedPreferences("settings",0).getString("outline_server","AUTO"));}
+    public boolean privateOutlineMode(){return privateTrojanMode()||outlineMode()&&"PRIVATE".equals(context.getSharedPreferences("settings",0).getString("outline_server","AUTO"));}
     public boolean outlineMode(){return !dnsMode()&&!torMode()&&!vlessMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("outline_mode",false);}
     public boolean freeAuto(){return context.getSharedPreferences("settings",0).getBoolean("free_auto",false);}
-    public String freeCountryName(){return !freeMode()?"WARP":dnsMode()?"DNS only":torMode()?"Tor":vlessMode()?"VLESS + REALITY":outlineMode()?"Shadowsocks":freeAuto()?"Auto":new Locale("",freeCountry()).getDisplayCountry(Locale.ENGLISH);}
+    public String freeCountryName(){return !freeMode()?"WARP":dnsMode()?"DNS only":torMode()?"Tor":vlessMode()?"VLESS + REALITY":privateTrojanMode()?"Trojan":outlineMode()?"Shadowsocks":freeAuto()?"Auto":new Locale("",freeCountry()).getDisplayCountry(Locale.ENGLISH);}
     public VpnController(Context context){this(context,false);}
     public VpnController(Context context,boolean nativeProcess){this.context=context.getApplicationContext();this.nativeProcess=nativeProcess;store=new ProfileRepository(context);}
     public void connectRemoteFree(){if(busy()||status==Status.CONNECTED)return;status=Status.CONNECTING;message=freeMode()?"Preparing Free VPN…":"Preparing WARP…";connectedAt=rx=tx=0;exitLocation=exitIp=verification="";remoteSeen=SystemClock.elapsedRealtime();remoteSession=NativeVpnIpc.start(context);}
@@ -236,7 +238,7 @@ public final class VpnController {
         if(token==generation.get())throw new IOException("Public REALITY servers did not verify. Choose another country or refresh via WARP. Your imported key was kept.");
     }
     private void connectOutline(int token)throws Exception{
-        var prefs=context.getSharedPreferences("settings",0);if(!prefs.getBoolean("outline_terms_accepted",false))throw new IOException("Accept the free provider terms in K VPN first.");
+        var prefs=context.getSharedPreferences("settings",0);if(privateOutlineMode()){connectPrivateOutline(token);return;}if(!prefs.getBoolean("outline_terms_accepted",false))throw new IOException("Accept the free provider terms in K VPN first.");
         message="Refreshing VPNBook public keys…";OutlineProvider.Result result=OutlineProvider.load(context);String selected=prefs.getString("outline_server","AUTO");
         List<OutlineServer> servers=new ArrayList<>();for(OutlineServer server:result.servers)if(selected.equals("AUTO")||server.host.equals(selected))servers.add(server);
         if(servers.isEmpty())throw new IOException("Selected free server is unavailable. Refresh the provider list.");
@@ -255,6 +257,20 @@ public final class VpnController {
          }
         }
         if(token==generation.get())throw new IOException("Free Shadowsocks servers did not respond. Refresh keys, choose another provider server or use WARP/VPN Gate. Existing profiles were kept.");
+    }
+    private void connectPrivateOutline(int token)throws Exception{
+        if(privateTrojanMode()){connectTrojan(token);return;}
+        OutlineServer server=OutlineServer.parsePrivate(new ProfileStore(context,"outline_private").load());
+        usingWarpTransport=false;endpoint="VIP · Outline";message="Connecting private Outline…";
+        try{freeService.startOutlineEngine(server,null);long until=SystemClock.elapsedRealtime()+45000;
+            while(token==generation.get()&&SystemClock.elapsedRealtime()<until){String trace=freeTrace(),ip="",country="";for(String line:trace.split("\n")){if(line.startsWith("ip="))ip=line.substring(3).trim();if(line.startsWith("loc="))country=line.substring(4).trim();}
+                if(GateDirectory.publicIp(ip)){if(token!=generation.get()){down();return;}verification="VPN verified";exitIp=ip;exitLocation=ExitCountry.label(country);connectedAt=SystemClock.elapsedRealtime();message="Private Outline connection active";status=Status.CONNECTED;lookupExitLocation(token);return;}Thread.sleep(1000);
+            }
+        }catch(Exception ignored){}freeService.stopEngine();if(token==generation.get())throw new IOException("Private Outline could not connect. Ask your administrator to check the key, expiry and allowance.");
+    }
+    private void connectTrojan(int token)throws Exception{
+        TrojanProfile profile=TrojanProfile.parse(new ProfileStore(context,"trojan_private").load());usingWarpTransport=false;endpoint="VIP · Trojan";message="Connecting private Trojan…";
+        try{freeService.startTrojanEngine(profile);long until=SystemClock.elapsedRealtime()+45000;while(token==generation.get()&&SystemClock.elapsedRealtime()<until){String ip="",country="";for(String line:freeTrace().split("\n")){if(line.startsWith("ip="))ip=line.substring(3).trim();if(line.startsWith("loc="))country=line.substring(4).trim();}if(GateDirectory.publicIp(ip)){if(token!=generation.get()){down();return;}exitIp=ip;exitLocation=ExitCountry.label(country);verification="VPN verified";connectedAt=SystemClock.elapsedRealtime();status=Status.CONNECTED;message="Private Trojan connection active";lookupExitLocation(token);return;}Thread.sleep(1000);}}catch(Exception ignored){}freeService.stopEngine();if(token==generation.get())throw new IOException("Trojan could not connect. Check the key, TLS certificate, expiry and allowance with your provider.");
     }
     private String freeTrace(){
         android.net.ConnectivityManager cm=(android.net.ConnectivityManager)context.getSystemService(Context.CONNECTIVITY_SERVICE);

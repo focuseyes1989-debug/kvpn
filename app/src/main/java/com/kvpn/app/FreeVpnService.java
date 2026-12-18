@@ -72,6 +72,7 @@ public final class FreeVpnService extends VpnService {
   String ip="";for(java.net.InetAddress address:java.net.InetAddress.getAllByName(profile.host))if(address instanceof java.net.Inet4Address&&GateDirectory.publicIp(address.getHostAddress())){ip=address.getHostAddress();break;}
   if(ip.isEmpty())throw new java.io.IOException("Server address unavailable.");startConfig(new org.json.JSONObject(profile.engineConfig(ip)),profile.label(),true);
  }
+ public synchronized void startTrojanEngine(TrojanProfile profile)throws Exception{String ip="";for(java.net.InetAddress address:java.net.InetAddress.getAllByName(profile.host))if(address instanceof java.net.Inet4Address&&GateDirectory.publicIp(address.getHostAddress())){ip=address.getHostAddress();break;}if(ip.isEmpty())throw new java.io.IOException("Public server address unavailable.");startConfig(new org.json.JSONObject(profile.engineConfig(ip)),"VIP · Trojan",true);}
  public synchronized void startOutlineEngine(OutlineServer server,String warpTransport)throws Exception{
   String ip="";for(java.net.InetAddress address:java.net.InetAddress.getAllByName(server.host))if(address instanceof java.net.Inet4Address&&GateDirectory.publicIp(address.getHostAddress())){ip=address.getHostAddress();break;}
   if(ip.isEmpty())throw new java.io.IOException("Provider address unavailable.");org.json.JSONObject config=new org.json.JSONObject(server.engineConfig(ip));if(warpTransport!=null)NativeWarpTransport.attach(config,warpTransport);startConfig(config,"Shadowsocks · "+server.label(),true);

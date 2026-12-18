@@ -14,13 +14,19 @@ public sealed record ProxyProfile(string Kind,string Host,int Port,string Origin
     static string Decode(string s)=>Uri.UnescapeDataString(s.Replace("+"," "));
     public static string Decode64(string s)=>Encoding.UTF8.GetString(Convert.FromBase64String(s.Replace('-','+').Replace('_','/').PadRight((s.Length+3)/4*4,'=')));
     public static string SsCountry(string host)=>host is "pl134.vpnbook.com" or "pl140.vpnbook.com"?"PL":host=="ca225.vpnbook.com"?"CA":"";
-    public static ProxyProfile Parse(string key){
+    public static ProxyProfile Parse(string key,bool personalOutline=false){
         try{
             if(key.Length>8192||key!=key.Trim()||key.Any(char.IsControl))throw new FormatException();var u=new Uri(key,UriKind.Absolute);if(u.Port<1||u.Port>65535||u.AbsolutePath is not ("" or "/"))throw new FormatException();
             if(IPAddress.TryParse(u.Host,out _)&&!GateServer.IsPublicIp(u.Host)||Uri.CheckHostName(u.Host)==UriHostNameType.Unknown)throw new FormatException();
             var q=new Dictionary<string,string>();foreach(var pair in u.Query.TrimStart('?').Split('&',StringSplitOptions.RemoveEmptyEntries)){var parts=pair.Split('=',2);if(parts.Length!=2||!q.TryAdd(Decode(parts[0]),Decode(parts[1]))||Decode(parts[1]).Any(char.IsControl))throw new FormatException();}
+            if(u.Scheme=="trojan"&&personalOutline){
+                if(q.Keys.Except(new[]{"sni","security","type"}).Any()||q.GetValueOrDefault("security","tls")!="tls"||q.GetValueOrDefault("type","tcp")!="tcp")throw new FormatException();
+                string secret=Uri.UnescapeDataString(u.UserInfo),sni=q.GetValueOrDefault("sni",u.Host);
+                if(secret.Length is <1 or >512||secret.Any(char.IsControl)||(Uri.CheckHostName(sni)!=UriHostNameType.Dns&&!(IPAddress.TryParse(sni,out _)&&GateServer.IsPublicIp(sni)))||!sni.Contains('.'))throw new FormatException();
+                return new("trojan",u.Host,u.Port,key,new(){{"password",secret},{"sni",sni}});
+            }
             if(u.Scheme=="ss"){
-                if(SsCountry(u.Host)==""||q.Keys.Any(k=>k!="outline")||q.TryGetValue("outline",out var o)&&o!="1")throw new FormatException();var auth=Decode64(u.UserInfo).Split(':',2);
+                if(!personalOutline&&SsCountry(u.Host)==""||q.Keys.Any(k=>k!="outline")||q.TryGetValue("outline",out var o)&&o!="1")throw new FormatException();var auth=Decode64(u.UserInfo).Split(':',2);
                 if(auth.Length!=2||auth[0] is not ("aes-128-gcm" or "aes-256-gcm" or "chacha20-ietf-poly1305")||auth[1].Length is <1 or >256||auth[1].Any(char.IsControl))throw new FormatException();return new("shadowsocks",u.Host,u.Port,key,new(){{"method",auth[0]},{"password",auth[1]}});
             }
             if(u.Scheme!="vless"||!Regex.IsMatch(u.UserInfo,@"\A[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}\z")||q.Keys.Except(new[]{"security","type","encryption","flow","sni","pbk","sid","fp","spx"}).Any())throw new FormatException();
@@ -32,6 +38,7 @@ public sealed record ProxyProfile(string Kind,string Host,int Port,string Origin
         if(!GateServer.IsPublicIp(ip))throw new IOException("No public server address.");var root=JsonNode.Parse(Profile.Parse(ProfileVault.Bootstrap(0)).EngineConfig(port,tun))!;root["log"]=new JsonObject{{"level","warn"}};root.AsObject().Remove("endpoints");root["route"]!["auto_detect_interface"]=tun;root["route"]!["final"]="free-vpn";root["dns"]!["servers"]![0]!["detour"]="free-vpn";root["dns"]!["strategy"]="ipv4_only";
         var outbound=new JsonObject{{"type",Kind},{"tag","free-vpn"},{"server",ip},{"server_port",Port}};
         if(Kind=="shadowsocks"){outbound["method"]=Options["method"];outbound["password"]=Options["password"];}
+        else if(Kind=="trojan"){outbound["password"]=Options["password"];outbound["tls"]=new JsonObject{{"enabled",true},{"server_name",Options["sni"]}};}
         else{outbound["uuid"]=Options["uuid"];outbound["packet_encoding"]="xudp";if(Options.GetValueOrDefault("flow","")!="")outbound["flow"]=Options["flow"];outbound["tls"]=new JsonObject{{"enabled",true},{"server_name",Options["sni"]},{"utls",new JsonObject{{"enabled",true},{"fingerprint",Options.GetValueOrDefault("fp","chrome")}}},{"reality",new JsonObject{{"enabled",true},{"public_key",Options["pbk"]},{"short_id",Options.GetValueOrDefault("sid","")}}}};}
         if(transport!=null){root["endpoints"]=JsonNode.Parse(transport.EngineConfig(port,false))!["endpoints"]!.DeepClone();outbound["detour"]="warp";}
         root["outbounds"]=new JsonArray(outbound);return root.ToJsonString();

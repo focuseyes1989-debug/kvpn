@@ -201,3 +201,17 @@ VLESS country rows and Shadowsocks server rows also show a live TCP response sam
 The REALITY section also loads the fixed Au1rxx/free-vpn-subscriptions directory over verified HTTPS. Tap a country (flag/name), then Connect: the app downloads that country's feed and accepts only the strict TCP REALITY/Vision subset above. The country index covers all source protocols, so a listed country may have no compatible REALITY key at connection time. Auto tries SG, JP and HK in order; it is availability fallback, not a measured speed ranking. Connection attempts are bounded to six candidates and a three-minute retry budget (an in-flight directory request may finish after that budget). Failed manual-country candidates trigger one forced directory refresh before retrying remaining keys. Countries are directory classifications; the verified public exit may differ.
 
 Country and key caches are encrypted, fresh for 15 minutes and usable offline for at most 24 hours. Public candidates are separate from vless_import: public selection/refresh never overwrites the imported key. The ＋ action imports a private key; Use imported key returns to it. Public mode has a separate first-use privacy notice because operators/logging policies are unknown. No public credentials are bundled in the APK, logged, sent over IPC or committed. Source: https://github.com/Au1rxx/free-vpn-subscriptions .
+
+
+## Private Outline and Trojan keys
+
+Android 1.11.3 and Windows 1.8.3 add encrypted, separate private Outline ss:// and
+Trojan trojan:// imports on the VIP page. Managed device-bound VIP access remains
+separate. Outline/Trojan keys are transferable and their provider enforces expiry
+and allowance; they do not inherit K VPN managed device locking.
+
+Trojan supports TLS over TCP with certificate verification, including trusted public
+IP SAN certificates. Insecure TLS, plugins and unsupported transports are rejected.
+Private endpoint addresses are rejected before connection and after DNS resolution.
+VIP uses matching compact cards with paired Use/Import actions; Android landscape
+uses two columns. Public VPNBook selection/import restrictions remain unchanged.

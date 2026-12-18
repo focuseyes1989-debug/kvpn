@@ -1,3 +1,11 @@
+# Windows 1.8.3: private Outline/Trojan and compact VIP cards
+
+Private keys are imported from the VIP page, encrypted with Windows DPAPI, and
+kept separate from public provider keys and managed VIP activation. Trojan TLS/TCP
+requires a trusted certificate matching its DNS name or public IP SAN. No insecure
+TLS option is accepted. Provider-side expiry/quota applies; no device lock is added
+to transferable Outline/Trojan keys.
+
 # K VPN for Windows
 
 ## Compact window and sign-in startup (Windows 1.7.4)
