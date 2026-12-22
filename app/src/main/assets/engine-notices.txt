@@ -6,3 +6,9 @@ Go runtime: BSD-3-Clause; gVisor: Apache-2.0; WireGuard Android: Apache-2.0; wir
 Upstream components retain their own licenses. See repository THIRD_PARTY_NOTICES.md and corresponding module sources.
 Tor Android: info.guardianproject:tor-android:0.4.9.18.1 (BSD-3-Clause), https://github.com/guardianproject/tor-android .
 See Tor-Android-LICENSE.txt and Tor-LICENSE.txt in these assets for Tor and component notices. Tor mode is independent of and not endorsed by the Tor Project.
+Lightway mobile: official expressvpn/lightway wolfSSL AAR, AGPL-3.0-only.
+Source commit: fe3bacc75e293339943024e347e9f8474282f61b
+Source/build instructions: https://github.com/expressvpn/lightway/tree/fe3bacc75e293339943024e347e9f8474282f61b
+AAR SHA256: a221153205499286ec91e3dc25cadd18be67f364cc1a39be91e1fbc711a8e77b
+See Lightway-LICENSE.txt. K VPN is independent of ExpressVPN.
+JNA 5.17.0: LGPL-2.1-or-later / Apache-2.0; Kotlin standard library 2.2.0: Apache-2.0.

@@ -13,8 +13,8 @@ android {
         buildConfigField 'boolean', 'NATIVE_DIAGNOSTICS', providers.gradleProperty('kvpnDiagnostics').getOrElse('false')
         minSdk 26
         targetSdk 35
-        versionCode providers.gradleProperty('kvpnVersionCode').map { it.toInteger() }.getOrElse(48)
-        versionName providers.gradleProperty('kvpnVersionName').getOrElse('1.11.3')
+        versionCode providers.gradleProperty('kvpnVersionCode').map { it.toInteger() }.getOrElse(49)
+        versionName providers.gradleProperty('kvpnVersionName').getOrElse('1.12.0')
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
         manifestPlaceholders = [kvpnTestProcesses: providers.gradleProperty('kvpnNativeTest').isPresent() ? 'com.kvpn.app:free' : 'com.kvpn.app']
@@ -48,6 +48,9 @@ dependencies {
     implementation 'com.google.zxing:core:3.5.4'
     implementation project(':vip-client')
     implementation files('libs/kvpnengine.aar')
+    implementation files('libs/lightway.aar')
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.2.0'
+    implementation 'net.java.dev.jna:jna:5.17.0@aar'
     // Compile the Java wrapper with JDK 17; upstream ships Java 24 bytecode.
     // Only checksum-verified native libraries are extracted from the official AAR.
     torNative('info.guardianproject:tor-android:0.4.9.18.1@aar') { transitive = false }
@@ -78,3 +81,11 @@ def extractTorNative = tasks.register('extractTorNative') {
     }
 }
 tasks.named('preBuild').configure { dependsOn extractTorNative }
+tasks.register('verifyLightway') {
+    inputs.file('libs/lightway.aar')
+    doLast {
+        def artifact=file('libs/lightway.aar')
+        if(!artifact.exists() || java.security.MessageDigest.getInstance('SHA-256').digest(artifact.bytes).encodeHex().toString()!='a221153205499286ec91e3dc25cadd18be67f364cc1a39be91e1fbc711a8e77b')throw new GradleException('Run prepare-lightway-android.ps1: Lightway AAR missing or changed.')
+    }
+}
+tasks.named('preBuild').configure { dependsOn tasks.named('verifyLightway') }

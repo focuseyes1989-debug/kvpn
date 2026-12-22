@@ -23,6 +23,7 @@ public sealed class Preferences {
     public bool OutlineTerms {get;set;}
     public bool VlessTerms {get;set;}
     public bool VipTerms {get;set;}
+    public bool LightwayTerms {get;set;}
     public bool PublicVlessTerms {get;set;}
     public bool OutlinePreferWarp {get;set;}
     public long UpdateCheckedAt {get;set;}

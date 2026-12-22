@@ -12,6 +12,15 @@ The self-contained application also includes the Microsoft .NET runtime, under i
 https://github.com/dotnet/runtime/blob/v10.0.0/LICENSE.TXT
 https://github.com/dotnet/runtime/blob/v10.0.0/THIRD-PARTY-NOTICES.TXT
 
+Experimental Lightway: unmodified official Windows x64 wolfSSL client, built from
+expressvpn/lightway fe3bacc75e293339943024e347e9f8474282f61b.
+Source and build instructions: https://github.com/expressvpn/lightway/tree/fe3bacc75e293339943024e347e9f8474282f61b
+Client SHA256: 8eaf368781b6c3999026a7513054896ed36da4c5f1352b797b20415212a341cf
+AGPL-3.0-only; full license is embedded and extracted beside the runtime as LICENSE.txt.
+Wintun 0.14.1 from https://www.wintun.net/; WireGuard LLC.
+Its license is embedded and extracted as WINTUN-LICENSE.txt.
+K VPN is independent and is not affiliated with or endorsed by ExpressVPN.
+
 Country flag PNGs: Flagpedia / flagcdn.com, public-domain country flags. https://flagpedia.net/download/api
 VPN Gate directory: https://www.vpngate.net/ (volunteer service; connection logs retained).
 

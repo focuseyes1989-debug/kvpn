@@ -16,8 +16,8 @@ public sealed class DeviceVip {
     public sealed class ApiException(int status,string message):IOException(message){public int Status=>status;}
     const string Alias="KVPN-Device-VIP-v2";
     public static bool Exists=>ProxySecrets.Exists("device-vip");
-    public static JsonObject Load()=>JsonNode.Parse(ProxySecrets.Load("device-vip"))!.AsObject();
-    internal static void Save(JsonObject data)=>ProxySecrets.Save("device-vip",data.ToJsonString());
+    public static JsonObject Load(string slot="device-vip")=>JsonNode.Parse(ProxySecrets.Load(slot))!.AsObject();
+    internal static void Save(JsonObject data,string slot="device-vip")=>ProxySecrets.Save(slot,data.ToJsonString());
     static ECDsaCng Identity(){
         CngKey key=CngKey.Exists(Alias)?CngKey.Open(Alias):CngKey.Create(CngAlgorithm.ECDsaP256,Alias,new CngKeyCreationParameters{ExportPolicy=CngExportPolicies.None,KeyUsage=CngKeyUsages.Signing,Provider=CngProvider.MicrosoftSoftwareKeyStorageProvider});
         return new ECDsaCng(key);
@@ -62,10 +62,10 @@ public sealed class DeviceVip {
         if(data["version"]!.GetValue<int>()!=2||data["role"]!.GetValue<string>()!="client"||data["host"]!.GetValue<string>()!=expected["host"]!.GetValue<string>()||data["pin"]!.GetValue<string>()!=expected["pin"]!.GetValue<string>()||data["api_port"]!.GetValue<int>()!=expected["api_port"]!.GetValue<int>())throw new IOException("Unexpected VIP server identity.");
         using var key=Identity();using var cert=X509Certificate2.CreateFromPem(data["certificate"]!.GetValue<string>());if(!cert.PublicKey.ExportSubjectPublicKeyInfo().SequenceEqual(key.ExportSubjectPublicKeyInfo()))throw new IOException("VIP certificate belongs to another device.");
     }
-    public static async Task Activate(string text,CancellationToken token){var cfg=Activation(text);var result=await Request(cfg,"POST","/v1/activate",new JsonObject{{"token",cfg["token"]!.GetValue<string>()},{"csr",Csr()},{"device","Windows · "+Environment.MachineName}},token);Validate(result,cfg);Save(result);}
-    public static async Task<JsonObject> Refresh(CancellationToken token){
-        var old=Load();var result=await Request(old,"GET","/v1/me",null,token);Validate(result,old);using var cert=X509Certificate2.CreateFromPem(result["certificate"]!.GetValue<string>());
-        if(cert.NotAfter.ToUniversalTime()-DateTime.UtcNow<TimeSpan.FromDays(14)){result=await Request(result,"POST","/v1/renew",new JsonObject{{"csr",Csr()}},token);Validate(result,old);}Save(result);return result;
+    public static async Task Activate(string text,CancellationToken token,string slot="device-vip",string protocol="vless"){var cfg=Activation(text);var result=await Request(cfg,"POST","/v1/activate",new JsonObject{{"token",cfg["token"]!.GetValue<string>()},{"csr",Csr()},{"device","Windows · "+Environment.MachineName}},token);Validate(result,cfg);if((result["license"]?["protocol"]?.GetValue<string>()??"vless")!=protocol)throw new IOException("Use the matching VIP or Lightway import page for this key.");Save(result,slot);}
+    public static async Task<JsonObject> Refresh(CancellationToken token,string slot="device-vip"){
+        var old=Load(slot);var result=await Request(old,"GET","/v1/me",null,token);Validate(result,old);if((result["license"]?["protocol"]?.GetValue<string>()??"vless")!=(old["license"]?["protocol"]?.GetValue<string>()??"vless"))throw new IOException("VIP protocol identity changed.");using var cert=X509Certificate2.CreateFromPem(result["certificate"]!.GetValue<string>());
+        if(cert.NotAfter.ToUniversalTime()-DateTime.UtcNow<TimeSpan.FromDays(14)){result=await Request(result,"POST","/v1/renew",new JsonObject{{"csr",Csr()}},token);Validate(result,old);}Save(result,slot);return result;
     }
 }
 

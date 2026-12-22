@@ -1,5 +1,14 @@
 # Changelog
 
+## Android 1.12.0 / Windows 1.8.5
+
+- Add managed Lightway TCP to the dedicated VIP page, with separate encrypted activation storage. Existing VIP, WARP and other profiles remain available.
+- Authenticate each installation through the device-bound private gateway; enforce expiry, combined data allowance and administrator controls on the server.
+- Verify native Lightway and routed HTTPS before Connected; expose transfer counters and clean up the tunnel on disconnect.
+- Android supports paste/QR import and hardware-backed, non-exportable identity where available. Windows retains the existing eight-file update package.
+- Include hash-pinned official Lightway runtimes and license notices.
+
+
 ## Android 1.10.3 (2026-12-14)
 
 - Add HyperOS-inspired Soft Light Glass surfaces, cached wallpaper blur, edge reflections and touch highlights across the Android UI.

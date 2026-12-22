@@ -32,6 +32,7 @@ public final class VpnController {
     public String freeCountry(){return context.getSharedPreferences("settings",0).getString("free_country","JP");}
     public boolean publicVlessMode(){return vlessMode()&&context.getSharedPreferences("settings",0).getBoolean("vless_public_mode",false);}
     public boolean vipMode(){return vlessMode()&&!publicVlessMode()&&context.getSharedPreferences("settings",0).getBoolean("vip_mode",false);}
+    public boolean lightwayMode(){return vipMode()&&context.getSharedPreferences("settings",0).getBoolean("lightway_mode",false);}
     public String vlessCountry(){return context.getSharedPreferences("settings",0).getString("vless_country","AUTO");}
     public boolean dnsMode(){return freeMode()&&context.getSharedPreferences("settings",0).getBoolean("dns_only",false);}
     public boolean torMode(){return !dnsMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("tor_mode",false);}
@@ -40,7 +41,7 @@ public final class VpnController {
     public boolean privateOutlineMode(){return privateTrojanMode()||outlineMode()&&"PRIVATE".equals(context.getSharedPreferences("settings",0).getString("outline_server","AUTO"));}
     public boolean outlineMode(){return !dnsMode()&&!torMode()&&!vlessMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("outline_mode",false);}
     public boolean freeAuto(){return context.getSharedPreferences("settings",0).getBoolean("free_auto",false);}
-    public String freeCountryName(){return !freeMode()?"WARP":dnsMode()?"DNS only":torMode()?"Tor":vlessMode()?"VLESS + REALITY":privateTrojanMode()?"Trojan":outlineMode()?"Shadowsocks":freeAuto()?"Auto":new Locale("",freeCountry()).getDisplayCountry(Locale.ENGLISH);}
+    public String freeCountryName(){return !freeMode()?"WARP":dnsMode()?"DNS only":torMode()?"Tor":lightwayMode()?"Lightway":vlessMode()?"VLESS + REALITY":privateTrojanMode()?"Trojan":outlineMode()?"Shadowsocks":freeAuto()?"Auto":new Locale("",freeCountry()).getDisplayCountry(Locale.ENGLISH);}
     public VpnController(Context context){this(context,false);}
     public VpnController(Context context,boolean nativeProcess){this.context=context.getApplicationContext();this.nativeProcess=nativeProcess;store=new ProfileRepository(context);}
     public void connectRemoteFree(){if(busy()||status==Status.CONNECTED)return;status=Status.CONNECTING;message=freeMode()?"Preparing Free VPN…":"Preparing WARP…";connectedAt=rx=tx=0;exitLocation=exitIp=verification="";remoteSeen=SystemClock.elapsedRealtime();remoteSession=NativeVpnIpc.start(context);}
@@ -210,10 +211,10 @@ public final class VpnController {
     private void connectVless(int token)throws Exception{
         if(publicVlessMode()){connectPublicVless(token);return;}
         if(!context.getSharedPreferences("settings",0).getBoolean("vless_terms_accepted",false))throw new IOException("Review the imported server connection notice first.");
-        VlessProfile profile=vipMode()?null:VlessProfile.parse(new ProfileStore(context,"vless_import").load());usingWarpTransport=false;endpoint=vipMode()?"VIP · Private server":profile.label();message=vipMode()?"Connecting VIP…":"Connecting VLESS + REALITY…";
-        try{if(vipMode())freeService.startDeviceVipEngine();else freeService.startVlessEngine(profile);long until=SystemClock.elapsedRealtime()+45000;
+        VlessProfile profile=vipMode()?null:VlessProfile.parse(new ProfileStore(context,"vless_import").load());usingWarpTransport=false;endpoint=lightwayMode()?"VIP · Lightway · Managed TCP":vipMode()?"VIP · Private server":profile.label();message=lightwayMode()?"Connecting Lightway…":vipMode()?"Connecting VIP…":"Connecting VLESS + REALITY…";
+        try{if(lightwayMode())freeService.startLightwayEngine();else if(vipMode())freeService.startDeviceVipEngine();else freeService.startVlessEngine(profile);long until=SystemClock.elapsedRealtime()+45000;
             while(token==generation.get()&&SystemClock.elapsedRealtime()<until){String trace=freeTrace(),ip="",country="";for(String line:trace.split("\n")){if(line.startsWith("ip="))ip=line.substring(3).trim();if(line.startsWith("loc="))country=line.substring(4).trim();}
-                if(GateDirectory.publicIp(ip)){if(token!=generation.get()){down();return;}verification="VPN verified";exitIp=ip;exitLocation=ExitCountry.label(country);connectedAt=SystemClock.elapsedRealtime();message="VLESS + REALITY connection active";status=Status.CONNECTED;lookupExitLocation(token);return;}Thread.sleep(1200);
+                if(GateDirectory.publicIp(ip)&&(!lightwayMode()||freeService.lightwayOnline()&&ip.equals(freeService.lightwayHost()))){if(token!=generation.get()){down();return;}verification="VPN verified";exitIp=ip;exitLocation=ExitCountry.label(country);connectedAt=SystemClock.elapsedRealtime();message=lightwayMode()?"Managed Lightway connection active":"VLESS + REALITY connection active";status=Status.CONNECTED;lookupExitLocation(token);return;}Thread.sleep(1200);
             }
         }catch(Exception error){if(token==generation.get())throw new IOException(vipMode()?"VIP could not connect: "+error.getMessage():"VLESS connection failed. Check the imported key and server availability.");}
         freeService.stopEngine();if(token==generation.get())throw new IOException("VLESS server did not verify. Check the key or use another network. Your profiles were kept.");
