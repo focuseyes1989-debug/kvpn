@@ -1,5 +1,14 @@
 # Changelog
 
+## Android 1.12.3
+
+- Give all VIP protocol actions a consistent blue button style, distinct from lightly bordered translucent cards, in light and dark themes.
+- Improve the direct Tor relay bridge with bounded capacity for 16 bidirectional connections, 64 KiB transfer buffers and TCP_NODELAY. Preserve uploads after the remote download direction closes cleanly.
+- Keep Tor routing, consent, authentication and WARP fallback behavior unchanged. The Java bridge changes apply to direct Tor, not the native WARP relay listener.
+- Validate exact payloads after half-close and ten concurrent bidirectional relays. On the tested phone/Wi-Fi, direct Tor timed out at 4%; Tor via WARP verified and completed the same Cloudflare download/upload benchmark. This is not evidence of a throughput increase.
+- Preserve profiles, settings and existing VIP device identity across the signed update.
+
+
 ## Android 1.12.0 / Windows 1.8.5
 
 - Add managed Lightway TCP to the dedicated VIP page, with separate encrypted activation storage. Existing VIP, WARP and other profiles remain available.

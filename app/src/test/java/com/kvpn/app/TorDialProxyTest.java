@@ -28,4 +28,24 @@ public class TorDialProxyTest {
  @Test public void closeStopsPendingHandshake()throws Exception{
   TorDialProxy p=new TorDialProxy((h,port)->{throw new IOException();});try(Socket s=client(p)){s.getOutputStream().write(5);p.close();try{assertEquals(-1,s.getInputStream().read());}catch(SocketException expected){assertTrue(s.isConnected());}}finally{p.close();}
  }
+ private void connect(Socket s,TorDialProxy p)throws Exception{authenticate(s,p.password());s.getOutputStream().write(new byte[]{5,1,0,1,8,8,8,8,1,(byte)187});byte[] reply=new byte[10];new DataInputStream(s.getInputStream()).readFully(reply);assertEquals(0,reply[1]);}
+ @Test public void downloadHalfCloseDoesNotTruncateRemainingUpload()throws Exception{
+  byte[] download=new byte[2*1024*1024],upload=new byte[1024*1024];new java.util.Random(41).nextBytes(download);new java.util.Random(42).nextBytes(upload);
+  try(ServerSocket server=new ServerSocket(0,1,InetAddress.getLoopbackAddress())){
+   FutureTask<byte[]> received=new FutureTask<>(()->{try(Socket remote=server.accept()){remote.setSoTimeout(5000);remote.getOutputStream().write(download);remote.shutdownOutput();return remote.getInputStream().readAllBytes();}});Thread thread=new Thread(received);thread.setDaemon(true);thread.start();
+   try(TorDialProxy p=new TorDialProxy((h,port)->new Socket("127.0.0.1",server.getLocalPort()));Socket s=client(p)){
+    connect(s,p);assertArrayEquals(download,s.getInputStream().readAllBytes());s.getOutputStream().write(upload);s.shutdownOutput();assertArrayEquals(upload,received.get(5,TimeUnit.SECONDS));
+   }
+  }
+ }
+ @Test public void tenConcurrentRelaysHaveIndependentBidirectionalWorkers()throws Exception{
+  java.util.List<Socket> opened=new java.util.ArrayList<>(),peers=new java.util.ArrayList<>();
+  try(ServerSocket server=new ServerSocket(0,16,InetAddress.getLoopbackAddress());TorDialProxy p=new TorDialProxy((h,port)->new Socket("127.0.0.1",server.getLocalPort()))){
+   server.setSoTimeout(3000);
+   try{for(int i=0;i<10;i++){Socket s=client(p);opened.add(s);connect(s,p);peers.add(server.accept());}
+    for(int i=0;i<10;i++){opened.get(i).getOutputStream().write(i);peers.get(i).setSoTimeout(3000);assertEquals(i,peers.get(i).getInputStream().read());peers.get(i).getOutputStream().write(100+i);assertEquals(100+i,opened.get(i).getInputStream().read());}
+   }finally{for(Socket s:opened)s.close();for(Socket s:peers)s.close();}
+  }
+ }
+
 }
