@@ -1,5 +1,13 @@
 # Changelog
 
+## Windows 1.8.6
+
+- Verify a bounded set of personal WARP routes before starting Tor via WARP, preferring UDP 500 while retaining the saved endpoint as a fallback. Keep the saved profile and device identity unchanged.
+- Allow Tor HTTPS verification requests up to 25 seconds within the existing shared 45-second deadline. Preserve verified Tor proxy/system exit checks, TCP/DNS routing and UDP rejection.
+- Add explicit direct/via-WARP speed diagnostics and a system-TUN validation path using existing consent, with process cleanup and original settings restored afterward.
+- Validate with 176 regression checks and live PC tests. One elevated sample measured direct Tor at 4.82/1.62 Mbps and Tor via WARP at 8.47/1.60 Mbps down/up. These samples do not establish a before/after throughput increase.
+
+
 ## Android 1.12.3
 
 - Give all VIP protocol actions a consistent blue button style, distinct from lightly bordered translucent cards, in light and dark themes.

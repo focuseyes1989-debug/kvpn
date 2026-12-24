@@ -15,6 +15,12 @@ public static class TorTests {
             Check((string?)root["route"]!["rules"]![3]!["action"]=="reject"&&(string?)root["route"]!["rules"]![3]!["network"]=="udp","UDP fail closed");count++;
             var start=new ProcessStartInfo(Engine.Binary){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true};start.ArgumentList.Add("check");start.ArgumentList.Add("-c");start.ArgumentList.Add("stdin");using var process=Process.Start(start)!;process.StandardInput.Write(config);process.StandardInput.Close();string error=process.StandardError.ReadToEnd();process.WaitForExit();Check(process.ExitCode==0,"Tor engine schema rejected: "+error);count++;
         }
+        var saved=Profile.Parse(ProfileVault.Bootstrap(0)) with{Endpoint="188.114.98.205:4500"};var seen=new List<string>();
+        var chosen=TorTransportPolicy.Select(saved,(candidate,ct)=>{seen.Add(candidate.Endpoint);return Task.FromResult(seen.Count==2);},_=>{},CancellationToken.None).GetAwaiter().GetResult();
+        Check(seen[0]=="188.114.98.205:500"&&chosen?.Endpoint=="188.114.99.1:500","Tor retries verified port-500 routes");count++;
+        Check(chosen!.PrivateKey==saved.PrivateKey&&chosen.PublicKey==saved.PublicKey&&saved.Endpoint=="188.114.98.205:4500","Tor transport keeps identity and saved endpoint");count++;
+        Check(TorTransportPolicy.Candidates(saved.Endpoint).Last()==saved.Endpoint,"Tor preserves saved fallback port");count++;
+        using var cancel=new CancellationTokenSource();cancel.Cancel();try{TorTransportPolicy.Select(saved,(_,ct)=>Task.FromResult(true),_=>{},cancel.Token).GetAwaiter().GetResult();throw new IOException("Tor swallowed cancellation");}catch(OperationCanceledException){count++;}
         return count;
     }
     public static async Task Live(){

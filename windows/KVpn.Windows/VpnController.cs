@@ -135,13 +135,15 @@ public sealed class VpnController:IDisposable {
         for(int phase=0;phase<(transport==null?1:2);phase++){
             token.ThrowIfCancellationRequested();bool chained=transport!=null&&(Preferences.TorPreferWarp?phase==0:phase==1);TorUsesWarp=chained;string label=chained?"Tor via WARP":"Tor";Endpoint=label+" · Automatic circuit";Stage("Starting "+label+"…");
             try{
+                Profile? selected=null;
+                if(chained){selected=await TorTransportPolicy.Select(transport!,async(candidate,probe)=>{await engine.Start(candidate,false,probe);return await engine.Verify(probe);},attempt=>Stage("Checking Tor WARP transport - route "+attempt),token);engine.Stop();if(selected==null)throw new IOException("No verified WARP transport responded for Tor.");}
                 int socks=TorRuntime.ReservePort(),relay=TorRuntime.ReservePort();while(relay==socks)relay=TorRuntime.ReservePort();string password=Guid.NewGuid().ToString("N");
-                await engine.StartConfig(port=>TorConfig.Build(port,socks,relay,password,true,chained?transport:null),token);
+                await engine.StartConfig(port=>TorConfig.Build(port,socks,relay,password,true,selected),token);
                 tor=new TorProcess();await tor.Start(socks,relay,password,percent=>{if(run==generation)Stage("Connecting "+label+" · "+percent+"%");},token);await tor.Wait(TimeSpan.FromSeconds(chained?120:60),token);
                 Stage("Verifying Tor connection…");using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);deadline.CancelAfter(TimeSpan.FromSeconds(45));
                 while(!deadline.IsCancellationRequested){try{
-                    using var proxy=engine.Client();using var throughProxy=JsonDocument.Parse(await proxy.GetStringAsync("https://check.torproject.org/api/ip",deadline.Token));var p=throughProxy.RootElement;if(!p.GetProperty("IsTor").GetBoolean())throw new IOException("Tor proxy exit not verified.");
-                    using var system=engine.Client(false);using var throughSystem=JsonDocument.Parse(await system.GetStringAsync("https://check.torproject.org/api/ip",deadline.Token));var d=throughSystem.RootElement;string ip=d.GetProperty("IP").GetString()??"";
+                    using var proxy=engine.Client();proxy.Timeout=TimeSpan.FromSeconds(25);using var throughProxy=JsonDocument.Parse(await proxy.GetStringAsync("https://check.torproject.org/api/ip",deadline.Token));var p=throughProxy.RootElement;if(!p.GetProperty("IsTor").GetBoolean())throw new IOException("Tor proxy exit not verified.");
+                    using var system=engine.Client(false);system.Timeout=TimeSpan.FromSeconds(25);using var throughSystem=JsonDocument.Parse(await system.GetStringAsync("https://check.torproject.org/api/ip",deadline.Token));var d=throughSystem.RootElement;string ip=d.GetProperty("IP").GetString()??"";
                     if(!d.GetProperty("IsTor").GetBoolean()||!GateServer.IsPublicIp(ip)||p.GetProperty("IP").GetString()!=ip)throw new IOException("Tor system exit not verified.");await system.GetStringAsync("https://example.com/",deadline.Token);
                     token.ThrowIfCancellationRequested();Preferences.TorPreferWarp=chained;Preferences.Save();ConnectedAt=DateTimeOffset.UtcNow;Status=State.Connected;Message=chained?"Your PC uses Tor via personal WARP transport.":"Your PC's TCP traffic is routed through Tor.";Location="VPN IP · "+ip;Notify();_=Locate(run,token);return;
                 }catch(Exception error)when(!deadline.IsCancellationRequested&&error is HttpRequestException or IOException or OperationCanceledException){await Task.Delay(1000,deadline.Token);}}
