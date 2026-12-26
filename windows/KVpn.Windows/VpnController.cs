@@ -29,7 +29,10 @@ public sealed class VpnController:IDisposable {
     private int generation;
     public bool PrivateTrojan=>Mode=="shadowsocks"&&Preferences.OutlineServer=="TROJAN";
     public bool PrivateOutline=>PrivateTrojan||Mode=="shadowsocks"&&Preferences.OutlineServer=="PRIVATE";
-    public string Mode=>!Preferences.FreeVpn?"warp":Preferences.ProxyMode is "dns" or "tor" or "shadowsocks" or "vless" or "vless-public" or "vip" or "lightway"?Preferences.ProxyMode:"openvpn";
+    public bool AutoUsingReality {get;private set;}
+    public bool AutoMode=>SelectedMode=="auto";
+    public string Mode=>AutoMode?(AutoUsingReality?"vless-public":"warp"):SelectedMode;
+    public string SelectedMode=>!Preferences.FreeVpn?"warp":Preferences.ProxyMode is "dns" or "tor" or "shadowsocks" or "vless" or "vless-public" or "vip" or "lightway" or "auto" or "openvpn-private"?Preferences.ProxyMode:"openvpn";
     public bool SwitchingNetwork {get;private set;}
     public bool Busy=>SwitchingNetwork||Status==State.Connecting;
     private void Notify(){try{Directory.CreateDirectory(ProfileVault.DirectoryPath);File.WriteAllText(Path.Combine(ProfileVault.DirectoryPath,"connection-status.json"),JsonSerializer.Serialize(new{at=DateTimeOffset.UtcNow,state=Status.ToString(),mode=Mode=="openvpn"?"free-vpn":Mode,country=Mode=="vless-public"?Preferences.ProxyCountry:Mode=="openvpn"?(Preferences.FreeAuto?"AUTO":Preferences.FreeCountry):null,reason=engine.FailureCode,engineAlive=engine.Alive}));}catch(IOException){}catch(UnauthorizedAccessException){}Changed?.Invoke();}
@@ -52,15 +55,18 @@ public sealed class VpnController:IDisposable {
             catch(Exception error)when(error is IOException or HttpRequestException or System.Net.Sockets.SocketException){}
             bool denied=engine.NetworkAccessDenied;
             StopEngines();
-            if(denied)throw new IOException("Windows denied the VPN engine network operation. Retry using the administrator launch.");
+            if(denied)throw new VpnAccessDeniedException("Windows denied the VPN engine network operation. Retry using the administrator launch.");
         }
         return null;
     }
     public async Task Connect(){
         if(Busy||Status==State.Connected)return;
+        AutoUsingReality=false;
         int run=Interlocked.Increment(ref generation);cancellation=new();var token=cancellation.Token;Status=State.Connecting;Location="";Notify();
         await gate.WaitAsync();
         try{
+            if(AutoMode){await ConnectAuto(run,token);return;}
+            if(Mode=="openvpn-private"){await ConnectPrivateOpenVpn(run,token);return;}
             if(Mode=="lightway"){
                 if(!Preferences.LightwayTerms)throw new IOException("Review the Lightway test notice first.");
                 var account=await ManagedLightway.Refresh(token);if(account["license"]?["status"]?.GetValue<string>()!="active")throw new IOException("Lightway "+account["license"]?["status"]?.GetValue<string>()+". Contact your administrator.");lightwayBridge=new ManagedLightwayBridge(account);var profile=ManagedLightway.NativeProfile(account,lightwayBridge.Port);Endpoint="VIP · Lightway · Managed TCP";Stage("Connecting managed Lightway…");lightway=new LightwayProcess();await lightway.Start(profile,token,account["host"]!.GetValue<string>());token.ThrowIfCancellationRequested();Status=State.Connected;ConnectedAt=DateTimeOffset.UtcNow;Message="Managed Lightway connected.";Location="Private VIP exit verified";Notify();return;
@@ -69,9 +75,16 @@ public sealed class VpnController:IDisposable {
             if(Mode=="tor"){await ConnectTor(run,token);return;}
             if(Mode is "shadowsocks" or "vless" or "vless-public" or "vip" or "lightway"){await ConnectProxy(run,token);return;}
             if(Preferences.FreeVpn){await ConnectFree(run,token);return;}
+            await ConnectWarp(run,token);
+        }catch(OperationCanceledException)when(token.IsCancellationRequested){StopEngines();AutoUsingReality=false;Status=State.Idle;Message="Ready when you are.";Notify();}
+        catch(Exception error){StopEngines();AutoUsingReality=false;Status=State.Error;Message=error is IOException?error.Message:"Could not connect. Check your network or import a WARP profile.";Notify();}
+        finally{gate.Release();}
+    }
+    private async Task ConnectWarp(int run,CancellationToken token){
             string slot=Preferences.Imported?"imported":"personal";Profile? original=null;
             if(vault.Exists(slot)){try{original=vault.Load(slot);}catch when(!Preferences.Imported){}}
             if(original!=null){var working=await TryProfile(original,true,token);if(working!=null){token.ThrowIfCancellationRequested();vault.Save(slot,working);if(!Preferences.Imported)vault.ClearPending();Finish(run);return;}}
+            if(AutoMode&&original!=null)throw new IOException("No verified WARP route responded within Auto mode.");
             if(Preferences.Imported)throw new IOException("Imported profile could not connect. Try a different profile or select built-in Free WARP.");
             if(vault.PendingFresh()){var pending=vault.Load("pending");var working=await TryProfile(pending,true,token);if(working!=null){token.ThrowIfCancellationRequested();vault.Save("personal",working);vault.ClearPending();Finish(run);return;}throw new IOException("A new personal profile is saved, but the Windows tunnel could not connect. Retry or try another network.");}
             long now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();if(original!=null&&Preferences.RecoveryAt>0&&now-Preferences.RecoveryAt<1800)throw new IOException("Recovery is cooling down. Retry after 30 minutes or import your own WARP profile.");
@@ -87,9 +100,13 @@ public sealed class VpnController:IDisposable {
             Stage("Verifying your new personal connection…");var verified=await TryProfile(replacement,true,token);
             token.ThrowIfCancellationRequested();if(verified==null)throw new IOException("The new profile could not be verified. Your previous saved profile was kept.");
             vault.Save("personal",verified);vault.ClearPending();Finish(run);
-        }catch(OperationCanceledException)when(token.IsCancellationRequested){StopEngines();Status=State.Idle;Message="Ready when you are.";Notify();}
-        catch(Exception error){StopEngines();Status=State.Error;Message=error is IOException?error.Message:"Could not connect. Check your network or import a WARP profile.";Notify();}
-        finally{gate.Release();}
+    }
+    private async Task ConnectAuto(int run,CancellationToken token){
+        if(!Preferences.AutoTerms||!Preferences.TermsAccepted||!Preferences.PublicVlessTerms)throw new IOException("Review the Auto mode notice first.");
+        await AutoFallbackPolicy.Connect(async ct=>{await ConnectWarp(run,ct);return Status==State.Connected;},StopEngines,async ct=>{
+            AutoUsingReality=true;Status=State.Connecting;Location="";int fallbackRun=Interlocked.Increment(ref generation);Stage("WARP unavailable · switching to REALITY…");
+            await ConnectProxy(fallbackRun,ct);return Status==State.Connected;
+        },token);
     }
     private void Finish(int run){cancellation!.Token.ThrowIfCancellationRequested();Status=State.Connected;ConnectedAt=DateTimeOffset.UtcNow;Message="Your PC is routed through WARP.";Notify();_ = Locate(run,cancellation.Token);}
     private async Task Locate(int run,CancellationToken token){
@@ -101,10 +118,10 @@ public sealed class VpnController:IDisposable {
     public bool CheckAlive(){
         if(Status==State.Connected&&Mode=="lightway"&&VipAccess.State(ManagedLightway.Read())!="Active"){StopEngines();Status=State.Error;Message="Managed Lightway access is no longer active.";Notify();return false;}
         _ = CheckVip();if(Status==State.Connected&&(Mode=="lightway"?lightway?.Alive!=true:!engine.Alive||Mode=="tor"&&tor?.Alive!=true)){StopEngines();Status=State.Error;Message="The VPN engine stopped. Reconnect to restore protection.";Location="";Notify();return false;}return true;}
-    public async Task Disconnect(){Interlocked.Increment(ref generation);cancellation?.Cancel();await gate.WaitAsync();try{StopEngines();Status=State.Idle;Message=Mode=="dns"?"Encrypt DNS queries; keep your normal internet route.":Mode=="tor"?"Connect for free through the Tor network.":Preferences.FreeVpn?"Choose a country and connect with Free VPN.":"One tap to connect with free WARP.";Location="";Notify();}finally{gate.Release();}}
+    public async Task Disconnect(){Interlocked.Increment(ref generation);cancellation?.Cancel();await gate.WaitAsync();try{StopEngines();AutoUsingReality=false;Status=State.Idle;Message=Mode=="openvpn-private"?"Ready to connect to your private OpenVPN UDP server.":AutoMode?"Ready to try WARP, then REALITY.":Mode=="dns"?"Encrypt DNS queries; keep your normal internet route.":Mode=="tor"?"Connect for free through the Tor network.":Preferences.FreeVpn?"Choose a country and connect with Free VPN.":"One tap to connect with free WARP.";Location="";Notify();}finally{gate.Release();}}
     public async Task SelectNetworkAfterDisconnect(string mode,string country="AUTO",bool automatic=false){
         if(Busy)throw new IOException("Wait for the current connection operation to finish.");
-        if(mode is not ("warp" or "dns" or "tor" or "openvpn" or "shadowsocks" or "vless" or "vless-public" or "vip" or "lightway"))throw new IOException("Invalid mode.");
+        if(mode is not ("warp" or "dns" or "tor" or "openvpn" or "shadowsocks" or "vless" or "vless-public" or "vip" or "lightway" or "auto" or "openvpn-private"))throw new IOException("Invalid mode.");
         SwitchingNetwork=true;
         try{
             if(Status==State.Connected){Message="Disconnecting…";Notify();await Disconnect();}
@@ -115,8 +132,8 @@ public sealed class VpnController:IDisposable {
     }
     public void SelectMode(bool free,string country,bool automatic=false){if(Busy||Status==State.Connected)throw new IOException("Disconnect before changing networks.");Preferences.FreeVpn=free;Preferences.ProxyMode="";Preferences.FreeCountry=country;Preferences.FreeAuto=automatic;Message=free?"Choose a country and connect with Free VPN.":"One tap to connect with free WARP.";Preferences.Save();Notify();}
     public void SelectNetwork(string mode,string country="AUTO",bool automatic=false){
-        if(Busy||Status==State.Connected)throw new IOException("Disconnect before changing networks.");if(mode is not ("warp" or "dns" or "tor" or "openvpn" or "shadowsocks" or "vless" or "vless-public" or "vip" or "lightway"))throw new IOException("Invalid mode.");
-        if(mode=="openvpn"){SelectMode(true,country=="AUTO"?Preferences.FreeCountry:country,automatic);return;}Preferences.FreeVpn=mode!="warp";Preferences.ProxyMode=mode=="warp"?"":mode;if(mode=="shadowsocks")Preferences.OutlineServer=country;if(mode=="vless-public")Preferences.ProxyCountry=country;Preferences.Save();Message="Ready to connect · "+mode;Notify();
+        if(Busy||Status==State.Connected)throw new IOException("Disconnect before changing networks.");if(mode is not ("warp" or "dns" or "tor" or "openvpn" or "shadowsocks" or "vless" or "vless-public" or "vip" or "lightway" or "auto" or "openvpn-private"))throw new IOException("Invalid mode.");
+        if(mode=="openvpn"){SelectMode(true,country=="AUTO"?Preferences.FreeCountry:country,automatic);return;}Preferences.FreeVpn=mode!="warp";Preferences.ProxyMode=mode=="warp"?"":mode;if(mode=="shadowsocks")Preferences.OutlineServer=country;if(mode=="vless-public")Preferences.ProxyCountry=country;Preferences.Save();Message=mode=="openvpn-private"?"Ready to connect · VIP OpenVPN UDP":"Ready to connect · "+mode;Notify();
     }
     public void ImportProxy(string text){if(Busy||Status==State.Connected)throw new IOException("Disconnect first.");var profile=ProxyProfile.Parse(text.Trim());if(profile.Kind!="vless")throw new IOException("Import a VLESS + REALITY key.");ProxySecrets.Save("vless-import",profile.Original);Preferences.VlessTerms=false;SelectNetwork("vless");}
     public async Task ImportVip(string text){if(Busy||Status==State.Connected)throw new IOException("Disconnect first.");await DeviceVip.Activate(text.Trim(),CancellationToken.None);Preferences.VipTerms=false;SelectNetwork("vip");}
@@ -125,9 +142,21 @@ public sealed class VpnController:IDisposable {
         try{string ip=await profile.Resolve(token);await engine.StartConfig(port=>vipBridge!=null&&Mode=="vip"?vipBridge.Attach(profile.Config(port,true,ip,transport)):profile.Config(port,true,ip,transport),token);using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);deadline.CancelAfter(TimeSpan.FromSeconds(20));
             while(!deadline.IsCancellationRequested){try{using var client=engine.Client();string trace=await client.GetStringAsync("https://1.1.1.1/cdn-cgi/trace",deadline.Token);string? exit=trace.Split('\n').FirstOrDefault(x=>x.StartsWith("ip="))?[3..].Trim();if(!GateServer.IsPublicIp(exit??""))throw new IOException("No verified exit.");using var system=engine.Client(false);string systemTrace=await system.GetStringAsync("https://1.1.1.1/cdn-cgi/trace",deadline.Token);if(!systemTrace.Split('\n').Any(x=>x.Trim()=="ip="+exit))throw new IOException("System tunnel did not verify.");await system.GetStringAsync("https://example.com",deadline.Token);token.ThrowIfCancellationRequested();Status=State.Connected;ConnectedAt=DateTimeOffset.UtcNow;Message=label+" connected"+(transport==null?".":" via WARP transport.");Location="VPN IP · "+exit;if(Mode=="shadowsocks"&&!PrivateOutline){Preferences.OutlinePreferWarp=transport!=null;Preferences.Save();_=RefreshOutline(run,token);}Notify();_=Locate(run,token);return true;}catch(HttpRequestException){await Task.Delay(1000,deadline.Token);}}
         }catch(OperationCanceledException)when(token.IsCancellationRequested){throw;}catch(Exception error)when(error is IOException or HttpRequestException or OperationCanceledException or System.Net.Sockets.SocketException){}
-        bool denied=engine.NetworkAccessDenied;StopEngines();if(denied)throw new IOException("Windows denied the VPN engine network operation. Retry using the administrator launch.");return false;
+        bool denied=engine.NetworkAccessDenied;StopEngines();if(denied)throw new VpnAccessDeniedException("Windows denied the VPN engine network operation. Retry using the administrator launch.");return false;
     }
     private async Task RefreshOutline(int run,CancellationToken token){try{if(run==generation&&Status==State.Connected)await ProxyDirectory.Outline(true,token);}catch{}}
+    private async Task ConnectPrivateOpenVpn(int run,CancellationToken token){
+        if(!Preferences.PrivateOpenVpnTerms)throw new IOException("Review the private OpenVPN notice first.");
+        var profile=PrivateOpenVpnProfile.Parse(ProxySecrets.Load("openvpn-private"));Endpoint="VIP · OpenVPN UDP";Stage("Connecting to your private OpenVPN UDP server…");
+        await engine.StartConfig(port=>profile.Config(port,true),token);using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);deadline.CancelAfter(TimeSpan.FromSeconds(45));
+        while(!deadline.IsCancellationRequested){try{
+            using var proxy=engine.Client();string trace=await proxy.GetStringAsync("https://1.1.1.1/cdn-cgi/trace",deadline.Token);
+            using var system=engine.Client(false);string direct=await system.GetStringAsync("https://1.1.1.1/cdn-cgi/trace",deadline.Token);
+            if(!trace.Split('\n').Any(s=>s.Trim()=="ip="+profile.Host)||!direct.Split('\n').Any(s=>s.Trim()=="ip="+profile.Host))throw new IOException("Private server exit did not verify.");
+            await system.GetStringAsync("https://example.com/",deadline.Token);token.ThrowIfCancellationRequested();Status=State.Connected;ConnectedAt=DateTimeOffset.UtcNow;Location="Private VIP exit verified";Message="Private OpenVPN UDP connected.";Notify();_=Locate(run,token);return;
+        }catch(HttpRequestException){await Task.Delay(1000,deadline.Token);}catch(IOException){await Task.Delay(1000,deadline.Token);}catch(OperationCanceledException)when(!token.IsCancellationRequested){break;}}
+        token.ThrowIfCancellationRequested();throw new IOException("Private OpenVPN UDP did not verify. Check server availability and whether this network allows UDP.");
+    }
     private async Task ConnectProxy(int run,CancellationToken token){
         if(Mode=="vip"){if(!Preferences.VipTerms)throw new IOException("Review the VIP server notice first.");var account=await DeviceVip.Refresh(token);string state=account["license"]!["status"]!.GetValue<string>();if(state!="active")throw new IOException("VIP "+state.Replace('_',' ')+". Contact the administrator.");vipBridge?.Dispose();vipBridge=new DeviceVipBridge(account);if(await VerifyProxy(ProxyProfile.Parse(account["vless"]!.GetValue<string>()),run,"VIP · Private server",null,token))return;}
         else if(Mode=="vless"){if(!Preferences.VlessTerms)throw new IOException("Review the imported server notice first.");if(await VerifyProxy(ProxyProfile.Parse(ProxySecrets.Load("vless-import")),run,"VLESS + REALITY",null,token))return;}

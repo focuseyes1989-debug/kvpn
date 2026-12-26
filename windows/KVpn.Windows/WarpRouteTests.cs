@@ -4,11 +4,12 @@ internal static class WarpRouteTests {
     internal static int Run(){
         int count=0;void Check(bool condition,string detail){if(!condition)throw new Exception("WARP route policy: "+detail);count++;}
         var routes=WarpRoutePolicy.Candidates("188.114.98.205:4500");
-        Check(routes[0]=="188.114.98.205:500","saved host on preferred port first");
-        bool fallback=false;foreach(string route in routes){Profile.SplitEndpoint(route);if(!route.EndsWith(":500"))fallback=true;else Check(!fallback,"all port-500 candidates before other ports");}
+        Check(routes[0]=="188.114.98.205:4500"&&routes[1]=="188.114.98.205:500","last verified endpoint first, then port 500");
+        foreach(string route in routes)Profile.SplitEndpoint(route);
+        Check(routes.Take(5).Contains("162.159.195.88:2408")&&routes.Take(6).Contains("188.114.98.1:1701"),"alternate UDP ports are attempted early");
         Check(routes.Contains("188.114.98.205:4500")&&routes.Contains("162.159.195.88:2408"),"fallback ports retained");
         Check(routes.Count==routes.Distinct().Count(),"no duplicate attempts");
-        Check(WarpRoutePolicy.Candidates("[2606:4700::1]:2408")[0]=="[2606:4700::1]:500","IPv6 brackets retained");
+        Check(WarpRoutePolicy.Candidates("[2606:4700::1]:2408")[1]=="[2606:4700::1]:500","IPv6 brackets retained");
         Check(WarpRoutePolicy.PatientCandidates("188.114.98.1:2408").Contains("188.114.98.1:2408"),"patient retry preserves saved fallback");
         Check(WarpRoutePolicy.Budget(TimeSpan.FromSeconds(2),WarpRoutePolicy.FastProbe)==TimeSpan.FromSeconds(2),"search deadline clamps route budget");
         Check(WarpRoutePolicy.Budget(TimeSpan.FromSeconds(-1),WarpRoutePolicy.FastProbe)==TimeSpan.Zero,"expired search cannot launch route");

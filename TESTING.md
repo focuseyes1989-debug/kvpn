@@ -255,3 +255,8 @@ Android 1.8.0 public VLESS connection: the user requested a free-key test. Publi
 ## Android 1.12.4 connected network selection — Redmi verification
 
 Signed in-place update from 1.12.3 (52) to 1.12.4 (53) installed on the connected Redmi. The physical-device instrumentation test passed: DNS-over-HTTPS verified; opening/cancelling the chooser preserved the connected session; selecting WARP from connected DNS waited for native teardown, removed the old VPN interface, persisted WARP and remained idle; WARP then verified via HTTPS (port 500, about 38 seconds on this network); selecting DNS from connected WARP again removed the interface and stayed idle with DNS selected. The saved personal profile identity remained unchanged. The test finally selected WARP and left it disconnected. The temporary test package was removed; the main app and its data remain installed. Test startup requires manually opening the app on this HyperOS device because background activity launch is blocked. The fixture waits for both native IDLE and the deferred UI preference commit.
+
+
+## Auto mode local builds: Android 1.13.0 / Windows 1.9.0
+
+See AUTO-MODE.md. Android 102 JVM tests passed, signed APK/lint completed, and Redmi Auto WARP and controlled-unreachable-WARP → verified REALITY tests passed after real user notice acceptance. The forced-failure fixture restored the exact personal profile and automatic-endpoint setting in finally. The phone was left with Auto selected, disconnected. Windows 177 self-checks passed against the final 1.9.0 ZIP; live Windows Auto and the unavailable blocked ISP were not tested.

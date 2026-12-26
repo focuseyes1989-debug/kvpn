@@ -4,7 +4,7 @@ using System.Net.Http;
 using System.Net.Sockets;
 namespace KVpn.Windows;
 internal static class TorTransportPolicy {
- internal static IReadOnlyList<string> Candidates(string saved)=>new[]{WarpRoutePolicy.Candidates(saved)[0],"188.114.99.1:500","188.114.98.1:500",saved}.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+ internal static IReadOnlyList<string> Candidates(string saved)=>new[]{saved[..(saved.LastIndexOf(':')+1)]+"500","188.114.99.1:500","188.114.98.1:500",saved}.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
  internal static async Task<Profile?> Select(Profile saved,Func<Profile,CancellationToken,Task<bool>> verify,Action<int> progress,CancellationToken token){
   var watch=Stopwatch.StartNew();int attempt=0;
   foreach(string route in Candidates(saved.Endpoint)){

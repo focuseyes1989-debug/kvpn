@@ -1,5 +1,19 @@
 # Changelog
 
+## Android 1.14.0 / Windows 1.10.0
+
+- Add VIP private OpenVPN UDP profile import with encrypted credential storage, per-client tls-crypt-v2 support, strict server certificate/name checks and hidden server address in the UI. Copyable certificate profiles do not provide Manager device locks or allowances.
+- Redmi private UDP reconnect benchmark: 3/3 passed in 1.77–2.77 seconds; Cloudflare quick samples measured 8.59–11.30 Mbps down and 3.22–8.98 Mbps up. These are current-network samples, not long-term reliability or throughput improvement claims.
+- Android: 105 JVM tests, release build/lint and real private UDP connection checks passed. Windows: 201 self-checks and isolated native UDP HTTPS validation passed; full-system Windows private UDP connectivity was not live-tested.
+
+### Auto mode and WARP route improvements
+
+- Prefer the last verified WARP endpoint and introduce alternate UDP ports early in route discovery.
+- Add opt-in Auto mode: attempt WARP, stop its tunnel on failure, then connect through the existing public VLESS + REALITY directory using the last REALITY country or Auto defaults.
+- Keep Auto selected while separately displaying the actual active protocol. Require a first-use WARP/public-provider notice, preserve profiles and VIP keys, and cancel the entire attempt on Disconnect.
+- Bound Auto WARP discovery and avoid repeated existing-profile recovery before fallback. Known Windows engine access denial does not trigger provider fallback.
+- Android: 102 JVM tests and real Redmi Auto WARP/controlled REALITY-fallback checks passed; exact original profile/route setting restored after testing. Windows: Release publish and 177 self-checks passed. The unavailable WARP-blocked ISP and live Windows Auto connectivity are not claimed tested.
+
 ## Android 1.12.4 / Windows 1.8.7
 
 - Open Choose network while connected. Browsing or cancelling keeps the active VPN connected.

@@ -1,9 +1,10 @@
 # Android WARP route selection (1.9.4)
 
-Automatic routing tries the saved host on UDP port 500 first, followed by other
-port 500 addresses. The exact saved endpoint, 4500, 2408 and 1701 fallbacks remain
-in the candidate list. Disabling automatic routing preserves the exact endpoint,
-including an imported IPv6 endpoint; it never rewrites the port.
+Since Android 1.13.0, automatic routing starts with the exact last verified endpoint,
+then port 500 on that host and other priority hosts. Ports 4500, 2408 and 1701 appear
+early, before trying the remaining port-500 hosts, so a blocked port family does
+not consume the entire fast-search window. Manual endpoint selection remains exact.
+See [Auto mode](AUTO-MODE.md) for optional WARP → REALITY connection-time fallback.
 
 Each discovery route keeps the existing 1.5-second Android route-settle delay.
 HTTPS verification then shares a four-second elapsed-time budget across network

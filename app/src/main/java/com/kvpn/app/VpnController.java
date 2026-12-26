@@ -15,7 +15,8 @@ public final class VpnController {
     public volatile Status status = Status.IDLE;
     public volatile String message = "Ready when you are", endpoint = "Automatic", verification = "";
     public volatile long connectedAt = 0, rx = 0, tx = 0;
-    public volatile boolean usingWarpTransport;
+    public volatile boolean usingWarpTransport, autoUsingReality;
+    public boolean autoMode(){var p=context.getSharedPreferences("settings",0);return p.getBoolean("auto_mode",false)&&!p.getBoolean("free_vpn",false);}
     private final Context context;
     private final boolean nativeProcess;
     private volatile String remoteSession="";
@@ -28,24 +29,25 @@ public final class VpnController {
     private volatile HttpsURLConnection activeWarpProbe;
     private final AtomicInteger generation = new AtomicInteger();
     private FreeVpnService freeService;
-    public boolean freeMode(){return context.getSharedPreferences("settings",0).getBoolean("free_vpn",false);}
+    public boolean freeMode(){return autoUsingReality||context.getSharedPreferences("settings",0).getBoolean("free_vpn",false);}
     public String freeCountry(){return context.getSharedPreferences("settings",0).getString("free_country","JP");}
-    public boolean publicVlessMode(){return vlessMode()&&context.getSharedPreferences("settings",0).getBoolean("vless_public_mode",false);}
-    public boolean vipMode(){return vlessMode()&&!publicVlessMode()&&context.getSharedPreferences("settings",0).getBoolean("vip_mode",false);}
+    public boolean publicVlessMode(){return autoUsingReality||vlessMode()&&context.getSharedPreferences("settings",0).getBoolean("vless_public_mode",false);}
+    public boolean vipMode(){return !autoUsingReality&&vlessMode()&&!publicVlessMode()&&context.getSharedPreferences("settings",0).getBoolean("vip_mode",false);}
     public boolean lightwayMode(){return vipMode()&&context.getSharedPreferences("settings",0).getBoolean("lightway_mode",false);}
     public String vlessCountry(){return context.getSharedPreferences("settings",0).getString("vless_country","AUTO");}
     public boolean dnsMode(){return freeMode()&&context.getSharedPreferences("settings",0).getBoolean("dns_only",false);}
     public boolean torMode(){return !dnsMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("tor_mode",false);}
-    public boolean vlessMode(){return !dnsMode()&&!torMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("vless_mode",false);}
+    public boolean vlessMode(){return autoUsingReality||!dnsMode()&&!torMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("vless_mode",false);}
     public boolean privateTrojanMode(){return outlineMode()&&"TROJAN".equals(context.getSharedPreferences("settings",0).getString("outline_server","AUTO"));}
     public boolean privateOutlineMode(){return privateTrojanMode()||outlineMode()&&"PRIVATE".equals(context.getSharedPreferences("settings",0).getString("outline_server","AUTO"));}
     public boolean outlineMode(){return !dnsMode()&&!torMode()&&!vlessMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("outline_mode",false);}
+    public boolean privateOpenVpnMode(){return freeMode()&&!dnsMode()&&!torMode()&&!vlessMode()&&!outlineMode()&&context.getSharedPreferences("settings",0).getBoolean("private_openvpn",false);}
     public boolean freeAuto(){return context.getSharedPreferences("settings",0).getBoolean("free_auto",false);}
-    public String freeCountryName(){return !freeMode()?"WARP":dnsMode()?"DNS only":torMode()?"Tor":lightwayMode()?"Lightway":vlessMode()?"VLESS + REALITY":privateTrojanMode()?"Trojan":outlineMode()?"Shadowsocks":freeAuto()?"Auto":new Locale("",freeCountry()).getDisplayCountry(Locale.ENGLISH);}
+    public String freeCountryName(){return !freeMode()?"WARP":dnsMode()?"DNS only":torMode()?"Tor":privateOpenVpnMode()?"VIP OpenVPN UDP":lightwayMode()?"Lightway":vlessMode()?"VLESS + REALITY":privateTrojanMode()?"Trojan":outlineMode()?"Shadowsocks":freeAuto()?"Auto":new Locale("",freeCountry()).getDisplayCountry(Locale.ENGLISH);}
     public VpnController(Context context){this(context,false);}
     public VpnController(Context context,boolean nativeProcess){this.context=context.getApplicationContext();this.nativeProcess=nativeProcess;store=new ProfileRepository(context);}
-    public void connectRemoteFree(){if(busy()||status==Status.CONNECTED)return;status=Status.CONNECTING;message=freeMode()?"Preparing Free VPN…":"Preparing WARP…";connectedAt=rx=tx=0;exitLocation=exitIp=verification="";remoteSeen=SystemClock.elapsedRealtime();remoteSession=NativeVpnIpc.start(context);}
-    void acceptNativeState(android.content.Intent i){if(nativeProcess)return;String session=i.getStringExtra("session");if(session==null||(!remoteSession.isEmpty()&&!remoteSession.equals(session)))return;remoteSession=session;remoteSeen=SystemClock.elapsedRealtime();try{status=Status.valueOf(i.getStringExtra("state"));}catch(Exception ignored){return;}message=i.getStringExtra("message");endpoint=i.getStringExtra("endpoint");exitLocation=i.getStringExtra("location");exitIp=i.getStringExtra("ip");verification=i.getStringExtra("verified");rx=Math.max(0,i.getLongExtra("rx",0));tx=Math.max(0,i.getLongExtra("tx",0));connectedAt=i.getLongExtra("connected",0);usingWarpTransport=i.getBooleanExtra("warp_transport",false);if(status==Status.CONNECTED&&torMode())context.getSharedPreferences("settings",0).edit().putBoolean("tor_prefer_warp",usingWarpTransport).apply();if(status==Status.CONNECTED&&freeMode()&&!dnsMode()&&!torMode()&&!vlessMode())context.getSharedPreferences("settings",0).edit().putBoolean(outlineMode()?"outline_prefer_warp":"free_prefer_warp",usingWarpTransport).apply();}
+    public void connectRemoteFree(){if(busy()||status==Status.CONNECTED)return;autoUsingReality=false;status=Status.CONNECTING;message=freeMode()?"Preparing Free VPN…":"Preparing WARP…";connectedAt=rx=tx=0;exitLocation=exitIp=verification="";remoteSeen=SystemClock.elapsedRealtime();remoteSession=NativeVpnIpc.start(context);}
+    void acceptNativeState(android.content.Intent i){if(nativeProcess)return;String session=i.getStringExtra("session");if(session==null||(!remoteSession.isEmpty()&&!remoteSession.equals(session)))return;remoteSession=session;remoteSeen=SystemClock.elapsedRealtime();try{status=Status.valueOf(i.getStringExtra("state"));}catch(Exception ignored){return;}message=i.getStringExtra("message");endpoint=i.getStringExtra("endpoint");exitLocation=i.getStringExtra("location");exitIp=i.getStringExtra("ip");verification=i.getStringExtra("verified");rx=Math.max(0,i.getLongExtra("rx",0));tx=Math.max(0,i.getLongExtra("tx",0));connectedAt=i.getLongExtra("connected",0);usingWarpTransport=i.getBooleanExtra("warp_transport",false);autoUsingReality=i.getBooleanExtra("auto_reality",false);if(status==Status.CONNECTED&&torMode())context.getSharedPreferences("settings",0).edit().putBoolean("tor_prefer_warp",usingWarpTransport).apply();if(status==Status.CONNECTED&&freeMode()&&!dnsMode()&&!torMode()&&!vlessMode())context.getSharedPreferences("settings",0).edit().putBoolean(outlineMode()?"outline_prefer_warp":"free_prefer_warp",usingWarpTransport).apply();}
     public void refreshRemote(){if(!nativeProcess){remoteSeen=SystemClock.elapsedRealtime();NativeVpnIpc.request(context);}}
     public void checkRemote(){if(!nativeProcess&&(status==Status.CONNECTED||busy())&&remoteSeen>0&&SystemClock.elapsedRealtime()-remoteSeen>20000){status=Status.ERROR;message="Connection service is not responding. Tap Connect to retry.";connectedAt=0;}}
 
@@ -54,14 +56,23 @@ public final class VpnController {
         if(!nativeProcess){connectRemoteFree();return;}
         if (busy() || status == Status.CONNECTED) return;
         int token = generation.incrementAndGet(); status = Status.CONNECTING; message = "Preparing your connection…";
-        usingWarpTransport=false;rx = tx = connectedAt = 0; verification = ""; exitLocation = ""; exitIp = "";
+        usingWarpTransport=false;autoUsingReality=false;rx = tx = connectedAt = 0; verification = ""; exitLocation = ""; exitIp = "";
         worker.execute(() -> {
             try {
+                if(nativeProcess&&autoMode()){connectAuto(protector,token);return;}
                 if(nativeProcess&&freeMode()){connectFree(protector,token);return;}
+                connectWarp(protector,token);
+            } catch (Exception error) {
+                down();
+                if (token == generation.get()) { status = Status.ERROR; message = freeMode() ? (error instanceof IOException && !(error instanceof UnknownHostException) && !(error instanceof SocketTimeoutException) ? error.getMessage() : "Could not connect to Free VPN. Try another country or WARP.") : safeError(error); }
+            }
+        });
+    }
+    private void connectWarp(android.net.VpnService protector,int token)throws Exception {
                 String original;
                 try { original=store.load(); }
                 catch(Exception unreadable) {
-                    if(store.usingDefault() && store.hasPersonalDefault() && recoverProfile(protector,token,"188.114.98.1:500"))return;
+                    if(!autoMode() && store.usingDefault() && store.hasPersonalDefault() && recoverProfile(protector,token,"188.114.98.1:500"))return;
                     if(token!=generation.get())return;
                     throw new IOException("Could not read the saved profile or recover it. The saved profile was kept. Try another network or import a configuration.");
                 }
@@ -74,7 +85,7 @@ public final class VpnController {
                 if(auto){if(!slowRoutes.contains("188.114.98.1:500"))slowRoutes.add("188.114.98.1:500");slowRoutes.add("188.114.98.205:4500");}
                 int attempt = 0;
                 for(int pass=0;pass<2;pass++)for (String candidate : pass==0?endpoints:slowRoutes) {
-                    long deadline=searchStart+(pass==0?WarpRoutePolicy.FAST_SEARCH_MS:WarpRoutePolicy.SEARCH_MS);
+                    long deadline=searchStart+(autoMode()?(pass==0?30000:40000):(pass==0?WarpRoutePolicy.FAST_SEARCH_MS:WarpRoutePolicy.SEARCH_MS));
                     if(SystemClock.elapsedRealtime()+2000>=deadline)break;
                     if (token != generation.get()) return;
                     if (!ConfigTools.validEndpoint(candidate)) continue;
@@ -118,16 +129,36 @@ public final class VpnController {
                     android.util.Log.i("KVPN","WARP route unavailable after "+(SystemClock.elapsedRealtime()-routeStarted)+" ms");
                 }
                 // Network failures alone must not interrupt route discovery with a registration.
-                if(store.usingDefault() && store.hasPersonalDefault()) {
+                if(!autoMode() && store.usingDefault() && store.hasPersonalDefault()) {
                     if(recoverProfile(protector,token,ConfigTools.endpoint(original)))return;
                     if(token!=generation.get())return;
                 }
                 throw new IOException("No working WARP route found. Your saved profile was kept. Try mobile data or Wi-Fi, change the endpoint, or import another WARP profile.");
-            } catch (Exception error) {
-                down();
-                if (token == generation.get()) { status = Status.ERROR; message = freeMode() ? (error instanceof IOException && !(error instanceof UnknownHostException) && !(error instanceof SocketTimeoutException) ? error.getMessage() : "Could not connect to Free VPN. Try another country or WARP.") : safeError(error); }
+    }
+    private void connectAuto(android.net.VpnService protector,int token)throws Exception {
+        var prefs=context.getSharedPreferences("settings",0);
+        if(!prefs.getBoolean("auto_terms_accepted",false)||!prefs.getBoolean("warp_terms_accepted",false)||!prefs.getBoolean("vless_public_terms",false))throw new IOException("Review the Auto mode notice first.");
+        AutoFallbackPolicy.connect(()->{connectWarp(protector,token);return status==Status.CONNECTED;},this::down,()->{
+            if(!(protector instanceof FreeVpnService))throw new IOException("Restart Auto mode from the app.");
+            autoUsingReality=true;usingWarpTransport=false;freeService=(FreeVpnService)protector;
+            message="WARP unavailable · switching to REALITY…";
+            connectPublicVless(token);return status==Status.CONNECTED;
+        },()->token!=generation.get());
+    }
+    private void connectPrivateOpenVpn(int token)throws Exception {
+        if(!context.getSharedPreferences("settings",0).getBoolean("private_openvpn_terms",false))throw new IOException("Review the private OpenVPN notice first.");
+        PrivateOpenVpnProfile profile=PrivateOpenVpnProfile.parse(new ProfileStore(context,"openvpn_private").load());
+        endpoint="VIP · OpenVPN UDP";message="Connecting to your private OpenVPN UDP server…";
+        freeService.startPrivateOpenVpnEngine(profile);long until=SystemClock.elapsedRealtime()+45000;
+        while(token==generation.get()&&SystemClock.elapsedRealtime()<until){
+            String trace=freeTrace(),ip="",country="";for(String line:trace.split("\n")){if(line.startsWith("ip="))ip=line.substring(3).trim();if(line.startsWith("loc="))country=line.substring(4).trim();}
+            if(profile.host.equals(ip)){
+                if(token!=generation.get()){down();return;}
+                verification="Private OpenVPN verified";exitIp=ip;exitLocation=ExitCountry.label(country);connectedAt=SystemClock.elapsedRealtime();message="Private OpenVPN UDP connection active";status=Status.CONNECTED;lookupExitLocation(token);return;
             }
-        });
+            Thread.sleep(1000);
+        }
+        freeService.stopEngine();if(token==generation.get())throw new IOException("Private OpenVPN UDP did not verify. Check server availability and whether this network allows UDP.");
     }
     private void connectDns(int token)throws Exception {
         endpoint="Cloudflare · DNS over HTTPS";message="Checking encrypted DNS…";
@@ -142,7 +173,7 @@ public final class VpnController {
     }
     private void connectFree(android.net.VpnService protector,int token)throws Exception {
         if(!(protector instanceof FreeVpnService))throw new IOException("Restart Free VPN from the app.");
-        freeService=(FreeVpnService)protector;if(dnsMode()){connectDns(token);return;}if(torMode()){connectTor(token);return;}if(vlessMode()){connectVless(token);return;}if(outlineMode()){connectOutline(token);return;}message="Refreshing community servers…";
+        freeService=(FreeVpnService)protector;if(dnsMode()){connectDns(token);return;}if(torMode()){connectTor(token);return;}if(vlessMode()){connectVless(token);return;}if(privateOpenVpnMode()){connectPrivateOpenVpn(token);return;}if(outlineMode()){connectOutline(token);return;}message="Refreshing community servers…";
         List<GateDirectory.Server> directory=GateRepository.forConnection(context).servers;
         message=freeAuto()?"Auto · checking available countries…":"Checking country servers…";
         GateQuality.Result quality=GateQuality.scan(directory,freeAuto()?null:freeCountry(),(GateQuality.Protector)protector::protect,()->token!=generation.get());
@@ -230,7 +261,7 @@ public final class VpnController {
                 endpoint="VLESS · "+new Locale("",code).getDisplayCountry(Locale.ENGLISH);message="Connecting REALITY · "+new Locale("",code).getDisplayCountry(Locale.ENGLISH)+" · "+attempts;
                 try{freeService.startVlessEngine(profile);long until=Math.min(deadline,SystemClock.elapsedRealtime()+20000);
                     while(token==generation.get()&&SystemClock.elapsedRealtime()<until){String trace=freeTrace(),ip="",country="";for(String line:trace.split("\n")){if(line.startsWith("ip="))ip=line.substring(3).trim();if(line.startsWith("loc="))country=line.substring(4).trim();}
-                        if(GateDirectory.publicIp(ip)){if(token!=generation.get()){down();return;}verification="VPN verified";exitIp=ip;exitLocation=ExitCountry.label(country);connectedAt=SystemClock.elapsedRealtime();message="Public VLESS + REALITY active";status=Status.CONNECTED;lookupExitLocation(token);return;}Thread.sleep(1000);
+                        if(GateDirectory.publicIp(ip)){if(token!=generation.get()){down();return;}verification="REALITY verified";exitIp=ip;exitLocation=ExitCountry.label(country);connectedAt=SystemClock.elapsedRealtime();message=autoMode()?"Auto · REALITY active (WARP unavailable)":"Public VLESS + REALITY active";status=Status.CONNECTED;lookupExitLocation(token);return;}Thread.sleep(1000);
                     }
                 }catch(Exception ignored){}freeService.stopEngine();
             }
@@ -390,7 +421,7 @@ public final class VpnController {
         if(!nativeProcess){status=Status.STOPPING;message="Disconnecting…";remoteSeen=SystemClock.elapsedRealtime();NativeVpnIpc.stop(context,remoteSession);return;}
         generation.incrementAndGet(); status = Status.STOPPING; message = "Disconnecting…";
         HttpsURLConnection probe=activeWarpProbe;if(probe!=null)probeTimer.execute(probe::disconnect);
-        worker.execute(() -> { down(); connectedAt = 0; verification = ""; status = reason==null?Status.IDLE:Status.ERROR; message = reason==null?"Ready when you are":reason; });
+        worker.execute(() -> { down(); connectedAt = 0; verification = ""; autoUsingReality=false; status = reason==null?Status.IDLE:Status.ERROR; message = reason==null?"Ready when you are":reason; });
     }
     private void down() {
         usingWarpTransport=false;

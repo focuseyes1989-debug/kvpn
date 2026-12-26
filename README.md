@@ -220,3 +220,8 @@ uses two columns. Public VPNBook selection/import restrictions remain unchanged.
 ### Change network while connected
 
 Android 1.12.4 and Windows 1.8.7 allow opening Choose network while connected. Browsing or cancelling keeps the current connection. Selecting a network (including existing VIP server choices) first disconnects the old tunnel, then saves the new choice. Tap Connect to start it; choosing alone never reconnects. New profile/key imports still require disconnecting first.
+
+
+### Optional WARP → REALITY Auto mode
+
+Android 1.13.0 and Windows 1.9.0 add Choose network → Auto · WARP → REALITY. WARP tries the saved endpoint and alternate UDP ports early; if it cannot verify, Auto tears it down and tries the existing public REALITY directory. The actual protocol is shown, while Auto stays selected. First use requires accepting the WARP/public-server notice. Disconnect cancels both attempts. This is connection-time fallback; it does not add MASQUE or continuous failover. [Behavior and validation](AUTO-MODE.md).

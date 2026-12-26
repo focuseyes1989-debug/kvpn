@@ -21,6 +21,7 @@ public sealed class ProtocolNetworkDialog:Window {
         // Reuse the existing theme-aware button/list templates.
         var themed=new NetworkDialog(owner,controller.Preferences);if(themed.Content is Grid template)foreach(object key in template.Resources.Keys)Resources[key]=template.Resources[key];themed.Close();GlassTheme.InstallStyles(Resources);
         var root=new DockPanel{Margin=new Thickness(14)};var title=new TextBlock{Text="Choose network",FontSize=17,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,12)};DockPanel.SetDock(title,Dock.Top);root.Children.Add(title);scroller.Content=sections;root.Children.Add(scroller);GlassTheme.Wrap(this,root);
+        var automatic=Header("Auto · WARP → REALITY","cloud",out _);automatic.Click+=(_,_)=>Choose("auto");sections.Children.Add(automatic);
         var warp=Header("WARP · Automatic location","cloud",out _);warp.Click+=(_,_)=>Choose("warp");sections.Children.Add(warp);
         var dns=Header("1.1.1.1 · DNS only","cloud",out _);dns.Click+=(_,_)=>Choose("dns");sections.Children.Add(dns);
         var tor=Header("Tor · Automatic circuit","tor",out _);tor.Click+=(_,_)=>Choose("tor");sections.Children.Add(tor);

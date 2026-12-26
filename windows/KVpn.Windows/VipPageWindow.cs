@@ -21,6 +21,12 @@ internal static class VipAccess {
 public sealed class VipPageWindow:Window {
     readonly VpnController vpn;readonly CancellationTokenSource stop=new();readonly Action changed;
     readonly TextBlock access=new(),details=new(),notice=new();readonly Button use=new(),refresh=new();JsonObject? account;
+    private void ImportOpenVpn(){
+        if(vpn.Busy||vpn.Status==VpnController.State.Connected){MessageBox.Show(this,"Disconnect before importing a private OpenVPN profile.","VIP");return;}
+        var picker=new Microsoft.Win32.OpenFileDialog{Filter="OpenVPN profile (*.ovpn)|*.ovpn",CheckFileExists=true};if(picker.ShowDialog(this)!=true)return;
+        try{var file=new FileInfo(picker.FileName);if(file.Length>65536)throw new IOException();string text=File.ReadAllText(file.FullName);_=PrivateOpenVpnProfile.Parse(text);ProxySecrets.Save("openvpn-private",text);vpn.Preferences.PrivateOpenVpnTerms=false;vpn.Preferences.Save();MessageBox.Show(this,"Profile saved securely. Choose Use OpenVPN UDP to connect.","VIP");}
+        catch{MessageBox.Show(this,"Use a compatible private UDP .ovpn profile smaller than 64 KB.","VIP");}
+    }
     private async Task ChooseNetwork(string mode,string country="AUTO"){
         if(vpn.Busy)return;
         IsEnabled=false;
@@ -41,6 +47,10 @@ public sealed class VipPageWindow:Window {
         body.Children.Add(new TextBlock{Text="Import an ss:// key supplied by your administrator. Outline has no device lock; expiry and allowance are enforced by its server.",TextWrapping=TextWrapping.Wrap,Foreground=(Brush)owner.Resources["Muted"],Margin=new Thickness(0,0,0,10)});
         Button(new Button(),"Import Outline key",(_,_)=>ImportOutline());
         Button(new Button(),"Use Outline server",async(_,_)=>{if(vpn.Busy)return;try{var profile=ProxyProfile.Parse(ProxySecrets.Load("outline-private"),true);if(profile.Kind!="shadowsocks")throw new FormatException();await ChooseNetwork("shadowsocks","PRIVATE");}catch{MessageBox.Show(this,"Import your private Outline ss:// key first.","VIP");}});
+        body.Children.Add(new TextBlock{Text="OpenVPN UDP · Private server",FontWeight=FontWeights.SemiBold,FontSize=16,Margin=new Thickness(0,16,0,8)});
+        body.Children.Add(new TextBlock{Text="Certificate profile · No device lock. Import your administrator's .ovpn file.",TextWrapping=TextWrapping.Wrap,Foreground=(Brush)owner.Resources["Muted"],Margin=new Thickness(0,0,0,10)});
+        Button(new Button(),"Import OpenVPN profile",(_,_)=>ImportOpenVpn());
+        Button(new Button(),"Use OpenVPN UDP",async(_,_)=>{try{_=PrivateOpenVpnProfile.Parse(ProxySecrets.Load("openvpn-private"));await ChooseNetwork("openvpn-private");}catch{MessageBox.Show(this,"Import a compatible private UDP .ovpn profile first.","VIP");}});
         body.Children.Add(new TextBlock{Text="Trojan · Private server",FontWeight=FontWeights.SemiBold,FontSize=16,Margin=new Thickness(0,16,0,8)});
         body.Children.Add(new TextBlock{Text="Import an trojan:// key supplied by your administrator. Trojan has no device lock; expiry and allowance are enforced by its server.",TextWrapping=TextWrapping.Wrap,Foreground=(Brush)owner.Resources["Muted"],Margin=new Thickness(0,0,0,10)});
         Button(new Button(),"Import Trojan key",(_,_)=>ImportTrojan());
