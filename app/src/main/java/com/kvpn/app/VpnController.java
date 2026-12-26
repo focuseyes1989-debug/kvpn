@@ -76,7 +76,7 @@ public final class VpnController {
                     if(token!=generation.get())return;
                     throw new IOException("Could not read the saved profile or recover it. The saved profile was kept. Try another network or import a configuration.");
                 }
-                boolean needsPersonal=store.needsDeviceProfile();
+                if(store.needsDeviceProfile()){connectFirstWarp(protector,token,original);return;}
                 boolean auto = context.getSharedPreferences("settings", 0).getBoolean("auto_endpoint", true);
                 List<String> endpoints=WarpRoutePolicy.candidates(ConfigTools.endpoint(original),auto);
                 long searchStart=SystemClock.elapsedRealtime();
@@ -89,7 +89,7 @@ public final class VpnController {
                     if(SystemClock.elapsedRealtime()+2000>=deadline)break;
                     if (token != generation.get()) return;
                     if (!ConfigTools.validEndpoint(candidate)) continue;
-                    attempt++; endpoint = candidate; message = (needsPersonal?"First setup · finding a route ":pass==0?"Connecting · route ":"Slow-network retry · route ") + attempt;
+                    attempt++; endpoint = candidate; message = (pass==0?"Connecting · route ":"Slow-network retry · route ") + attempt;
                     long routeStarted=SystemClock.elapsedRealtime();
                     android.util.Log.i("KVPN","WARP route start: "+candidate+" · "+(pass==0?"fast":"patient"));
                     String configText = ConfigTools.withEndpoint(original, candidate);
@@ -100,22 +100,6 @@ public final class VpnController {
                         String trace = verify(token,budget);
                         if (token != generation.get()) { down(); return; }
                         if (trace.contains("warp=on") || trace.contains("warp=plus")) {
-                            if(needsPersonal){
-                                message="First setup · 2/3 · creating your device profile…";
-                                // Public setup-only keys are never used as a user's permanent profile.
-                                // Registration travels through the verified temporary WARP tunnel.
-                                String deviceProfile;
-                                try{deviceProfile=ConfigTools.withEndpoint(WarpApi.register(),candidate);}
-                                catch(Exception error){throw new ProvisioningException();}
-                                original=deviceProfile;configText=deviceProfile;needsPersonal=false;
-                                if(token!=generation.get()){down();return;}
-                                down();message="First setup · 3/3 · verifying your personal connection…";
-                                up(protector,deviceProfile,candidate);
-                                trace=verify(token);
-                                if(token!=generation.get()){down();return;}
-                                if(!trace.contains("warp=on")&&!trace.contains("warp=plus")){down();continue;}
-                                android.util.Log.i("KVPN","Personal WARP profile activated");
-                            }
                             if(store.usingDefault())store.savePersonalDefault(configText);else store.save(configText);
                             verification = "WARP verified";
                             connectedAt = SystemClock.elapsedRealtime(); status = Status.CONNECTED;
@@ -123,8 +107,7 @@ public final class VpnController {
                             android.util.Log.i("KVPN","WARP connected in "+(SystemClock.elapsedRealtime()-searchStart)+" ms · "+candidate);
                             lookupExitLocation(token); updateStatistics(); return;
                         }
-                    } catch (ProvisioningException error) { throw error; }
-                    catch (Exception error) { android.util.Log.w("KVPN","Route attempt failed: "+error.getClass().getSimpleName()); }
+                    } catch (Exception error) { android.util.Log.w("KVPN","Route attempt failed: "+error.getClass().getSimpleName()); }
                     down();
                     android.util.Log.i("KVPN","WARP route unavailable after "+(SystemClock.elapsedRealtime()-routeStarted)+" ms");
                 }
@@ -134,6 +117,25 @@ public final class VpnController {
                     if(token!=generation.get())return;
                 }
                 throw new IOException("No working WARP route found. Your saved profile was kept. Try mobile data or Wi-Fi, change the endpoint, or import another WARP profile.");
+    }
+    private void connectFirstWarp(android.net.VpnService protector,int token,String original)throws Exception {
+        boolean automatic=context.getSharedPreferences("settings",0).getBoolean("auto_endpoint",true);final int[] attempt={0};
+        WarpFirstSetupPolicy.Result result=WarpFirstSetupPolicy.connect(ConfigTools.endpoint(original),store.setupSlot(),automatic,autoMode()?WarpFirstSetupPolicy.AUTO_MS:WarpFirstSetupPolicy.SETUP_MS,SystemClock::elapsedRealtime,()->token!=generation.get(),new WarpFirstSetupPolicy.Operations(){
+            public String setupProfile(int slot)throws Exception{return store.setupProfile(slot);}
+            public boolean probe(String profile,String route,int budget,boolean personal,int slot)throws Exception{
+                endpoint=route;message=personal?"First setup · 3/3 · checking personal route "+(++attempt[0]):"First setup · 1/3 · profile "+(slot+1)+" · route "+(++attempt[0]);
+                long started=SystemClock.elapsedRealtime();up(protector,ConfigTools.withEndpoint(profile,route),route);
+                int remaining=WarpRoutePolicy.remaining(started+budget,SystemClock.elapsedRealtime(),budget);String trace=verify(token,remaining);
+                return trace.contains("warp=on")||trace.contains("warp=plus");
+            }
+            public String register(int budget)throws Exception{message="First setup · 2/3 · creating your device profile…";try{return WarpApi.register(budget,()->token!=generation.get());}catch(InterruptedException canceled){throw canceled;}catch(Exception unavailable){throw new IOException("Device registration failed.");}}
+            public void stop(){down();}
+            public void commit(String personal,String route)throws Exception{
+                if(token!=generation.get())throw new InterruptedException("Setup canceled");
+                store.savePersonalDefault(ConfigTools.withEndpoint(personal,route));
+            }
+        });
+        if(token!=generation.get()){down();return;}endpoint=result.route;verification="WARP verified";connectedAt=SystemClock.elapsedRealtime();status=Status.CONNECTED;message="Your personal WARP connection is active";lookupExitLocation(token);updateStatistics();
     }
     private void connectAuto(android.net.VpnService protector,int token)throws Exception {
         var prefs=context.getSharedPreferences("settings",0);
@@ -145,11 +147,13 @@ public final class VpnController {
             connectPublicVless(token);return status==Status.CONNECTED;
         },()->token!=generation.get());
     }
+    public boolean managedUdpMode(){return privateOpenVpnMode()&&context.getSharedPreferences("settings",0).getBoolean("managed_openvpn",false);}
     private void connectPrivateOpenVpn(int token)throws Exception {
         if(!context.getSharedPreferences("settings",0).getBoolean("private_openvpn_terms",false))throw new IOException("Review the private OpenVPN notice first.");
-        PrivateOpenVpnProfile profile=PrivateOpenVpnProfile.parse(new ProfileStore(context,"openvpn_private").load());
+        ManagedUdpSession managed=managedUdpMode()?freeService.prepareManagedUdp():null;
+        PrivateOpenVpnProfile profile=managed==null?PrivateOpenVpnProfile.parse(new ProfileStore(context,"openvpn_private").load()):managed.profile;
         endpoint="VIP · OpenVPN UDP";message="Connecting to your private OpenVPN UDP server…";
-        freeService.startPrivateOpenVpnEngine(profile);long until=SystemClock.elapsedRealtime()+45000;
+        if(managed==null)freeService.startPrivateOpenVpnEngine(profile);else freeService.startManagedUdp(managed);long until=SystemClock.elapsedRealtime()+45000;
         while(token==generation.get()&&SystemClock.elapsedRealtime()<until){
             String trace=freeTrace(),ip="",country="";for(String line:trace.split("\n")){if(line.startsWith("ip="))ip=line.substring(3).trim();if(line.startsWith("loc="))country=line.substring(4).trim();}
             if(profile.host.equals(ip)){
@@ -349,9 +353,6 @@ public final class VpnController {
             }
         }catch(Exception error){android.util.Log.w("KVPN","Profile recovery failed: "+error.getClass().getSimpleName());}
         down();return false;
-    }
-    private static final class ProvisioningException extends IOException {
-        ProvisioningException(){super("The setup route connected, but your device profile could not be created. Tap Connect to retry, or import your own configuration in Settings.");}
     }
     private void up(android.net.VpnService protector,String configText,String candidate)throws Exception {
         if(!(protector instanceof FreeVpnService))throw new IOException("Restart WARP from the app.");

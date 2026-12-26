@@ -1,5 +1,19 @@
 # Changelog
 
+## Android 1.15.1
+
+- First install rotates all four public setup identities across UDP routes, prioritizing port 500 and introducing 1701/4500/2408 early. Honor a manually selected endpoint.
+- Register through a verified setup tunnel, then independently search routes for the newly generated personal identity. Save the personal profile only after HTTPS reports WARP; never promote a public setup profile.
+- Bound first setup and registration, stop on cancellation, and retain the existing shorter Auto-mode WARP budget. Existing personal/imported profiles use their previous connection flow.
+- 115 JVM tests and signed release/lint build passed. Redmi native-proxy first-setup coordinator test passed: controlled profile fallback, real registration and personal verification/isolated commit in 4.43 seconds; original profile slots retained. New phone/other ISP and full-system fresh-install TUN are not claimed tested.
+
+### Managed OpenVPN UDP included in Android 1.15.1 (Windows 1.11.0 remains a local build)
+
+- Add a separate managed OpenVPN UDP activation slot alongside the existing transferable certificate-profile import. Manager 1.8.0 can create one-installation keys with creation-date expiry and combined lifetime upload/download allowance.
+- Use pinned device mTLS for memory-only native UDP credentials and periodic authorization; native traffic remains UDP. The server management agent meters usage and cuts disabled, expired, reset or quota-exhausted sessions. Allowance sampling is approximate and can permit a small overshoot.
+- Preserve existing encrypted VIP/WARP profiles, settings and legacy `.ovpn` import. Android managed import supports paste and QR.
+- Real Redmi managed UDP connection, HTTPS, heartbeat and usage checks passed. Windows isolated UDP HTTPS and live server disable/expiry/quota cuts passed. Full-system Windows managed UDP was not live-tested. See PRIVATE-OPENVPN.md.
+
 ## Android 1.14.0 / Windows 1.10.0
 
 - Add VIP private OpenVPN UDP profile import with encrypted credential storage, per-client tls-crypt-v2 support, strict server certificate/name checks and hidden server address in the UI. Copyable certificate profiles do not provide Manager device locks or allowances.

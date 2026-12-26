@@ -10,7 +10,10 @@ import javax.net.ssl.HttpsURLConnection;
 
 /** Best-effort consumer WARP registration; the upstream endpoint is not a public stable API. */
 public final class WarpApi {
-    public static String register() throws Exception {
+    public static String register() throws Exception {return register(27000,()->false);}
+    public static String register(int budgetMs,java.util.function.BooleanSupplier canceled) throws Exception {
+        if(budgetMs<1||canceled.getAsBoolean())throw new InterruptedException("Registration canceled");
+        long started=android.os.SystemClock.elapsedRealtime();
         KeyPair keys = new KeyPair();
         JSONObject body = new JSONObject();
         body.put("key", keys.getPublicKey().toBase64());
@@ -19,16 +22,19 @@ public final class WarpApi {
         body.put("key_type", "curve25519"); body.put("tunnel_type", "wireguard");
         body.put("os_version", "16.0.0"); body.put("tos", Instant.now().toString());
         HttpsURLConnection connection = (HttpsURLConnection)new URL("https://api.cloudflareclient.com/v0a5641/reg").openConnection();
-        connection.setRequestMethod("POST"); connection.setConnectTimeout(12000); connection.setReadTimeout(15000);
+        connection.setRequestMethod("POST"); connection.setConnectTimeout(Math.min(12000,budgetMs)); connection.setReadTimeout(Math.min(15000,budgetMs));
         connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
         connection.setRequestProperty("User-Agent", "1.1.1.1/6.38.9-5641 (Android 16.0.0)");
         connection.setRequestProperty("CF-Client-Version", "a-6.38.9-5641"); connection.setDoOutput(true);
+        java.util.concurrent.ScheduledExecutorService timer=java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"warp-registration-deadline");t.setDaemon(true);return t;});
+        timer.scheduleAtFixedRate(()->{if(canceled.getAsBoolean()||android.os.SystemClock.elapsedRealtime()-started>=budgetMs)connection.disconnect();},100,100,java.util.concurrent.TimeUnit.MILLISECONDS);
         try {
             try(OutputStream out = connection.getOutputStream()) { out.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
             int code = connection.getResponseCode();
             if (code < 200 || code >= 300) throw new IOException("WARP registration returned HTTP " + code + ". Try another network or import a WARP .conf profile.");
             String response;
             try(InputStream in = connection.getInputStream()) { response = new String(Streams.read(in, 131072), StandardCharsets.UTF_8); }
+            if(canceled.getAsBoolean())throw new InterruptedException("Registration canceled");
             JSONObject root = new JSONObject(response);
             if (root.has("result")) root = root.getJSONObject("result");
             JSONObject config = root.getJSONObject("config");
@@ -41,6 +47,6 @@ public final class WarpApi {
                     (ipv6.isEmpty() ? "" : ", " + ipv6 + "/128") +
                     "\nDNS = 1.1.1.1, 1.0.0.1\nMTU = 1280\nReserved = "+(clientId[0]&255)+","+(clientId[1]&255)+","+(clientId[2]&255)+"\n\n[Peer]\nPublicKey = " + peer.getString("public_key") +
                     "\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = engage.cloudflareclient.com:2408\nPersistentKeepalive = 25\n";
-        } finally { connection.disconnect(); }
+        } finally { timer.shutdownNow();connection.disconnect(); }
     }
 }

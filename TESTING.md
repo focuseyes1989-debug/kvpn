@@ -260,3 +260,17 @@ Signed in-place update from 1.12.3 (52) to 1.12.4 (53) installed on the connecte
 ## Auto mode local builds: Android 1.13.0 / Windows 1.9.0
 
 See AUTO-MODE.md. Android 102 JVM tests passed, signed APK/lint completed, and Redmi Auto WARP and controlled-unreachable-WARP → verified REALITY tests passed after real user notice acceptance. The forced-failure fixture restored the exact personal profile and automatic-endpoint setting in finally. The phone was left with Auto selected, disconnected. Windows 177 self-checks passed against the final 1.9.0 ZIP; live Windows Auto and the unavailable blocked ISP were not tested.
+
+## Managed OpenVPN UDP local validation
+
+- VPS Python tests: 32 control/store/integration tests passed, including authenticated admin key creation, second-device rejection, private session issuance, heartbeat, reset revocation, anonymous rejection, lease expiry and idempotent counters.
+- Redmi: ManagedUdpDeviceTest passed with owner-approved managed notice, HTTPS bound to the owned VPN, heartbeat for more than 30 seconds, positive VPS usage and unchanged original WARP profile. Test ended disconnected.
+- Windows isolated native engine: expected VPS exit and HTTPS plus heartbeat and usage passed. Dedicated test licence only: disable, immediate expiry and exhausted allowance each cut live traffic and refused renewal. Production family licence settings were not changed. The first isolated connection probe failed; a retry and subsequent policy rounds passed. This is not a long-term reliability claim.
+- Manager 1.8.0 build/lint passed. Fingerprint login and visual review of the new tab remain owner-driven. No new release was published for this local change.
+
+## Android 1.15.1 first-setup rotation
+
+- 115 JVM tests passed. New coordinator tests cover identity/port rotation, different setup versus personal routes, manual endpoint retention, cancellation before/during probes and registration, unverified-profile rejection, bounded registration retries and search budgets.
+- Signed release build and lint passed, retaining the existing signer. The connected Redmi was updated in place to 1.15.1 (code 57).
+- WarpFirstSetupDeviceTest passed with isolated Android Keystore-backed storage and native localhost proxies on the phone's physical network. A controlled first-candidate failure triggered profile rotation, then real WARP setup verification, registration and new-personal WARP verification/commit completed in 4430 ms. Original personal/imported profile contents were unchanged and disposable storage was removed.
+- This test exercised the production coordinator with proxy-based native probes, not a full-system fresh-install TUN or the unavailable new phone/other ISP. No universal ISP compatibility or timing guarantee is claimed. Existing personal-profile connection flow is retained.

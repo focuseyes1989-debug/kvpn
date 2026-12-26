@@ -46,6 +46,7 @@ public final class ProfileRepository {
             return new String(Streams.read(input,65537),StandardCharsets.UTF_8);
         }
     }
+    int setupSlot(){int slot=preferences.getInt("bootstrap_slot",0);return slot>=0&&slot<4?slot:0;}
     public boolean recoveryAllowed() {
         long last=recoveryPreferences.getLong("recovery_registration_at",0), now=System.currentTimeMillis();
         return last==0 || now-last>=30*60*1000L;
