@@ -274,3 +274,10 @@ See AUTO-MODE.md. Android 102 JVM tests passed, signed APK/lint completed, and R
 - Signed release build and lint passed, retaining the existing signer. The connected Redmi was updated in place to 1.15.1 (code 57).
 - WarpFirstSetupDeviceTest passed with isolated Android Keystore-backed storage and native localhost proxies on the phone's physical network. A controlled first-candidate failure triggered profile rotation, then real WARP setup verification, registration and new-personal WARP verification/commit completed in 4430 ms. Original personal/imported profile contents were unchanged and disposable storage was removed.
 - This test exercised the production coordinator with proxy-based native probes, not a full-system fresh-install TUN or the unavailable new phone/other ISP. No universal ISP compatibility or timing guarantee is claimed. Existing personal-profile connection flow is retained.
+
+## Windows 1.11.1 first-setup rotation
+
+- Build/publish passed; 219 self-checks passed including new identity/port rotation, separate personal routes, pending resume without re-registration, cancellation, budget/failure behavior and access-denied propagation.
+- The explicit live proxy coordinator check passed in 5620 ms: controlled unavailable initial candidate → another public setup identity → actual registration → actual new-personal WARP/HTTPS verification → workspace DPAPI round trip.
+- Existing personal/imported/pending, settings and VIP secret file hashes were unchanged during the live test. No system TUN was created; the existing user's running VPN was not stopped. Test credentials stayed in workspace encrypted files and were removed after verification. The release ZIP contains only the eight expected application/license entries.
+- Full-system fresh-install Windows TUN and another ISP were not live-tested. Windows 1.11.1 is the release containing these changes.

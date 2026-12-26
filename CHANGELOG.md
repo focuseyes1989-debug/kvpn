@@ -1,5 +1,11 @@
 # Changelog
 
+## Windows 1.11.1
+
+- First setup rotates all four public WARP setup identities per route, prioritizing UDP 500 with early 1701/4500/2408 choices. Register through a verified setup proxy, then independently verify the new personal profile through both its proxy and the Windows system route before making it active.
+- Retain encrypted pending personal profiles for retry without another registration. Existing personal/imported profile connection and recovery paths remain unchanged. Preserve Auto mode's existing 45-second WARP deadline and Windows access-denied handling.
+- 219 self-checks and isolated live proxy first-setup validation passed. A controlled failed initial candidate rotated to another setup identity, registered and verified a new personal identity and round-tripped workspace DPAPI storage in 5.62 seconds. Existing profile/settings file hashes were unchanged. Full-system fresh-install TUN and another ISP were not tested.
+
 ## Android 1.15.1
 
 - First install rotates all four public setup identities across UDP routes, prioritizing port 500 and introducing 1701/4500/2408 early. Honor a manually selected endpoint.
@@ -7,7 +13,7 @@
 - Bound first setup and registration, stop on cancellation, and retain the existing shorter Auto-mode WARP budget. Existing personal/imported profiles use their previous connection flow.
 - 115 JVM tests and signed release/lint build passed. Redmi native-proxy first-setup coordinator test passed: controlled profile fallback, real registration and personal verification/isolated commit in 4.43 seconds; original profile slots retained. New phone/other ISP and full-system fresh-install TUN are not claimed tested.
 
-### Managed OpenVPN UDP included in Android 1.15.1 (Windows 1.11.0 remains a local build)
+### Managed OpenVPN UDP included in Android 1.15.1 (also released in Windows 1.11.1)
 
 - Add a separate managed OpenVPN UDP activation slot alongside the existing transferable certificate-profile import. Manager 1.8.0 can create one-installation keys with creation-date expiry and combined lifetime upload/download allowance.
 - Use pinned device mTLS for memory-only native UDP credentials and periodic authorization; native traffic remains UDP. The server management agent meters usage and cuts disabled, expired, reset or quota-exhausted sessions. Allowance sampling is approximate and can permit a small overshoot.

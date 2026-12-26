@@ -5,8 +5,10 @@ using System.Text.Json;
 namespace KVpn.Windows;
 public sealed class ProfileVault {
     public static readonly string DirectoryPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"K VPN");
-    private static string FilePath(string slot)=>Path.Combine(DirectoryPath,slot+".bin");
-    public ProfileVault(){Directory.CreateDirectory(DirectoryPath);}
+    private readonly string root;
+    private string FilePath(string slot)=>Path.Combine(root,slot+".bin");
+    public ProfileVault():this(DirectoryPath){}
+    internal ProfileVault(string directory){root=Path.GetFullPath(directory);Directory.CreateDirectory(root);}
     public bool Exists(string slot)=>File.Exists(FilePath(slot));
     public bool PendingFresh()=>Exists("pending")&&DateTime.UtcNow-File.GetLastWriteTimeUtc(FilePath("pending"))<TimeSpan.FromMinutes(30);
     public void ClearPending(){if(Exists("pending"))File.Delete(FilePath("pending"));}

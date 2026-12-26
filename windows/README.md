@@ -179,3 +179,11 @@ full-system Tor testing remains pending user notice/UAC approval.
 `--tor-self-test` checks live Tor exit + HTTPS using an isolated local proxy only;
 it does not alter Windows routes or saved preferences. Any existing system VPN
 can carry that isolated test, so it alone is not proof of full-system Tor routing.
+
+## First setup profile and route rotation (1.11.1)
+
+First install tries the four bundled public setup identities across WARP endpoints rather than exhausting a full route search on one identity first. UDP 500 is prioritized, with 1701/4500/2408 included early. Registration runs only through a verified setup proxy. The new personal identity gets an independent route search and must verify WARP through both the proxy and Windows system route before becoming active.
+
+An unverified personal identity is retained only in the encrypted pending slot for retry; public setup identities are never promoted. Existing personal/imported profiles keep their previous connection/recovery path. Standalone first setup has a 120-second search budget; Auto retains its existing 45-second WARP deadline. Cancellation and Windows network-access denial stop the attempt.
+
+The explicit `--first-setup-proxy-test` diagnostic uses workspace DPAPI files and a local proxy, leaves system routes and production profile/settings files alone, and requires prior WARP consent. It does not validate full-system TUN behavior.
