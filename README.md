@@ -215,3 +215,8 @@ IP SAN certificates. Insecure TLS, plugins and unsupported transports are reject
 Private endpoint addresses are rejected before connection and after DNS resolution.
 VIP uses matching compact cards with paired Use/Import actions; Android landscape
 uses two columns. Public VPNBook selection/import restrictions remain unchanged.
+
+
+### Change network while connected
+
+Android 1.12.4 and Windows 1.8.7 allow opening Choose network while connected. Browsing or cancelling keeps the current connection. Selecting a network (including existing VIP server choices) first disconnects the old tunnel, then saves the new choice. Tap Connect to start it; choosing alone never reconnects. New profile/key imports still require disconnecting first.

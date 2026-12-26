@@ -30,7 +30,8 @@ public sealed class VpnController:IDisposable {
     public bool PrivateTrojan=>Mode=="shadowsocks"&&Preferences.OutlineServer=="TROJAN";
     public bool PrivateOutline=>PrivateTrojan||Mode=="shadowsocks"&&Preferences.OutlineServer=="PRIVATE";
     public string Mode=>!Preferences.FreeVpn?"warp":Preferences.ProxyMode is "dns" or "tor" or "shadowsocks" or "vless" or "vless-public" or "vip" or "lightway"?Preferences.ProxyMode:"openvpn";
-    public bool Busy=>Status==State.Connecting;
+    public bool SwitchingNetwork {get;private set;}
+    public bool Busy=>SwitchingNetwork||Status==State.Connecting;
     private void Notify(){try{Directory.CreateDirectory(ProfileVault.DirectoryPath);File.WriteAllText(Path.Combine(ProfileVault.DirectoryPath,"connection-status.json"),JsonSerializer.Serialize(new{at=DateTimeOffset.UtcNow,state=Status.ToString(),mode=Mode=="openvpn"?"free-vpn":Mode,country=Mode=="vless-public"?Preferences.ProxyCountry:Mode=="openvpn"?(Preferences.FreeAuto?"AUTO":Preferences.FreeCountry):null,reason=engine.FailureCode,engineAlive=engine.Alive}));}catch(IOException){}catch(UnauthorizedAccessException){}Changed?.Invoke();}
     private void Stage(string message){Message=message;Notify();}
     private async Task<Profile?> TryProfile(Profile profile,bool tun,CancellationToken token){
@@ -101,6 +102,17 @@ public sealed class VpnController:IDisposable {
         if(Status==State.Connected&&Mode=="lightway"&&VipAccess.State(ManagedLightway.Read())!="Active"){StopEngines();Status=State.Error;Message="Managed Lightway access is no longer active.";Notify();return false;}
         _ = CheckVip();if(Status==State.Connected&&(Mode=="lightway"?lightway?.Alive!=true:!engine.Alive||Mode=="tor"&&tor?.Alive!=true)){StopEngines();Status=State.Error;Message="The VPN engine stopped. Reconnect to restore protection.";Location="";Notify();return false;}return true;}
     public async Task Disconnect(){Interlocked.Increment(ref generation);cancellation?.Cancel();await gate.WaitAsync();try{StopEngines();Status=State.Idle;Message=Mode=="dns"?"Encrypt DNS queries; keep your normal internet route.":Mode=="tor"?"Connect for free through the Tor network.":Preferences.FreeVpn?"Choose a country and connect with Free VPN.":"One tap to connect with free WARP.";Location="";Notify();}finally{gate.Release();}}
+    public async Task SelectNetworkAfterDisconnect(string mode,string country="AUTO",bool automatic=false){
+        if(Busy)throw new IOException("Wait for the current connection operation to finish.");
+        if(mode is not ("warp" or "dns" or "tor" or "openvpn" or "shadowsocks" or "vless" or "vless-public" or "vip" or "lightway"))throw new IOException("Invalid mode.");
+        SwitchingNetwork=true;
+        try{
+            if(Status==State.Connected){Message="Disconnecting…";Notify();await Disconnect();}
+            // No new connection is started: commit only after routes/engines are removed.
+            SwitchingNetwork=false;
+            SelectNetwork(mode,country,automatic);
+        }finally{SwitchingNetwork=false;Notify();}
+    }
     public void SelectMode(bool free,string country,bool automatic=false){if(Busy||Status==State.Connected)throw new IOException("Disconnect before changing networks.");Preferences.FreeVpn=free;Preferences.ProxyMode="";Preferences.FreeCountry=country;Preferences.FreeAuto=automatic;Message=free?"Choose a country and connect with Free VPN.":"One tap to connect with free WARP.";Preferences.Save();Notify();}
     public void SelectNetwork(string mode,string country="AUTO",bool automatic=false){
         if(Busy||Status==State.Connected)throw new IOException("Disconnect before changing networks.");if(mode is not ("warp" or "dns" or "tor" or "openvpn" or "shadowsocks" or "vless" or "vless-public" or "vip" or "lightway"))throw new IOException("Invalid mode.");

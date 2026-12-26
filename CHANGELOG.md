@@ -1,5 +1,13 @@
 # Changelog
 
+## Android 1.12.4 / Windows 1.8.7
+
+- Open Choose network while connected. Browsing or cancelling keeps the active VPN connected.
+- Selecting a network or an existing VIP server disconnects the active tunnel first, then saves the new selection. Connect remains an explicit action; selecting a network does not automatically reconnect.
+- Android waits for the native service to confirm teardown before changing preferences and ignores repeated taps while a selection is pending. Preserve encrypted profiles, VIP activation and settings.
+- Android: 96 JVM tests passed; release build and lint completed with no lint errors (54 warnings). On the connected Redmi, DNS-only and WARP were both verified; connected DNS → WARP and WARP → DNS selection/teardown passed, including chooser cancellation, no automatic reconnect, old VPN interface removal and retained personal profile identity.
+- Windows: Release build passed with no compiler warnings/errors; 177 self-checks passed, including final ZIP updater extraction. The connected Windows UI flow has not been live-tested for this change.
+
 ## Windows 1.8.6
 
 - Verify a bounded set of personal WARP routes before starting Tor via WARP, preferring UDP 500 while retaining the saved endpoint as a fallback. Keep the saved profile and device identity unchanged.
