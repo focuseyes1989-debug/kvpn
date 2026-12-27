@@ -45,7 +45,13 @@ final class SoftGlassDrawable extends Drawable {
     static Drawable create(boolean dark,float density,int radius,boolean clickable){return clickable?control(dark,density,radius,SURFACE):new SoftGlassDrawable(dark,density,radius);}
     static Drawable control(boolean dark,float density,int radius,int kind){return new RippleDrawable(ColorStateList.valueOf(dark?0x55D7F0FF:0x75FFFFFF),new SoftGlassDrawable(dark,density,radius,kind),null);}
     static Drawable field(boolean dark,float density,int radius){StateListDrawable d=new StateListDrawable();d.addState(new int[]{android.R.attr.state_focused},new SoftGlassDrawable(dark,density,radius,SELECTED));d.addState(new int[]{},new SoftGlassDrawable(dark,density,radius,INPUT));return d;}
-    static void dialog(AlertDialog d,boolean dark,float density){if(d.getWindow()!=null){d.getWindow().setBackgroundDrawable(new SoftGlassDrawable(dark,density,30));d.getWindow().setDimAmount(dark?.32f:.16f);if(android.os.Build.VERSION.SDK_INT>=31){d.getWindow().setBackgroundBlurRadius((int)(28*density));}}if(d.getListView()!=null)d.getListView().setBackgroundColor(Color.TRANSPARENT);}
+    static void dialog(AlertDialog d,boolean dark,float density){
+        boolean wide=d.getContext().getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        if(d.getWindow()!=null){d.getWindow().setBackgroundDrawable(PageSurface.dialog(dark,density,wide?12:22));d.getWindow().setDimAmount(dark?.38f:.22f);d.getWindow().setLayout(Math.min((int)(400*density),d.getContext().getResources().getDisplayMetrics().widthPixels-(int)(32*density)),WindowManager.LayoutParams.WRAP_CONTENT);}
+        android.widget.TextView message=d.findViewById(android.R.id.message);if(message!=null){message.setTextColor(dark?0xffc3d2e0:0xff34485c);message.setTextSize(14);message.setLineSpacing(3*density,1);}
+        for(int which:new int[]{AlertDialog.BUTTON_POSITIVE,AlertDialog.BUTTON_NEGATIVE,AlertDialog.BUTTON_NEUTRAL}){android.widget.Button button=d.getButton(which);if(button==null)continue;button.setAllCaps(false);button.setTextSize(13);button.setTextColor(dark?0xffedf6ff:0xff194f87);button.setBackgroundTintList(null);button.setBackground(PageSurface.action(dark,density));button.setStateListAnimator(null);button.setElevation(0);button.setPadding((int)(16*density),0,(int)(16*density),0);button.setMinHeight((int)(44*density));button.setMinimumHeight((int)(44*density));}
+        if(d.getListView()!=null)d.getListView().setBackgroundColor(Color.TRANSPARENT);
+    }
     @Override public void getOutline(Outline o){o.setRoundRect(getBounds(),radius);o.setAlpha(.18f);}
     @Override public void setAlpha(int n){alpha=n;invalidateSelf();}
     @Override public void setColorFilter(ColorFilter f){paint.setColorFilter(f);invalidateSelf();}

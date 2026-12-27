@@ -1,5 +1,15 @@
 # Changelog
 
+## Android 1.15.2
+
+- Add Home, Networks, VIP and Settings navigation, with a dedicated Settings page and consistent light/dark page and dialog surfaces.
+- Keep the connect button, status, network selector and Download/Upload cards anchored across connection-state changes in portrait and landscape.
+- Simplify Choose Network into shared expandable containers with borderless country rows, aligned vector chevrons and existing signal/latency indicators.
+- Show connection failures once per attempt in a themed dialog, preserve notice state and redact private server IPv4 addresses including sentence-ending punctuation.
+- Replace the version footer with a header update-notification icon shown only for newer releases; manual checks remain in Settings.
+- Match speed-test and message dialogs to the page palette. Existing VPN transports, speed-test routing and encrypted personal profiles remain unchanged.
+- 123 JVM tests, release lint/build and 32 Redmi theme/orientation/state/dialog/settings/speed-test presentation previews passed. Bounds assertions confirm stable controls; profile and selected settings were retained. No new live tunnel or bandwidth measurement is claimed.
+
 ## Windows 1.11.2
 
 - Match the phone connection screen with two soft-glass Download/Upload session-total cards, vector icons and one compact Not connected / Connecting / Connected status. Keep the 360×560 window layout.
