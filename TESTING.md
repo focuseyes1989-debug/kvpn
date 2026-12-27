@@ -281,3 +281,9 @@ See AUTO-MODE.md. Android 102 JVM tests passed, signed APK/lint completed, and R
 - The explicit live proxy coordinator check passed in 5620 ms: controlled unavailable initial candidate → another public setup identity → actual registration → actual new-personal WARP/HTTPS verification → workspace DPAPI round trip.
 - Existing personal/imported/pending, settings and VIP secret file hashes were unchanged during the live test. No system TUN was created; the existing user's running VPN was not stopped. Test credentials stayed in workspace encrypted files and were removed after verification. The release ZIP contains only the eight expected application/license entries.
 - Full-system fresh-install Windows TUN and another ISP were not live-tested. Windows 1.11.1 is the release containing these changes.
+
+## Windows 1.11.2 connection screen
+
+- 237 self-checks cover session baseline/deltas, repeated samples, reset/recreated adapters, inactive-to-active baseline, exclusion of unrelated adapters, units/status text, deferred/one-shot error notices, retry/cancel and private-address redaction.
+- Eight light/dark idle/connecting/connected/error previews rendered and passed compact layout bounds. Native viewport remains 360×560 including the window frame; Download/Upload cards remain below the network selector.
+- Existing KVPN adapter was present with zero counters but no active full-system session. Actual byte movement across every transport was not live-tested. Samples are Windows virtual-adapter traffic totals, not a speed test or server billing allowance. These UI changes are included in Windows 1.11.2.

@@ -11,6 +11,9 @@ public sealed class VpnController:IDisposable {
     public string Location {get;private set;}="";
     public DateTimeOffset ConnectedAt {get;private set;}
     public event Action? Changed;
+    private readonly TunnelTraffic traffic=new();
+    public long Downloaded=>traffic.Download;public long Uploaded=>traffic.Upload;public bool TrafficAvailable=>traffic.Available;
+    public void SampleTraffic(){if(Status is State.Connected or State.Connecting)traffic.Sample();}
     private TorProcess? tor;public bool TorUsesWarp {get;private set;}
     private DeviceVipBridge? vipBridge;private ManagedUdpSession? managedUdp;
     private LightwayProcess? lightway;private ManagedLightwayBridge? lightwayBridge;
@@ -20,7 +23,7 @@ public sealed class VpnController:IDisposable {
         try{var account=await DeviceVip.Refresh(cancellation?.Token??CancellationToken.None,Mode=="lightway"?ManagedLightway.Slot:"device-vip");string state=account["license"]!["status"]!.GetValue<string>();if(state!="active")rejection="VIP "+state.Replace('_',' ')+". Contact your administrator.";}catch(DeviceVip.ApiException error)when(error.Status==403){rejection="VIP device access was revoked. Ask your administrator for a new activation key.";}catch(Exception error)when(error is IOException or HttpRequestException or OperationCanceledException or System.Security.Cryptography.CryptographicException){}finally{vipChecking=false;}
         if(rejection==null)return;await gate.WaitAsync();try{if(run==generation&&Status==State.Connected&&Mode is "vip" or "lightway"){StopEngines();Status=State.Error;Message=rejection;Location="";Notify();}}finally{gate.Release();}
     }
-    private void StopEngines(){managedUdp?.Dispose();managedUdp=null;lightway?.Dispose();lightway=null;lightwayBridge?.Dispose();lightwayBridge=null;vipBridge?.Dispose();vipBridge=null;tor?.Dispose();tor=null;engine.Stop();TorUsesWarp=false;}
+    private void StopEngines(){traffic.Sample();managedUdp?.Dispose();managedUdp=null;lightway?.Dispose();lightway=null;lightwayBridge?.Dispose();lightwayBridge=null;vipBridge?.Dispose();vipBridge=null;tor?.Dispose();tor=null;engine.Stop();TorUsesWarp=false;}
     private readonly Engine engine=new();private readonly ProfileVault vault=new();
     public Preferences Preferences {get;}=Preferences.Load();
     public VpnController(){if(Mode=="dns")Message="Encrypt DNS queries; keep your normal internet route.";else if(Mode=="tor")Message="Connect for free through the Tor network.";}
@@ -62,7 +65,7 @@ public sealed class VpnController:IDisposable {
     public async Task Connect(){
         if(Busy||Status==State.Connected)return;
         AutoUsingReality=false;
-        int run=Interlocked.Increment(ref generation);cancellation=new();var token=cancellation.Token;Status=State.Connecting;Location="";Notify();
+        traffic.Begin();int run=Interlocked.Increment(ref generation);cancellation=new();var token=cancellation.Token;Status=State.Connecting;Location="";Notify();
         await gate.WaitAsync();
         try{
             if(AutoMode){await ConnectAuto(run,token);return;}

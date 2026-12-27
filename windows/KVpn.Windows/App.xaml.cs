@@ -24,6 +24,7 @@ public partial class App:Application {
             catch(Exception error){try{string cache=WindowsUpdater.CachePath(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(e.Args[1]))!);System.IO.File.WriteAllText(System.IO.Path.Combine(cache,"installer-error.txt"),error.Message);}catch{}Shutdown(1);}return;
         }
         if(e.Args.Contains("--first-setup-proxy-test")){try{System.Threading.Tasks.Task.Run(WarpFirstSetupLive.Run).GetAwaiter().GetResult();Shutdown(0);}catch(Exception error){System.IO.File.WriteAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"first-setup-live-failure.txt"),error.GetType().Name+": "+(error is System.IO.IOException?error.Message:"Diagnostic did not complete."));Shutdown(1);}return;}
+        if(e.Args.Contains("--capture-connection-ui")){try{ConnectionUiPreview.Run();Shutdown(0);}catch(Exception error){System.IO.File.WriteAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"connection-ui-preview-failure.txt"),error.ToString());Shutdown(1);}return;}
         if(e.Args.Contains("--self-test")){try{ProxyTests.Ui();System.Threading.Tasks.Task.Run(SelfTests.Run).GetAwaiter().GetResult();Shutdown(0);}catch(Exception x){System.IO.File.WriteAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"self-test-failure.txt"),x.ToString());Shutdown(1);}return;}
         if(e.Args.Contains("--ui-preview")){var preview=new MainWindow(false,true){Title="K VPN · UI preview"};MainWindow=preview;preview.Show();return;}
         single=new System.Threading.Mutex(true,"Local\\KVpn.Windows",out bool fresh);

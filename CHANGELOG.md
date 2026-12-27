@@ -1,5 +1,12 @@
 # Changelog
 
+## Windows 1.11.2
+
+- Match the phone connection screen with two soft-glass Download/Upload session-total cards, vector icons and one compact Not connected / Connecting / Connected status. Keep the 360×560 window layout.
+- Read byte deltas from the app-owned KVPN or KVPN-Lightway adapter only; baseline persistent adapters, handle recreated/reset counters and retain final totals until the next connection. DNS-only/unknown traffic displays a dash rather than physical-interface totals.
+- Show a themed connection-error dialog once per error episode, defer hidden-window errors until reopening, clear notices on cancel/retry and hide private VIP server addresses in dialog text.
+- 237 self-checks and eight light/dark state/dialog render checks passed. No active full-system traffic session was available for live byte-counter validation.
+
 ## Windows 1.11.1
 
 - First setup rotates all four public WARP setup identities per route, prioritizing UDP 500 with early 1701/4500/2408 choices. Register through a verified setup proxy, then independently verify the new personal profile through both its proxy and the Windows system route before making it active.
