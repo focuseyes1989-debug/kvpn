@@ -1,5 +1,14 @@
 # Changelog
 
+## Android 1.17.0 and Windows 1.13.0
+
+- Add managed Psiphon key activation to VIP, alongside the existing separate raw private-profile option. Manager 1.9.0 creates one-installation keys with creation-date expiry and combined upload/download allowance.
+- Keep installation signing keys in Android Keystore / Windows CNG. Carry Psiphon OSSH through an authenticated loopback proxy and the existing pinned mutual-TLS gateway; managed backend credentials have no public direct listener.
+- Match the VIP glass cards, add managed access/usage details and key import (including Android QR), preserve raw profiles and other transports, and refresh managed authorization while connected.
+- Stop claiming Connected when the managed native transport is lost. The server enforces quota, expiry, disable and device reset independently of client polling.
+- Validation: 43 server checks; Android live expected-exit/HTTPS, quota cut without overrun and restored Unlimited/Active cache; Windows rejection of a copied Android key, private proxy and administrator-approved full-system expected-exit/HTTPS browsing/upload with client/server counters. Existing WARP profiles and accumulated usage were retained. No general speed benchmark is claimed.
+- Android keeps the existing signing identity and remains below the older updater's 100 MiB limit.
+
 ## Android 1.16.0 and Windows 1.12.0
 
 - Add a private Psiphon section to VIP with Use Psiphon and Import profile actions matching the existing glass cards. Accept administrator-supplied JSON, raw server entries and psiphon:// bundles; store imports encrypted on the device.

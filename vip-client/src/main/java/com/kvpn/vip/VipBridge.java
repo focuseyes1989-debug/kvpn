@@ -14,13 +14,17 @@ public final class VipBridge implements AutoCloseable {
     private final ServerSocket listener;
     private final ExecutorService workers=Executors.newCachedThreadPool();
     private final Set<Socket> sockets=ConcurrentHashMap.newKeySet();
-    private final String password;
+    private final String password;private final int expectedPort;
     private volatile boolean closed;
     private final DeviceVip identity;private final JSONObject config;private final DeviceVip.Protect protect;
     public VipBridge(DeviceVip identity,JSONObject config,DeviceVip.Protect protect)throws Exception{
-        this.identity=identity;this.config=config;this.protect=protect;byte[] random=new byte[24];new SecureRandom().nextBytes(random);password=Base64.getUrlEncoder().withoutPadding().encodeToString(random);
+        this(identity,config,protect,443);
+    }
+    public VipBridge(DeviceVip identity,JSONObject config,DeviceVip.Protect protect,int expectedPort)throws Exception{
+        if(expectedPort<1||expectedPort>65535)throw new IOException("Invalid private destination");this.expectedPort=expectedPort;this.identity=identity;this.config=config;this.protect=protect;byte[] random=new byte[24];new SecureRandom().nextBytes(random);password=Base64.getUrlEncoder().withoutPadding().encodeToString(random);
         listener=new ServerSocket(0,32,InetAddress.getByName("127.0.0.1"));workers.execute(()->{while(!closed)try{Socket s=listener.accept();sockets.add(s);workers.execute(()->serve(s));}catch(IOException e){if(!closed)close();}});
     }
+    public String proxyUrl(){return "socks5://vip:"+password+"@127.0.0.1:"+listener.getLocalPort();}
     public void attach(JSONObject engine)throws Exception{
         JSONArray out=engine.getJSONArray("outbounds");boolean found=false;
         for(int n=0;n<out.length();n++){JSONObject item=out.getJSONObject(n);if("vless".equals(item.optString("type"))){item.put("detour","device-bridge");found=true;}}
@@ -38,7 +42,7 @@ public final class VipBridge implements AutoCloseable {
         if(head[3]==1)host=InetAddress.getByAddress(read(in,4)).getHostAddress();else if(head[3]==3)host=new String(read(in,in.read()),StandardCharsets.US_ASCII);else throw new IOException();
         byte[] port=read(in,2);int number=(port[0]&255)*256+(port[1]&255);
         // Only the private VLESS destination may pass through this bridge.
-        if(!host.equals(config.getString("host"))||number!=443)throw new IOException("Unexpected VIP destination.");
+        if(!host.equals(config.getString("host"))||number!=expectedPort)throw new IOException("Unexpected VIP destination.");
         remote=identity.socket(config,config.getInt("data_port"),protect);sockets.add(remote);
         out.write(new byte[]{5,0,0,1,127,0,0,1,0,0});out.flush();local.setSoTimeout(0);remote.setSoTimeout(0);
         Socket target=remote;workers.execute(()->copy(target,local));copy(local,remote);

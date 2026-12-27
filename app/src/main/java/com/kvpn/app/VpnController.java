@@ -42,6 +42,7 @@ public final class VpnController {
     public boolean privateOutlineMode(){return privateTrojanMode()||outlineMode()&&"PRIVATE".equals(context.getSharedPreferences("settings",0).getString("outline_server","AUTO"));}
     public boolean outlineMode(){return !dnsMode()&&!torMode()&&!vlessMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("outline_mode",false);}
     public boolean privateOpenVpnMode(){return freeMode()&&!dnsMode()&&!torMode()&&!vlessMode()&&!outlineMode()&&context.getSharedPreferences("settings",0).getBoolean("private_openvpn",false);}
+    public boolean managedPsiphonMode(){return psiphonMode()&&context.getSharedPreferences("settings",0).getBoolean("psiphon_managed",false);}
     public boolean psiphonMode(){return freeMode()&&context.getSharedPreferences("settings",0).getBoolean("psiphon_mode",false)&&!dnsMode()&&!torMode()&&!vlessMode()&&!outlineMode()&&!privateOpenVpnMode();}
     public boolean freeAuto(){return context.getSharedPreferences("settings",0).getBoolean("free_auto",false);}
     public String freeCountryName(){return psiphonMode()?"VIP Psiphon":!freeMode()?"WARP":dnsMode()?"DNS only":torMode()?"Tor":privateOpenVpnMode()?"VIP OpenVPN UDP":lightwayMode()?"Lightway":vlessMode()?"VLESS + REALITY":privateTrojanMode()?"Trojan":outlineMode()?"Shadowsocks":freeAuto()?"Auto":new Locale("",freeCountry()).getDisplayCountry(Locale.ENGLISH);}
@@ -207,7 +208,7 @@ public final class VpnController {
     }
     private void connectPsiphon(int token)throws Exception{
         if(!context.getSharedPreferences("settings",0).getBoolean("psiphon_terms",false))throw new IOException("Review the private Psiphon notice first.");
-        PsiphonProfile profile=PsiphonProfile.parse(new ProfileStore(context,"psiphon_private").load());usingWarpTransport=false;endpoint="VIP · Psiphon · Private server";message="Connecting private Psiphon…";freeService.startPsiphon(()->token==generation.get());
+        PsiphonProfile profile=PsiphonProfile.parse(managedPsiphonMode()?new com.kvpn.vip.DeviceVip(context,"device-psiphon").load().getJSONObject("psiphon").getString("entry"):new ProfileStore(context,"psiphon_private").load());usingWarpTransport=false;endpoint="VIP · Psiphon · Private server";message="Connecting private Psiphon…";freeService.startPsiphon(()->token==generation.get());
         long until=SystemClock.elapsedRealtime()+30000;while(token==generation.get()&&SystemClock.elapsedRealtime()<until){try{String ip="",country="";for(String line:freeTrace().split("\n")){if(line.startsWith("ip="))ip=line.substring(3).trim();if(line.startsWith("loc="))country=line.substring(4).trim();}if(profile.host.equals(ip)){if(token!=generation.get()){down();return;}verification="Psiphon verified";exitIp=ip;exitLocation=ExitCountry.label(country);connectedAt=SystemClock.elapsedRealtime();message="Private Psiphon connection active";status=Status.CONNECTED;lookupExitLocation(token);return;}}catch(Exception ignored){}Thread.sleep(1000);}
         freeService.stopEngine();if(token==generation.get())throw new IOException("Private Psiphon internet access could not be verified. Check the profile, server and network.");
     }

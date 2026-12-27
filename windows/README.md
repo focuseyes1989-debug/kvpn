@@ -1,3 +1,15 @@
+# Windows 1.13.0: managed VIP Psiphon
+
+Manager 1.9.0 → Psiphon creates installation-bound kvip:// activation keys.
+Import in VIP → Managed Psiphon → Import key, then Use Psiphon → Connect.
+Creation-date expiry, total upload/download allowance, disable and device reset
+are enforced on the VPS through the device-certificate gateway. The managed
+backend has no public direct listener. Existing raw Psiphon imports remain
+available in their separate card; they do not acquire Manager restrictions.
+
+Existing profiles, signing identity, theme and other settings are kept. Do not
+uninstall Android apps or delete Windows profile storage when updating.
+
 # Windows 1.12.0: private VIP Psiphon
 
 VIP → Psiphon → Import profile accepts your administrator's JSON file, raw server

@@ -22,7 +22,7 @@ public final class DeviceVip {
     private final File file;private final Context context;
     public interface Protect { boolean socket(Socket socket) throws Exception; }
     public DeviceVip(Context context){this(context,"device-vip");}
-    public DeviceVip(Context context,String slot){if(!Arrays.asList("device-vip","device-lightway","device-openvpn").contains(slot))throw new IllegalArgumentException("Invalid VIP storage slot");this.context=context.getApplicationContext();file=new File(context.getNoBackupFilesDir(),slot+".enc");}
+    public DeviceVip(Context context,String slot){if(!Arrays.asList("device-vip","device-lightway","device-openvpn","device-psiphon").contains(slot))throw new IllegalArgumentException("Invalid VIP storage slot");this.context=context.getApplicationContext();file=new File(context.getNoBackupFilesDir(),slot+".enc");}
     private KeyStore keys()throws Exception{KeyStore k=KeyStore.getInstance("AndroidKeyStore");k.load(null);return k;}
     private synchronized PrivateKey identity()throws Exception{
         KeyStore k=keys();if(!k.containsAlias(ID)){
@@ -69,7 +69,7 @@ public final class DeviceVip {
     }
     public JSONObject activate(String uri,String requiredRole,Protect protect)throws Exception{
         JSONObject bootstrap=activation(uri);JSONObject result=request(bootstrap,"POST","/v1/activate",new JSONObject().put("token",bootstrap.getString("token")).put("csr",csr()).put("device",android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL),protect);
-        validate(result,bootstrap,requiredRole);String expected=file.getName().equals("device-openvpn.enc")?"openvpn_udp":file.getName().equals("device-lightway.enc")?"lightway":"vless";if("client".equals(requiredRole)&&!expected.equals(result.getJSONObject("license").optString("protocol","vless")))throw new IOException("Import this key in the matching VIP or Lightway page.");save(result);return result;
+        validate(result,bootstrap,requiredRole);String expected=file.getName().equals("device-psiphon.enc")?"psiphon":file.getName().equals("device-openvpn.enc")?"openvpn_udp":file.getName().equals("device-lightway.enc")?"lightway":"vless";if("client".equals(requiredRole)&&!expected.equals(result.getJSONObject("license").optString("protocol","vless")))throw new IOException("Import this key in the matching VIP or Lightway page.");save(result);return result;
     }
     private void validate(JSONObject result,JSONObject expected,String role)throws Exception{
         if(result.optInt("version")!=2||!role.equals(result.optString("role"))||!expected.getString("host").equals(result.getString("host"))||!expected.getString("pin").equals(result.getString("pin"))||expected.getInt("api_port")!=result.getInt("api_port"))throw new IOException("Unexpected VIP server response.");

@@ -53,7 +53,7 @@ public static class PsiphonRuntime {
 }
 
 public static class PsiphonConfig {
-    public static string Build(int localPort,int socksPort,bool tun,PsiphonProfile profile,string binary){
+    public static string Build(int localPort,int socksPort,bool tun,PsiphonProfile profile,string binary,bool managed=false){
         if(localPort==socksPort||socksPort<1||socksPort>65535)throw new IOException("Invalid Psiphon listener configuration.");
         var root=JsonNode.Parse(Profile.Parse(ProfileVault.Bootstrap(0)).EngineConfig(localPort,tun))!;root.AsObject().Remove("endpoints");
         root["route"]!["final"]="psiphon";root["route"]!["auto_detect_interface"]=tun;root["dns"]!["servers"]![0]!["detour"]="psiphon";root["dns"]!["strategy"]="ipv4_only";
@@ -64,21 +64,22 @@ public static class PsiphonConfig {
         root["route"]!["rules"]=new JsonArray(
             new JsonObject{{"process_path",new JsonArray(JsonValue.Create(Path.GetFullPath(binary)))},{"ip_cidr",new JsonArray(profile.Host+"/32")},{"port",new JsonArray(profile.Ports.Select(p=>(JsonNode?)JsonValue.Create(p)).ToArray())},{"network","tcp"},{"outbound","psiphon-transport"}},
             new JsonObject{{"action","sniff"}},new JsonObject{{"protocol","dns"},{"action","hijack-dns"}},new JsonObject{{"network","udp"},{"action","reject"}});
+        if(managed)root["route"]!["rules"]!.AsArray().RemoveAt(0);
         return root.ToJsonString();
     }
 }
 
 public sealed class PsiphonProcess:IDisposable {
     Process? process;IntPtr job;string? configPath;readonly TaskCompletionSource ready=new(TaskCreationOptions.RunContinuationsAsynchronously);
-    public bool Alive=>process is {HasExited:false};
-    public async Task Start(PsiphonProfile profile,int socksPort,CancellationToken token){
-        string binary=PsiphonRuntime.Ensure(),folder=PsiphonRuntime.DataDirectory;PsiphonRuntime.ProtectDirectory(folder);
+    public bool Alive=>process is {HasExited:false};public bool ConnectionLost {get;private set;}private bool connectedOnce;
+    public async Task Start(PsiphonProfile profile,int socksPort,CancellationToken token,string? upstreamProxy=null){
+        string binary=PsiphonRuntime.Ensure(),folder=PsiphonRuntime.DataDirectory+(upstreamProxy==null?"":"-managed");PsiphonRuntime.ProtectDirectory(folder);
         // Native data is owner-only. The durable imported profile remains DPAPI encrypted.
         configPath=Path.Combine(folder,"session-"+Guid.NewGuid().ToString("N")+".json");
-        await File.WriteAllTextAsync(configPath,profile.Config(folder,socksPort),token);
+        var config=JsonNode.Parse(profile.Config(folder,socksPort))!;if(upstreamProxy!=null){config["UpstreamProxyUrl"]=upstreamProxy;config["LimitTunnelProtocols"]=new JsonArray("OSSH");}await File.WriteAllTextAsync(configPath,config.ToJsonString(),token);
         var info=new ProcessStartInfo(binary){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=folder};info.ArgumentList.Add("-config");info.ArgumentList.Add(configPath);
         process=new Process{StartInfo=info,EnableRaisingEvents=true};
-        process.ErrorDataReceived+=(_,e)=>{if(e.Data==null||e.Data.Length>65536)return;try{using var notice=JsonDocument.Parse(e.Data);var n=notice.RootElement;if(n.GetProperty("noticeType").GetString()=="Tunnels"&&n.GetProperty("data").GetProperty("count").GetInt32()>0)ready.TrySetResult();}catch(JsonException){}catch(KeyNotFoundException){}catch(InvalidOperationException){}};
+        process.ErrorDataReceived+=(_,e)=>{if(e.Data==null||e.Data.Length>65536)return;try{using var notice=JsonDocument.Parse(e.Data);var n=notice.RootElement;if(n.GetProperty("noticeType").GetString()=="Tunnels"){if(n.GetProperty("data").GetProperty("count").GetInt32()>0){connectedOnce=true;ready.TrySetResult();}else if(connectedOnce)ConnectionLost=true;}}catch(JsonException){}catch(KeyNotFoundException){}catch(InvalidOperationException){}};
         process.OutputDataReceived+=(_,_)=>{};process.Exited+=(_,_)=>ready.TrySetException(new IOException("Private Psiphon stopped. Check the profile or try another VPN mode."));
         if(!process.Start())throw new IOException("Could not start private Psiphon.");job=Job.Create(process);process.BeginOutputReadLine();process.BeginErrorReadLine();
         try{await ready.Task.WaitAsync(TimeSpan.FromSeconds(45),token);}finally{DeleteConfig();}

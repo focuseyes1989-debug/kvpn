@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Globalization;
 using System.IO;
 using System.Net.Http;
@@ -14,16 +15,16 @@ public sealed class VpnController:IDisposable {
     private readonly TunnelTraffic traffic=new();
     public long Downloaded=>traffic.Download;public long Uploaded=>traffic.Upload;public bool TrafficAvailable=>traffic.Available;
     public void SampleTraffic(){if(Status is State.Connected or State.Connecting)traffic.Sample();}
-    private PsiphonProcess? psiphon;private TorProcess? tor;public bool TorUsesWarp {get;private set;}
+    private DeviceVipBridge? psiphonBridge;private PsiphonProcess? psiphon;private TorProcess? tor;public bool TorUsesWarp {get;private set;}
     private DeviceVipBridge? vipBridge;private ManagedUdpSession? managedUdp;
     private LightwayProcess? lightway;private ManagedLightwayBridge? lightwayBridge;
     private DateTime nextVipCheck;private bool vipChecking;
     private async Task CheckVip(){
-        if(vipChecking||Status!=State.Connected||Mode is not ("vip" or "lightway")||DateTime.UtcNow<nextVipCheck)return;vipChecking=true;nextVipCheck=DateTime.UtcNow.AddMinutes(1);int run=generation;string? rejection=null;
-        try{var account=await DeviceVip.Refresh(cancellation?.Token??CancellationToken.None,Mode=="lightway"?ManagedLightway.Slot:"device-vip");string state=account["license"]!["status"]!.GetValue<string>();if(state!="active")rejection="VIP "+state.Replace('_',' ')+". Contact your administrator.";}catch(DeviceVip.ApiException error)when(error.Status==403){rejection="VIP device access was revoked. Ask your administrator for a new activation key.";}catch(Exception error)when(error is IOException or HttpRequestException or OperationCanceledException or System.Security.Cryptography.CryptographicException){}finally{vipChecking=false;}
-        if(rejection==null)return;await gate.WaitAsync();try{if(run==generation&&Status==State.Connected&&Mode is "vip" or "lightway"){StopEngines();Status=State.Error;Message=rejection;Location="";Notify();}}finally{gate.Release();}
+        if(vipChecking||Status!=State.Connected||!(Mode is "vip" or "lightway"||Mode=="psiphon"&&Preferences.PsiphonManaged)||DateTime.UtcNow<nextVipCheck)return;vipChecking=true;nextVipCheck=DateTime.UtcNow.AddMinutes(1);int run=generation;string? rejection=null;
+        try{var account=await DeviceVip.Refresh(cancellation?.Token??CancellationToken.None,Mode=="psiphon"?ManagedPsiphon.Slot:Mode=="lightway"?ManagedLightway.Slot:"device-vip");string state=account["license"]!["status"]!.GetValue<string>();if(state!="active")rejection="VIP "+state.Replace('_',' ')+". Contact your administrator.";}catch(DeviceVip.ApiException error)when(error.Status==403){rejection="VIP device access was revoked. Ask your administrator for a new activation key.";}catch(Exception error)when(error is IOException or HttpRequestException or OperationCanceledException or System.Security.Cryptography.CryptographicException){}finally{vipChecking=false;}
+        if(rejection==null)return;await gate.WaitAsync();try{if(run==generation&&Status==State.Connected&&(Mode is "vip" or "lightway"||Mode=="psiphon"&&Preferences.PsiphonManaged)){StopEngines();Status=State.Error;Message=rejection;Location="";Notify();}}finally{gate.Release();}
     }
-    private void StopEngines(){traffic.Sample();psiphon?.Dispose();psiphon=null;managedUdp?.Dispose();managedUdp=null;lightway?.Dispose();lightway=null;lightwayBridge?.Dispose();lightwayBridge=null;vipBridge?.Dispose();vipBridge=null;tor?.Dispose();tor=null;engine.Stop();TorUsesWarp=false;}
+    private void StopEngines(){traffic.Sample();psiphon?.Dispose();psiphon=null;psiphonBridge?.Dispose();psiphonBridge=null;managedUdp?.Dispose();managedUdp=null;lightway?.Dispose();lightway=null;lightwayBridge?.Dispose();lightwayBridge=null;vipBridge?.Dispose();vipBridge=null;tor?.Dispose();tor=null;engine.Stop();TorUsesWarp=false;}
     private readonly Engine engine=new();private readonly ProfileVault vault=new();
     public Preferences Preferences {get;}=Preferences.Load();
     public VpnController(){if(Mode=="dns")Message="Encrypt DNS queries; keep your normal internet route.";else if(Mode=="tor")Message="Connect for free through the Tor network.";}
@@ -134,7 +135,7 @@ public sealed class VpnController:IDisposable {
     }
     public bool CheckAlive(){
         if(Status==State.Connected&&Mode=="lightway"&&VipAccess.State(ManagedLightway.Read())!="Active"){StopEngines();Status=State.Error;Message="Managed Lightway access is no longer active.";Notify();return false;}
-        _ = CheckVip();if(Status==State.Connected&&(Mode=="lightway"?lightway?.Alive!=true:!engine.Alive||Mode=="tor"&&tor?.Alive!=true||Mode=="psiphon"&&psiphon?.Alive!=true)){StopEngines();Status=State.Error;Message="The VPN engine stopped. Reconnect to restore protection.";Location="";Notify();return false;}return true;}
+        _ = CheckVip();if(Status==State.Connected&&(Mode=="lightway"?lightway?.Alive!=true:!engine.Alive||Mode=="tor"&&tor?.Alive!=true||Mode=="psiphon"&&(psiphon?.Alive!=true||Preferences.PsiphonManaged&&psiphon.ConnectionLost))){StopEngines();Status=State.Error;Message="The VPN engine stopped. Reconnect to restore protection.";Location="";Notify();return false;}return true;}
     public async Task Disconnect(){Interlocked.Increment(ref generation);cancellation?.Cancel();await gate.WaitAsync();try{StopEngines();AutoUsingReality=false;Status=State.Idle;Message=Mode=="psiphon"?"Ready to connect to your private Psiphon server.":(Mode is "openvpn-private" or "openvpn-managed")?"Ready to connect to your private OpenVPN UDP server.":AutoMode?"Ready to try WARP, then REALITY.":Mode=="dns"?"Encrypt DNS queries; keep your normal internet route.":Mode=="tor"?"Connect for free through the Tor network.":Preferences.FreeVpn?"Choose a country and connect with Free VPN.":"One tap to connect with free WARP.";Location="";Notify();}finally{gate.Release();}}
     internal static bool SupportsMode(string mode)=>mode is "warp" or "dns" or "tor" or "openvpn" or "shadowsocks" or "vless" or "vless-public" or "vip" or "lightway" or "auto" or "openvpn-private" or "openvpn-managed" or "psiphon";
     public async Task SelectNetworkAfterDisconnect(string mode,string country="AUTO",bool automatic=false){
@@ -192,9 +193,9 @@ public sealed class VpnController:IDisposable {
     }
     private async Task ConnectPsiphon(int run,CancellationToken token){
         if(!Preferences.PsiphonTerms)throw new IOException("Review the private Psiphon notice first.");
-        var profile=PsiphonProfile.Parse(ProxySecrets.Load("psiphon-private"));Endpoint="VIP · Psiphon · Private server";Stage("Connecting private Psiphon…");
-        int socks=TorRuntime.ReservePort();psiphon=new PsiphonProcess();await psiphon.Start(profile,socks,token);
-        await engine.StartConfig(port=>PsiphonConfig.Build(port,socks,true,profile,PsiphonRuntime.Ensure()),token);
+        JsonObject? account=Preferences.PsiphonManaged?await ManagedPsiphon.Refresh(token):null;if(account!=null&&VipAccess.State(account)!="Active")throw new IOException("Managed Psiphon access is not active. Check expiry and data allowance.");var profile=PsiphonProfile.Parse(account==null?ProxySecrets.Load("psiphon-private"):account["psiphon"]!["entry"]!.GetValue<string>());Endpoint="VIP · Psiphon · Private server";Stage("Connecting private Psiphon…");
+        int socks=TorRuntime.ReservePort();if(account!=null)psiphonBridge=new DeviceVipBridge(account,account["psiphon"]!["inner_port"]!.GetValue<int>());psiphon=new PsiphonProcess();await psiphon.Start(profile,socks,token,psiphonBridge?.ProxyUrl);
+        await engine.StartConfig(port=>PsiphonConfig.Build(port,socks,true,profile,PsiphonRuntime.Ensure(),Preferences.PsiphonManaged),token);
         Stage("Verifying private Psiphon…");using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);deadline.CancelAfter(TimeSpan.FromSeconds(35));
         using var proxy=engine.Client();proxy.Timeout=TimeSpan.FromSeconds(25);string proxyIp=(await proxy.GetStringAsync("https://api.ipify.org",deadline.Token)).Trim();
         using var system=engine.Client(false);system.Timeout=TimeSpan.FromSeconds(25);string systemIp=(await system.GetStringAsync("https://api.ipify.org",deadline.Token)).Trim();

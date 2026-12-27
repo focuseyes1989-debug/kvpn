@@ -21,3 +21,12 @@ Import JSON, a raw hex server entry, or a `psiphon://` bundle in VIP → Psiphon
 The existing sing-box TUN forwards TCP and DNS into the child's loopback SOCKS listener. A direct exception requires all of the exact child executable path, imported public VPS IPv4, and imported OSSH/TLS-OSSH TCP ports; arbitrary app traffic has no direct final route. Other UDP is rejected. Proxy and system HTTPS must both report the imported server's expected exit before Connected. This is an imported private profile, with no Manager device lock, expiry, or data allowance.
 
 `windows/build-windows.ps1` prepares and packages the runtime and original notices. `--self-test` checks parsing and actual engine schemas, while `--psiphon-test <private-profile-file>` verifies a proxy without changing routes or saved profiles. System-tunnel testing requires the normal user notice and Windows administrator approval. No actual server entry belongs in source, tests, ZIPs or public release assets.
+
+
+## Managed device access
+
+Android 1.17.0, Windows 1.13.0 and Manager 1.9.0 additionally support a separate managed Psiphon key. Manager creates a `psiphon` license whose expiry begins at creation. Activation binds a `kvip://` code to the existing installation's non-exportable identity; copying that code to another installation is rejected. Import this key in VIP → Managed Psiphon, keeping raw-profile imports separate.
+
+A separately generated OSSH entry explicitly permits its authenticated loopback upstream proxy. Its backend listens only on VPS loopback, with different credentials from raw/public Psiphon. The existing pinned mutual-TLS gateway dispatches `psiphon` licenses to that fixed backend and meters combined inner upload/download bytes transactionally. Expiry, quota, disable and reset are enforced on the VPS; client refresh and tunnel-loss detection update the UI. There is no raw public listener for managed credentials. Native/private account data stays out of public release assets.
+
+Validation: 43 server tests, Android live expected-exit/HTTPS/quota-cut/no-overrun checks, cross-installation denial from Windows, and administrator-approved Windows system TUN/expected-exit/HTTPS browsing/upload with client/server counters. The isolated Android test allowance was restored to unlimited without resetting usage and refreshed on the phone. This is functional connection testing, not a speed benchmark.
