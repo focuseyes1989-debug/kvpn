@@ -1,5 +1,14 @@
 # Changelog
 
+## Android 1.15.3
+
+- Slide one navigation selection pill between Home, Networks, VIP and Settings over 220ms, continuing movement across page replacement while keeping icons and captions fixed.
+- Normalize navigation size, margins and system insets across all pages, orientations and themes.
+- Display all four destinations in one Activity window, eliminating intermediate Home reconstruction and stacked picker windows.
+- Animate content horizontally according to tab order; apply the same transition to header shortcuts and Back actions while keeping the background/navigation fixed.
+- Suppress duplicate navigation requests, respect disabled system animations and restore selection/opacity/translation after interruption.
+- 123 JVM tests, release lint/build and 32 Redmi presentation previews passed, including intermediate pill positions, exact navigation geometry and direct page transitions. Personal profiles and selected settings were retained; no new live tunnel or speed test was performed.
+
 ## Android 1.15.2
 
 - Add Home, Networks, VIP and Settings navigation, with a dedicated Settings page and consistent light/dark page and dialog surfaces.

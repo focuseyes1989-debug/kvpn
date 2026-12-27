@@ -30,6 +30,8 @@ public final class MainActivity extends Activity {
     private final ConnectionErrorNotice connectionError=new ConnectionErrorNotice();private AlertDialog connectionErrorDialog;private boolean resumed;
     private LinearLayout vipBadge;private ImageView vipBadgeIcon;private TextView vipBadgeText;private org.json.JSONObject vipAccount;private boolean vipLoading,vipPageShowing,vipRefreshQueued;private Runnable vipPageRender;private long vipFileTime=-1;
     private Dialog networkPicker;
+    private final PageTransition pageTransition=new PageTransition();
+    private NavigationBarView activeNavigationBar;private float navigationPosition;private long navigationDeadline;
     private final PendingNetworkSelection networkSelection=new PendingNetworkSelection();
     private SpeedTestDialog speedTestDialog;
     private boolean outlinePickerShowing,settingsPageShowing;
@@ -48,14 +50,14 @@ public final class MainActivity extends Activity {
         super.onCreate(state);if(state!=null)connectionError.restore(state.getBoolean("connection_error_active"),state.getBoolean("connection_error_shown"),state.getString("connection_error_text","")); vpn=((KApplication)getApplication()).controller();
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
         int lightBars=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-        int flags=getWindow().getDecorView().getSystemUiVisibility();
+        int flags=View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
         getWindow().getDecorView().setSystemUiVisibility(dark?flags&~lightBars:flags|lightBars);
         if(Build.VERSION.SDK_INT>=29)getWindow().getDecorView().setForceDarkAllowed(false);
         buildUi();if(state!=null&&state.getBoolean("settings_page",false))settings();
         if(getSharedPreferences("settings",0).getLong("update_checked_at",0)<System.currentTimeMillis()-86400000L)checkUpdates(false);
     }
     @Override public void onConfigurationChanged(android.content.res.Configuration configuration){
-        super.onConfigurationChanged(configuration);boolean choosing=networkPicker!=null&&networkPicker.isShowing(),choosingOutline=outlinePickerShowing,choosingVip=vipPageShowing;if(networkPicker!=null)networkPicker.dismiss();buildUi();render();if(settingsPageShowing)settings();if(choosing){if(choosingVip)vipPage();else if(choosingOutline)outlineMenu();else networkMenu();}
+        pageTransition.cancel();syncNavigationSelection();super.onConfigurationChanged(configuration);boolean choosing=networkPicker!=null&&networkPicker.isShowing(),choosingOutline=outlinePickerShowing,choosingVip=vipPageShowing;retirePicker();buildUi();render();if(settingsPageShowing)settings();if(choosing){if(choosingVip)vipPage();else if(choosingOutline)outlineMenu();else networkMenu();}
         refreshUpdateNotification();
     }
     private void palette(boolean next){dark=next;setTheme(dark?R.style.AppThemeDark:R.style.AppTheme);BG=dark?0xFF12323C:0xFFB9E6EC;CARD=dark?0xFF141D28:0xFFFFFFFF;TEXT=dark?0xFFF4F6F8:0xFF17212E;MUTED=dark?0xFFC3D2E0:0xFF34485C;MINT=dark?0xFFC9F96C:0xFF176B4A;GREEN=dark?0xFF39E58C:0xFF087A45;BORDER=dark?0xFF23303D:0xFFDCE3E9;BADGE=dark?0xFF263524:0xFFE5F1EA;}
@@ -87,24 +89,22 @@ public final class MainActivity extends Activity {
     }
     private void buildUi() {
         ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true);scroll.setBackground(new NetworkBackdrop(this,dark,BG)); scroll.setClipToPadding(false);
-        LinearLayout root=column();root.setPadding(dp(20),dp(10),dp(20),dp(8));scroll.addView(root);
-        LinearLayout homePage=column();homePage.setBackground(new NetworkBackdrop(this,dark,BG));scroll.setBackgroundColor(android.graphics.Color.TRANSPARENT);homePage.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));homePage.addView(navigationBar("Home",null));homePage.setOnApplyWindowInsetsListener((v,insets)->{
-            v.setPadding(0,insets.getSystemWindowInsetTop(),0,insets.getSystemWindowInsetBottom());return insets.consumeSystemWindowInsets();
-        });
-        setContentView(homePage);
+        LinearLayout root=column();root.setPadding(dp(8),dp(6),dp(8),dp(8));scroll.addView(root);
+        LinearLayout homePage=column();homePage.setBackground(new NetworkBackdrop(this,dark,BG));scroll.setBackgroundColor(android.graphics.Color.TRANSPARENT);homePage.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));homePage.addView(navigationBar("Home",null));applyPageInsets(homePage);
+        setContentView(homePage);homePage.requestApplyInsets();
         LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);
         vipBadge=row();vipBadge.setPadding(dp(12),0,dp(12),0);vipBadge.setFocusable(true);
         android.util.TypedValue vipFeedback=new android.util.TypedValue();getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless,vipFeedback,true);vipBadge.setBackgroundResource(vipFeedback.resourceId);
         vipBadgeIcon=new ImageView(this);vipBadgeIcon.setImageResource(R.drawable.ic_network_vip);vipBadgeIcon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);vipBadge.addView(vipBadgeIcon,new LinearLayout.LayoutParams(dp(24),dp(24)));
         vipBadgeText=text("VIP",13,MUTED,true);vipBadgeText.setPadding(dp(7),0,0,0);vipBadgeText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);vipBadge.addView(vipBadgeText);
-        vipBadge.setOnClickListener(v->vipPage());header.addView(vipBadge,new LinearLayout.LayoutParams(-2,dp(48)));header.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+        vipBadge.setOnClickListener(v->navigatePage("VIP",null));header.addView(vipBadge,new LinearLayout.LayoutParams(-2,dp(48)));header.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
         updateNotification=iconButton(R.drawable.ic_update_notification,"App update available");header.addView(updateNotification,new LinearLayout.LayoutParams(dp(48),dp(48)));updateNotification.setOnClickListener(v->{if(availableUpdate!=null)showUpdate(availableUpdate);else checkUpdates(true);});refreshUpdateNotification();
         ImageButton theme=iconButton(dark?R.drawable.ic_sun:R.drawable.ic_moon,dark?"Switch to light theme":"Switch to dark theme");
         header.addView(theme,new LinearLayout.LayoutParams(dp(48),dp(48)));
         theme.setOnClickListener(v->{getSharedPreferences("settings",0).edit().putBoolean("dark_theme",!dark).apply();recreate();});
         ImageButton speed=iconButton(R.drawable.ic_speed_test,"Internet speed test");header.addView(speed,new LinearLayout.LayoutParams(dp(48),dp(48)));speed.setOnClickListener(v->speedTest());
         ImageButton settings=iconButton(R.drawable.ic_settings,"Settings and WARP profile");
-        header.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(48)));settings.setOnClickListener(v->settings());root.addView(header);
+        header.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(48)));settings.setOnClickListener(v->navigatePage("Settings",null));root.addView(header);
 
         gap(root,14);
         LinearLayout chipRow=row();chipRow.setGravity(Gravity.CENTER);
@@ -119,21 +119,37 @@ public final class MainActivity extends Activity {
         TextView network=text("↗",28,MINT,true);connection.addView(network,new LinearLayout.LayoutParams(dp(38),-2));
         LinearLayout networkCopy=column();networkLabel=text("WARP network",15,TEXT,true);networkLabel.setSingleLine(true);networkLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);networkCopy.addView(networkLabel);gap(networkCopy,4);route=text("Automatic route · WireGuard",11,MUTED,false);route.setSingleLine(true);route.setEllipsize(android.text.TextUtils.TruncateAt.END);networkCopy.addView(route);
         connection.addView(networkCopy,new LinearLayout.LayoutParams(0,-2,1));ImageView networkChevron=new ImageView(this);networkChevron.setImageResource(R.drawable.ic_speed_chevron);networkChevron.setRotation(-90);networkChevron.setImageTintList(android.content.res.ColorStateList.valueOf(MUTED));networkChevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);connection.addView(networkChevron,new LinearLayout.LayoutParams(dp(18),dp(18)));
-        connection.setContentDescription("Choose VPN network");connection.setOnClickListener(v->networkMenu());networkDock.addView(connection,new LinearLayout.LayoutParams(-1,dp(64)));gap(networkDock,8);
+        connection.setContentDescription("Choose VPN network");connection.setOnClickListener(v->navigatePage("Networks",null));networkDock.addView(connection,new LinearLayout.LayoutParams(-1,dp(64)));gap(networkDock,8);
         LinearLayout stats=row();download=stat(stats,"DOWNLOAD",R.drawable.ic_download); View spacer=new View(this);stats.addView(spacer,new LinearLayout.LayoutParams(dp(12),1));upload=stat(stats,"UPLOAD",R.drawable.ic_upload);networkDock.addView(stats,new LinearLayout.LayoutParams(-1,dp(76)));gap(networkDock,10);
         profileStatus=text("✓  Built-in Free WARP · ready",12,TEXT,false);center(profileStatus);profileStatus.setPadding(0,dp(6),0,dp(6));profileStatus.setOnClickListener(v->{if(vpn.vipMode())vipPage();else profileMenu();});profileStatus.setVisibility(vpn.vipMode()?View.INVISIBLE:View.VISIBLE);profileStatus.setSingleLine(true);profileStatus.setEllipsize(android.text.TextUtils.TruncateAt.END);reserveSlot(networkDock,profileStatus,32);
 
         if(getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE)
             buildLandscape(header,chipRow,connection,stats);
     }
+    private void applyPageInsets(View page){
+        page.setPadding(dp(12),dp(4),dp(12),dp(4));page.setOnApplyWindowInsetsListener((v,insets)->{
+            int left=insets.getSystemWindowInsetLeft(),top=insets.getSystemWindowInsetTop(),right=insets.getSystemWindowInsetRight(),bottom=insets.getSystemWindowInsetBottom();
+            if(Build.VERSION.SDK_INT>=28&&insets.getDisplayCutout()!=null){android.view.DisplayCutout cutout=insets.getDisplayCutout();left=Math.max(left,cutout.getSafeInsetLeft());top=Math.max(top,cutout.getSafeInsetTop());right=Math.max(right,cutout.getSafeInsetRight());bottom=Math.max(bottom,cutout.getSafeInsetBottom());}
+            v.setPadding(dp(12)+left,dp(4)+top,dp(12)+right,dp(4)+bottom);return insets.consumeSystemWindowInsets();
+        });
+    }
     private LinearLayout navigationBar(String selected,Dialog owner){
         boolean wide=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
-        LinearLayout bar=row();bar.setPadding(dp(8),dp(5),dp(8),dp(5));bar.setBackground(vipCardSurface(false));bar.setContentDescription("Main navigation");
-        String[] labels={"Home","Networks","VIP","Settings"};int[] icons={R.drawable.ic_nav_home,R.drawable.ic_network_dns,R.drawable.ic_network_vip,R.drawable.ic_settings};
-        for(int i=0;i<labels.length;i++){String destination=labels[i];boolean active=selected.equals(destination);LinearLayout tab=wide?row():column();tab.setGravity(Gravity.CENTER);tab.setPadding(dp(5),dp(4),dp(5),dp(4));tab.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x227fc5ff),shape(active?(dark?0x334f8fc9:0x225a91cc):android.graphics.Color.TRANSPARENT,16,0),shape(0xffffffff,16,0)));tab.setFocusable(true);tab.setSelected(active);tab.setContentDescription(destination+(active?", selected":""));
-            ImageView icon=new ImageView(this);icon.setImageResource(icons[i]);icon.setImageTintList(android.content.res.ColorStateList.valueOf(active?(dark?0xff7db8ff:0xff245c93):MUTED));icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams iconSize=new LinearLayout.LayoutParams(dp(20),dp(20));if(wide)iconSize.setMarginEnd(dp(8));tab.addView(icon,iconSize);TextView caption=text(destination,10,active?(dark?0xff7db8ff:0xff245c93):MUTED,active);caption.setIncludeFontPadding(false);caption.setGravity(Gravity.CENTER);caption.setSingleLine(true);caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams captionSize=new LinearLayout.LayoutParams(-2,dp(wide?24:16));if(!wide)captionSize.topMargin=dp(3);tab.addView(caption,captionSize);bar.addView(tab,new LinearLayout.LayoutParams(0,dp(wide?42:50),1));
-            tab.setOnClickListener(v->{if(active)return;if(owner!=null)owner.dismiss();if(settingsPageShowing)showHomePage();if(destination.equals("Networks"))networkMenu();else if(destination.equals("VIP"))vipPage();else if(destination.equals("Settings"))settings();});
+        String[] labels={"Home","Networks","VIP","Settings"};int selectedIndex=java.util.Arrays.asList(labels).indexOf(selected);NavigationBarView bar=new NavigationBarView(this,dark,navigationPosition,selectedIndex,navigationDeadline,value->navigationPosition=value);activeNavigationBar=bar;bar.setPadding(dp(8),dp(5),dp(8),dp(5));bar.setBackground(vipCardSurface(false));bar.setContentDescription("Main navigation");bar.setTag("main_navigation");
+        int[] icons={R.drawable.ic_nav_home,R.drawable.ic_network_dns,R.drawable.ic_network_vip,R.drawable.ic_settings};
+        for(int i=0;i<labels.length;i++){String destination=labels[i];boolean active=selected.equals(destination);LinearLayout tab=wide?row():column();tab.setGravity(Gravity.CENTER);tab.setPadding(dp(5),dp(4),dp(5),dp(4));tab.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x227fc5ff),shape(android.graphics.Color.TRANSPARENT,16,0),shape(0xffffffff,16,0)));tab.setFocusable(true);tab.setSelected(active);tab.setContentDescription(destination+(active?", selected":""));
+            ImageView icon=new ImageView(this);icon.setImageResource(icons[i]);icon.setImageTintList(android.content.res.ColorStateList.valueOf(active?(dark?0xff7db8ff:0xff245c93):MUTED));icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams iconSize=new LinearLayout.LayoutParams(dp(20),dp(20));if(wide)iconSize.setMarginEnd(dp(8));tab.addView(icon,iconSize);TextView caption=text(destination,10,active?(dark?0xff7db8ff:0xff245c93):MUTED,true);caption.setIncludeFontPadding(false);caption.setGravity(Gravity.CENTER);caption.setSingleLine(true);caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams captionSize=new LinearLayout.LayoutParams(-2,dp(wide?24:16));if(!wide)captionSize.topMargin=dp(3);tab.addView(caption,captionSize);bar.addView(tab,new LinearLayout.LayoutParams(0,dp(wide?42:50),1));
+            tab.setOnClickListener(v->{if(active)return;navigatePage(destination,owner);});
         }return bar;
+    }
+    private void syncNavigationSelection(){int index=settingsPageShowing?3:networkPicker!=null&&networkPicker.isShowing()?(vipPageShowing?2:1):0;if(activeNavigationBar!=null)activeNavigationBar.select(index,SystemClock.uptimeMillis());}
+    private View pageContent(Window window){View content=window==null?null:window.findViewById(android.R.id.content);return content instanceof android.view.ViewGroup&&((android.view.ViewGroup)content).getChildCount()>0?((android.view.ViewGroup)content).getChildAt(0):content;}
+    private InlinePage newInlinePage(){return new InlinePage(this,dark?R.style.AppThemeDark:R.style.AppTheme,page->{if(networkPicker==page){networkPicker=null;showHomePage();}});}
+    private void retirePicker(){Dialog previous=networkPicker;networkPicker=null;if(previous instanceof InlinePage)((InlinePage)previous).retire();else if(previous!=null)previous.dismiss();}
+    private void navigatePage(String destination,Dialog owner){
+        if(pageTransition.running())return;
+        String current=settingsPageShowing?"Settings":networkPicker!=null&&networkPicker.isShowing()?(vipPageShowing?"VIP":"Networks"):"Home";java.util.List<String> tabs=java.util.Arrays.asList("Home","Networks","VIP","Settings");int direction=tabs.indexOf(destination)>=tabs.indexOf(current)?1:-1;navigationDeadline=SystemClock.uptimeMillis()+220;if(activeNavigationBar!=null)activeNavigationBar.select(tabs.indexOf(destination),navigationDeadline);
+        pageTransition.run(this,pageContent(getWindow()),()->{retirePicker();if(destination.equals("Home"))showHomePage();else if(destination.equals("Networks"))networkMenu();else if(destination.equals("VIP"))vipPage();else if(destination.equals("Settings"))settings();},()->pageContent(getWindow()),()->{},direction);
     }
     private void reserveSlot(LinearLayout parent,View content,int height){
         FrameLayout slot=new FrameLayout(this);slot.addView(content,new FrameLayout.LayoutParams(-1,-1));parent.addView(slot,new LinearLayout.LayoutParams(-1,dp(height)));
@@ -141,7 +157,7 @@ public final class MainActivity extends Activity {
     private void detach(View view){if(view.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)view.getParent()).removeView(view);}
     private void buildLandscape(LinearLayout header,LinearLayout chip,LinearLayout connection,LinearLayout stats){
         // Two columns use the available height directly; rotation does not restart the VPN.
-        LinearLayout page=column();page.setBackground(new NetworkBackdrop(this,dark,BG));page.setPadding(dp(16),dp(4),dp(16),dp(4));
+        LinearLayout page=column();page.setBackground(new NetworkBackdrop(this,dark,BG));page.setPadding(dp(12),dp(4),dp(12),dp(4));
         for(View view:new View[]{header,chip,title,subtitle,power,exitLocation,duration,connection,stats,profileStatus})detach(view);
         page.addView(header,new LinearLayout.LayoutParams(-1,dp(48)));
         LinearLayout body=row();body.setGravity(Gravity.CENTER_VERTICAL);page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
@@ -158,7 +174,7 @@ public final class MainActivity extends Activity {
         download.setTextSize(16);upload.setTextSize(16);LinearLayout.LayoutParams counters=new LinearLayout.LayoutParams(-1,dp(58));counters.topMargin=dp(6);details.addView(stats,counters);
         profileStatus.setTextSize(10);profileStatus.setSingleLine(true);profileStatus.setEllipsize(android.text.TextUtils.TruncateAt.END);profileStatus.setPadding(0,dp(4),0,0);reserveSlot(details,profileStatus,19);
 
-        page.setOnApplyWindowInsetsListener((v,insets)->{v.setPadding(dp(16)+insets.getSystemWindowInsetLeft(),dp(4)+insets.getSystemWindowInsetTop(),dp(16)+insets.getSystemWindowInsetRight(),dp(4)+insets.getSystemWindowInsetBottom());return insets.consumeSystemWindowInsets();});
+        applyPageInsets(page);
         page.addView(navigationBar("Home",null));setContentView(page);page.requestApplyInsets();
     }
     private TextView stat(LinearLayout parent,String label,int icon) {
@@ -175,8 +191,8 @@ public final class MainActivity extends Activity {
         connectionErrorDialog=ConnectionErrorDialog.create(this,dark,message);connectionErrorDialog.setOnDismissListener(d->connectionErrorDialog=null);connectionErrorDialog.show();
     }
     @Override protected void onResume(){super.onResume();resumed=true;NativeVpnIpc.observe(this,true);lastUiLease=SystemClock.elapsedRealtime();vpn.refreshRemote();handler.removeCallbacks(refresh);handler.post(refresh);if(pendingInstall!=null&&getPackageManager().canRequestPackageInstalls())installPendingUpdate();}
-    @Override protected void onPause(){resumed=false;if(connectionErrorDialog!=null)connectionErrorDialog.dismiss();if(speedTestDialog!=null){speedTestDialog.close();speedTestDialog=null;}handler.removeCallbacks(refresh);NativeVpnIpc.observe(this,false);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);super.onPause();}
-    @Override protected void onDestroy(){if(connectionErrorDialog!=null)connectionErrorDialog.dismiss();networkSelection.clear();if(speedTestDialog!=null)speedTestDialog.close();if(networkPicker!=null)networkPicker.dismiss();io.shutdown();super.onDestroy();}
+    @Override protected void onPause(){pageTransition.cancel();syncNavigationSelection();resumed=false;if(connectionErrorDialog!=null)connectionErrorDialog.dismiss();if(speedTestDialog!=null){speedTestDialog.close();speedTestDialog=null;}handler.removeCallbacks(refresh);NativeVpnIpc.observe(this,false);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);super.onPause();}
+    @Override protected void onDestroy(){pageTransition.cancel();if(connectionErrorDialog!=null)connectionErrorDialog.dismiss();networkSelection.clear();if(speedTestDialog!=null)speedTestDialog.close();retirePicker();io.shutdown();super.onDestroy();}
     private void render() {
         vpn.checkRemote();showConnectionError();
         networkSelection.complete(vpn.status==VpnController.Status.IDLE);
@@ -314,9 +330,9 @@ public final class MainActivity extends Activity {
         AlertDialog prompt=glassDialogs().setTitle("Import OpenVPN UDP key").setView(field).setPositiveButton("Import",null).setNeutralButton("Scan QR",null).setNegativeButton("Cancel",null).create();prompt.setOnShowListener(x->{prompt.getButton(-3).setOnClickListener(v->{prompt.dismiss();udpScanning=true;lightwayScanning=false;scanVipQr();});prompt.getButton(-1).setOnClickListener(v->{String key=field.getText().toString().trim();prompt.getButton(-1).setEnabled(false);io.execute(()->{try{org.json.JSONObject a=new com.kvpn.vip.DeviceVip(this,"device-openvpn").activate(key,"client",null);runOnUiThread(()->{udpAccount=a;getSharedPreferences("settings",0).edit().putBoolean("private_openvpn_terms",false).apply();field.getText().clear();prompt.dismiss();selectManagedUdp();notice("OpenVPN UDP key ready","Device activation saved. Open VIP → Managed OpenVPN UDP to connect.");});}catch(Exception e){runOnUiThread(()->{prompt.getButton(-1).setEnabled(true);field.setError("Activation failed. Check key, device lock and expiry in Manager.");});}});});});prompt.show();prompt.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
     }
     private void vipPage(){
-        if(networkPicker!=null&&networkPicker.isShowing())return;vipPageShowing=true;outlinePickerShowing=false;
-        LinearLayout panel=column();panel.setBackground(new NetworkBackdrop(this,dark,BG));Dialog dialog=new Dialog(this,dark?R.style.AppThemeDark:R.style.AppTheme);dialog.setContentView(panel);networkPicker=dialog;
-        LinearLayout heading=row();ImageButton back=iconButton(R.drawable.ic_arrow_back,"Back from VIP Private Server");back.setOnClickListener(v->dialog.dismiss());heading.addView(back,new LinearLayout.LayoutParams(dp(44),dp(48)));heading.addView(text("VIP Private Server",18,TEXT,true),new LinearLayout.LayoutParams(0,-2,1));panel.addView(heading);
+        if(networkPicker!=null&&networkPicker.isShowing())return;settingsPageShowing=false;vipPageShowing=true;outlinePickerShowing=false;
+        LinearLayout panel=column();panel.setBackground(new NetworkBackdrop(this,dark,BG));Dialog dialog=newInlinePage();dialog.setContentView(panel);networkPicker=dialog;
+        LinearLayout heading=row();ImageButton back=iconButton(R.drawable.ic_arrow_back,"Back from VIP Private Server");back.setOnClickListener(v->navigatePage("Home",dialog));heading.addView(back,new LinearLayout.LayoutParams(dp(44),dp(48)));heading.addView(text("VIP Private Server",18,TEXT,true),new LinearLayout.LayoutParams(0,-2,1));panel.addView(heading);
         ScrollView scroll=new ScrollView(this);LinearLayout body=column();body.setPadding(dp(8),dp(16),dp(8),dp(16));scroll.addView(body);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         ImageView crown=new ImageView(this);crown.setImageResource(R.drawable.ic_network_vip);crown.setImageTintList(android.content.res.ColorStateList.valueOf(dark?0xFFF5C467:0xFFA36308));LinearLayout.LayoutParams crownSize=new LinearLayout.LayoutParams(dp(44),dp(44));crownSize.gravity=Gravity.CENTER_HORIZONTAL;body.addView(crown,crownSize);gap(body,12);
         TextView access=text("",21,TEXT,true);center(access);body.addView(access);gap(body,16);
@@ -391,13 +407,13 @@ public final class MainActivity extends Activity {
         render();
     }
     private void networkMenu(){
-        outlinePickerShowing=false;vipPageShowing=false;
+        outlinePickerShowing=false;vipPageShowing=false;settingsPageShowing=false;
         if(provisioning||vpn.busy()){notice("Please wait","Finish setup or disconnecting before choosing a network.");return;}
         boolean wide=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
         LinearLayout panel=column();panel.setBackground(new NetworkBackdrop(this,dark,BG));panel.setPadding(dp(12),dp(4),dp(12),dp(4));
-        Dialog dialog=new Dialog(this,dark?R.style.AppThemeDark:R.style.AppTheme);dialog.setContentView(panel);networkPicker=dialog;
+        Dialog dialog=newInlinePage();dialog.setContentView(panel);networkPicker=dialog;
         LinearLayout heading=row();TextView label=text("Choose network",16,TEXT,true);heading.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-        TextView close=text("×",25,MUTED,false);center(close);close.setContentDescription("Close network chooser");close.setOnClickListener(v->dialog.dismiss());heading.addView(close,new LinearLayout.LayoutParams(dp(48),dp(44)));panel.addView(heading);
+        TextView close=text("×",25,MUTED,false);center(close);close.setContentDescription("Close network chooser");close.setOnClickListener(v->navigatePage("Home",dialog));heading.addView(close,new LinearLayout.LayoutParams(dp(48),dp(44)));panel.addView(heading);
         LinearLayout countries=column();panel.addView(countries,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout automatic=row();automatic.setPadding(dp(12),0,dp(12),0);automatic.setBackground(vipCardSurface(true));ImageView autoIcon=new ImageView(this);autoIcon.setImageResource(R.drawable.ic_network_cloud);autoIcon.setImageTintList(android.content.res.ColorStateList.valueOf(GREEN));LinearLayout.LayoutParams autoIconSize=new LinearLayout.LayoutParams(dp(20),dp(20));autoIconSize.setMarginEnd(dp(10));automatic.addView(autoIcon,autoIconSize);automatic.addView(text("Auto · WARP → REALITY",13,TEXT,true),new LinearLayout.LayoutParams(0,-2,1));automatic.addView(networkChevron(false),new LinearLayout.LayoutParams(dp(28),-1));LinearLayout.LayoutParams autoSize=new LinearLayout.LayoutParams(-1,dp(44));autoSize.topMargin=dp(6);countries.addView(automatic,autoSize);automatic.setContentDescription("Use Auto WARP then REALITY");automatic.setOnClickListener(v->chooseNetwork(()->{getSharedPreferences("settings",0).edit().putBoolean("auto_mode",true).putBoolean("free_vpn",false).putBoolean("dns_only",false).putBoolean("tor_mode",false).putBoolean("outline_mode",false).putBoolean("vless_mode",false).apply();dialog.dismiss();render();}));
         LinearLayout warp=row();warp.setPadding(dp(12),0,dp(12),0);warp.setBackground(vipCardSurface(true));
@@ -480,12 +496,8 @@ public final class MainActivity extends Activity {
 
     private void showFullPicker(Dialog dialog,LinearLayout panel){
         LinearLayout nav=navigationBar(vipPageShowing?"VIP":"Networks",dialog);LinearLayout.LayoutParams navSize=new LinearLayout.LayoutParams(-1,-2);navSize.topMargin=dp(6);panel.addView(nav,navSize);
-        panel.setOnApplyWindowInsetsListener((v,insets)->{
-            int left=insets.getSystemWindowInsetLeft(),top=insets.getSystemWindowInsetTop(),right=insets.getSystemWindowInsetRight(),bottom=insets.getSystemWindowInsetBottom();
-            if(Build.VERSION.SDK_INT>=28&&insets.getDisplayCutout()!=null){android.view.DisplayCutout cutout=insets.getDisplayCutout();left=Math.max(left,cutout.getSafeInsetLeft());top=Math.max(top,cutout.getSafeInsetTop());right=Math.max(right,cutout.getSafeInsetRight());bottom=Math.max(bottom,cutout.getSafeInsetBottom());}
-            v.setPadding(dp(12)+left,dp(4)+top,dp(12)+right,dp(4)+bottom);return insets.consumeSystemWindowInsets();
-        });
-        dialog.show();if(dialog.getWindow()!=null){Window window=dialog.getWindow();window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(BG));window.getDecorView().setPadding(0,0,0,0);window.setStatusBarColor(BG);window.setNavigationBarColor(BG);
+        applyPageInsets(panel);
+        if(!(dialog instanceof InlinePage)&&dialog.getWindow()!=null)dialog.getWindow().setWindowAnimations(0);dialog.show();if(dialog.getWindow()!=null){Window window=dialog.getWindow();window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(BG));window.getDecorView().setPadding(0,0,0,0);window.setStatusBarColor(BG);window.setNavigationBarColor(BG);
             int bars=View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;if(!dark)bars|=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;window.getDecorView().setSystemUiVisibility(bars);
             window.setLayout(-1,-1);if(Build.VERSION.SDK_INT>=29)window.getDecorView().setForceDarkAllowed(false);panel.requestApplyInsets();}
     }
@@ -552,9 +564,9 @@ public final class MainActivity extends Activity {
         .setPositiveButton("Agree & connect",(d,w)->{getSharedPreferences("settings",0).edit().putBoolean("outline_terms_accepted",true).apply();requestConnection();}).show();}
     private void outlineMenu(){outlineMenu(false);}
     private void outlineMenu(boolean refresh){
-        outlinePickerShowing=true;
+        outlinePickerShowing=true;settingsPageShowing=false;
         if(vpn.busy()){notice("Disconnect first","Disconnect before changing VPN servers.");return;}
-        LinearLayout panel=column();panel.setBackground(new NetworkBackdrop(this,dark,BG));Dialog dialog=new Dialog(this,dark?R.style.AppThemeDark:R.style.AppTheme);dialog.setContentView(panel);networkPicker=dialog;
+        LinearLayout panel=column();panel.setBackground(new NetworkBackdrop(this,dark,BG));Dialog dialog=newInlinePage();dialog.setContentView(panel);networkPicker=dialog;
         LinearLayout header=row();header.addView(text("Free Shadowsocks",16,TEXT,true),new LinearLayout.LayoutParams(0,-2,1));TextView close=text("×",25,MUTED,false);center(close);close.setContentDescription("Close Shadowsocks chooser");close.setOnClickListener(v->dialog.dismiss());TextView add=text("＋",24,MUTED,false);center(add);add.setContentDescription("Paste VPNBook access key");add.setTooltipText("Paste a key copied from VPNBook on another network");add.setOnClickListener(v->pasteOutlineKey(dialog));header.addView(add,new LinearLayout.LayoutParams(dp(48),dp(44)));header.addView(close,new LinearLayout.LayoutParams(dp(48),dp(44)));panel.addView(header);
         LinearLayout serverBody=column();panel.addView(serverBody,new LinearLayout.LayoutParams(-1,0,1));java.util.concurrent.Future<?>[] providerTask={null};populateOutline(dialog,serverBody,refresh,providerTask);dialog.setOnDismissListener(d->{if(providerTask[0]!=null)providerTask[0].cancel(true);});showFullPicker(dialog,panel);
     }
@@ -574,17 +586,17 @@ public final class MainActivity extends Activity {
         glassDialogs().setTitle("VPNBook access key").setMessage("Copy a current public key from VPNBook on a working network. Only supported VPNBook servers are accepted. Your WARP profiles are kept.").setView(content).setNegativeButton("Cancel",null).setPositiveButton("Save key",(d,w)->{String key=field.getText().toString();io.execute(()->{try{OutlineProvider.importKey(this,key);runOnUiThread(()->{if(isFinishing()||isDestroyed())return;picker.dismiss();outlineMenu();});}catch(Exception error){runOnUiThread(()->notice("Key not added","Use a valid current VPNBook ss:// access key."));}});}).show();
     }
     private void speedTest(){if(speedTestDialog!=null)speedTestDialog.close();speedTestDialog=new SpeedTestDialog(this,vpn);speedTestDialog.show();}
-    private void showHomePage(){settingsPageShowing=false;buildUi();render();}
-    @Override public void onBackPressed(){if(settingsPageShowing){showHomePage();return;}super.onBackPressed();}
+    private void showHomePage(){retirePicker();settingsPageShowing=false;buildUi();render();}
+    @Override public void onBackPressed(){if(networkPicker instanceof InlinePage&&networkPicker.isShowing()){navigatePage("Home",networkPicker);return;}if(settingsPageShowing){navigatePage("Home",null);return;}super.onBackPressed();}
     private void settings(){
-        if(networkPicker!=null&&networkPicker.isShowing())networkPicker.dismiss();settingsPageShowing=true;
+        retirePicker();settingsPageShowing=true;
         LinearLayout page=column();page.setBackground(new NetworkBackdrop(this,dark,BG));page.setPadding(dp(12),dp(4),dp(12),dp(4));
-        LinearLayout header=row();ImageButton back=iconButton(R.drawable.ic_arrow_back,"Back to Home");back.setOnClickListener(v->showHomePage());header.addView(back,new LinearLayout.LayoutParams(dp(44),dp(48)));header.addView(text("Settings",18,TEXT,true),new LinearLayout.LayoutParams(0,-2,1));page.addView(header);
+        LinearLayout header=row();ImageButton back=iconButton(R.drawable.ic_arrow_back,"Back to Home");back.setOnClickListener(v->navigatePage("Home",null));header.addView(back,new LinearLayout.LayoutParams(dp(44),dp(48)));header.addView(text("Settings",18,TEXT,true),new LinearLayout.LayoutParams(0,-2,1));page.addView(header);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);LinearLayout content=column();content.setPadding(dp(4),dp(8),dp(4),dp(12));scroll.addView(content);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout connection=settingsGroup(content,"Connection");settingsRow(connection,"Connection profile",R.drawable.ic_network_cloud,()->profileMenu());settingsRow(connection,"Endpoint & route",R.drawable.ic_network_dns,()->endpointDialog());
         LinearLayout tools=settingsGroup(content,"App & tools");settingsRow(tools,"Check for updates",R.drawable.ic_update_notification,()->checkUpdates(true));settingsRow(tools,"Refresh Shadowsocks keys",R.drawable.ic_network_plane,()->outlineMenu(true));settingsRow(tools,"Internet speed test",R.drawable.ic_speed_test,()->speedTest());
         LinearLayout help=settingsGroup(content,"Help");settingsRow(help,"First connection setup",R.drawable.ic_connection_error,()->notice("First connection setup","The first connection finds a working WARP route, creates your device's personal profile, then reconnects and verifies that new profile.\n\nLater connections reuse the encrypted profile and saved endpoint, so they are faster. Timing also depends on your network."));settingsRow(help,"About & privacy",R.drawable.ic_network_lock,()->about());
-        page.addView(navigationBar("Settings",null));page.setOnApplyWindowInsetsListener((v,insets)->{v.setPadding(dp(12)+insets.getSystemWindowInsetLeft(),dp(4)+insets.getSystemWindowInsetTop(),dp(12)+insets.getSystemWindowInsetRight(),dp(4)+insets.getSystemWindowInsetBottom());return insets.consumeSystemWindowInsets();});setContentView(page);page.requestApplyInsets();
+        page.addView(navigationBar("Settings",null));applyPageInsets(page);setContentView(page);page.requestApplyInsets();
     }
     private LinearLayout settingsGroup(LinearLayout parent,String title){
         TextView label=text(title,11,MUTED,true);label.setPadding(dp(12),dp(12),dp(12),dp(8));parent.addView(label);LinearLayout card=column();card.setBackground(vipCardSurface(false));card.setPadding(dp(4),dp(4),dp(4),dp(4));parent.addView(card,new LinearLayout.LayoutParams(-1,-2));return card;
