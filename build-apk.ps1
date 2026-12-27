@@ -16,8 +16,12 @@ if (-not (Test-Path 'app/libs/kvpnengine.aar')) { throw 'Build the Android engin
 $enginePin = (Select-String -Path 'android-engine/artifact.properties' -Pattern '^sha256=').Line.Split('=',2)[1].Trim()
 if ((Get-FileHash 'app/libs/kvpnengine.aar' -Algorithm SHA256).Hash.ToLower() -ne $enginePin) { throw 'Android engine checksum mismatch.' }
 & ./prepare-lightway-android.ps1
+python tools/prepare_psiphon.py $JavaHome
+if ($LASTEXITCODE -ne 0) { throw 'Psiphon preparation failed.' }
 & ./gradlew.bat :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease --console=plain
 if ($LASTEXITCODE -ne 0) { throw 'Build failed. See Gradle output.' }
 New-Item -ItemType Directory -Force 'dist' | Out-Null
-Copy-Item 'app/build/outputs/apk/release/app-release.apk' 'dist/K-VPN-1.15.3.apk'
-Write-Output "Signed APK: $PSScriptRoot/dist/K-VPN-1.15.3.apk"
+Copy-Item 'app/build/outputs/apk/release/app-release.apk' 'dist/K-VPN-1.16.0.apk'
+python tools/compact_apk.py dist/K-VPN-1.16.0.apk $JavaHome
+if ($LASTEXITCODE -ne 0) { throw 'APK compatibility packaging failed.' }
+Write-Output "Signed APK: $PSScriptRoot/dist/K-VPN-1.16.0.apk"

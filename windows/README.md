@@ -1,3 +1,16 @@
+# Windows 1.12.0: private VIP Psiphon
+
+VIP → Psiphon → Import profile accepts your administrator's JSON file, raw server
+entry or psiphon:// bundle. Choose Use Psiphon, then Connect. The imported profile
+is encrypted with Windows DPAPI. The official pinned ConsoleClient is bundled;
+no public Psiphon subscription or private server profile is included.
+
+TCP and DNS use the private server. Other UDP is blocked, so some calls and games
+may not work. Both the local proxy and Windows system HTTPS must verify the
+expected private exit before Connected; the server IP stays hidden in K VPN.
+Imported profiles have no Manager device lock, expiry or data allowance.
+Existing WARP/VIP profiles, theme and settings are retained when updating.
+
 # Windows 1.8.3: private Outline/Trojan and compact VIP cards
 
 Private keys are imported from the VIP page, encrypted with Windows DPAPI, and

@@ -1,5 +1,15 @@
 # Changelog
 
+## Android 1.16.0 and Windows 1.12.0
+
+- Add a private Psiphon section to VIP with Use Psiphon and Import profile actions matching the existing glass cards. Accept administrator-supplied JSON, raw server entries and psiphon:// bundles; store imports encrypted on the device.
+- Use official pinned Psiphon runtimes and disable public server discovery. Keep Android's Go runtimes in separate private processes; guard the Windows child process and narrowly bypass its own VPS TCP transport to prevent routing loops.
+- Route TCP and DNS through the private server, reject other UDP, verify the expected private exit before Connected, hide the server IP in the UI and retain existing WARP/VIP profiles and preferences.
+- Imported Psiphon profiles do not have Manager device lock, expiry or data allowance. No private server credentials are embedded in either client release.
+- Preserve the Android signing identity and keep its APK below the older updater's 100 MiB limit. Include Psiphon provenance, build preparation and license notices.
+- Android: 127 JVM tests, release lint/build and Redmi live HTTPS/counter/reconnect checks passed. Two observed reconnects took about 2.0 and 1.8 seconds on the tested Wi-Fi; this is not a cross-network guarantee.
+- Windows: 254 self-checks, private proxy verification and administrator-approved system TUN/expected-exit/HTTPS download and upload checks passed. No general speed benchmark is claimed.
+
 ## Android 1.15.3
 
 - Slide one navigation selection pill between Home, Networks, VIP and Settings over 220ms, continuing movement across page replacement while keeping icons and captions fixed.

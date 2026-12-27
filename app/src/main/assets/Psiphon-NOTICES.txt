@@ -1,0 +1,11 @@
+K VPN private Psiphon integration
+
+Uses PsiphonTunnel / psiphon-tunnel-core by Psiphon Inc. / Psiphon-Labs.
+Source: https://github.com/Psiphon-Labs/psiphon-tunnel-core
+Android artifact source/pin: psiphon/artifact.properties in the K VPN source repository.
+License: GNU General Public License version 3; see GPL-3.0.txt.
+
+This independent client connects to an administrator-imported private server.
+It is not affiliated with Psiphon Inc. and does not supply access to the public
+Psiphon server network. Upstream Go runtime reference handling is reused with a
+process-specific native-library loader; native binaries are unchanged.

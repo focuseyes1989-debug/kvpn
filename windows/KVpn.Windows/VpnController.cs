@@ -14,7 +14,7 @@ public sealed class VpnController:IDisposable {
     private readonly TunnelTraffic traffic=new();
     public long Downloaded=>traffic.Download;public long Uploaded=>traffic.Upload;public bool TrafficAvailable=>traffic.Available;
     public void SampleTraffic(){if(Status is State.Connected or State.Connecting)traffic.Sample();}
-    private TorProcess? tor;public bool TorUsesWarp {get;private set;}
+    private PsiphonProcess? psiphon;private TorProcess? tor;public bool TorUsesWarp {get;private set;}
     private DeviceVipBridge? vipBridge;private ManagedUdpSession? managedUdp;
     private LightwayProcess? lightway;private ManagedLightwayBridge? lightwayBridge;
     private DateTime nextVipCheck;private bool vipChecking;
@@ -23,7 +23,7 @@ public sealed class VpnController:IDisposable {
         try{var account=await DeviceVip.Refresh(cancellation?.Token??CancellationToken.None,Mode=="lightway"?ManagedLightway.Slot:"device-vip");string state=account["license"]!["status"]!.GetValue<string>();if(state!="active")rejection="VIP "+state.Replace('_',' ')+". Contact your administrator.";}catch(DeviceVip.ApiException error)when(error.Status==403){rejection="VIP device access was revoked. Ask your administrator for a new activation key.";}catch(Exception error)when(error is IOException or HttpRequestException or OperationCanceledException or System.Security.Cryptography.CryptographicException){}finally{vipChecking=false;}
         if(rejection==null)return;await gate.WaitAsync();try{if(run==generation&&Status==State.Connected&&Mode is "vip" or "lightway"){StopEngines();Status=State.Error;Message=rejection;Location="";Notify();}}finally{gate.Release();}
     }
-    private void StopEngines(){traffic.Sample();managedUdp?.Dispose();managedUdp=null;lightway?.Dispose();lightway=null;lightwayBridge?.Dispose();lightwayBridge=null;vipBridge?.Dispose();vipBridge=null;tor?.Dispose();tor=null;engine.Stop();TorUsesWarp=false;}
+    private void StopEngines(){traffic.Sample();psiphon?.Dispose();psiphon=null;managedUdp?.Dispose();managedUdp=null;lightway?.Dispose();lightway=null;lightwayBridge?.Dispose();lightwayBridge=null;vipBridge?.Dispose();vipBridge=null;tor?.Dispose();tor=null;engine.Stop();TorUsesWarp=false;}
     private readonly Engine engine=new();private readonly ProfileVault vault=new();
     public Preferences Preferences {get;}=Preferences.Load();
     public VpnController(){if(Mode=="dns")Message="Encrypt DNS queries; keep your normal internet route.";else if(Mode=="tor")Message="Connect for free through the Tor network.";}
@@ -35,7 +35,7 @@ public sealed class VpnController:IDisposable {
     public bool AutoUsingReality {get;private set;}
     public bool AutoMode=>SelectedMode=="auto";
     public string Mode=>AutoMode?(AutoUsingReality?"vless-public":"warp"):SelectedMode;
-    public string SelectedMode=>!Preferences.FreeVpn?"warp":Preferences.ProxyMode is "dns" or "tor" or "shadowsocks" or "vless" or "vless-public" or "vip" or "lightway" or "auto" or "openvpn-private" or "openvpn-managed"?Preferences.ProxyMode:"openvpn";
+    public string SelectedMode=>!Preferences.FreeVpn?"warp":Preferences.ProxyMode is "dns" or "tor" or "shadowsocks" or "vless" or "vless-public" or "vip" or "lightway" or "auto" or "openvpn-private" or "openvpn-managed" or "psiphon"?Preferences.ProxyMode:"openvpn";
     public bool SwitchingNetwork {get;private set;}
     public bool Busy=>SwitchingNetwork||Status==State.Connecting;
     private void Notify(){try{Directory.CreateDirectory(ProfileVault.DirectoryPath);File.WriteAllText(Path.Combine(ProfileVault.DirectoryPath,"connection-status.json"),JsonSerializer.Serialize(new{at=DateTimeOffset.UtcNow,state=Status.ToString(),mode=Mode=="openvpn"?"free-vpn":Mode,country=Mode=="vless-public"?Preferences.ProxyCountry:Mode=="openvpn"?(Preferences.FreeAuto?"AUTO":Preferences.FreeCountry):null,reason=engine.FailureCode,engineAlive=engine.Alive}));}catch(IOException){}catch(UnauthorizedAccessException){}Changed?.Invoke();}
@@ -75,6 +75,7 @@ public sealed class VpnController:IDisposable {
                 var account=await ManagedLightway.Refresh(token);if(account["license"]?["status"]?.GetValue<string>()!="active")throw new IOException("Lightway "+account["license"]?["status"]?.GetValue<string>()+". Contact your administrator.");lightwayBridge=new ManagedLightwayBridge(account);var profile=ManagedLightway.NativeProfile(account,lightwayBridge.Port);Endpoint="VIP · Lightway · Managed TCP";Stage("Connecting managed Lightway…");lightway=new LightwayProcess();await lightway.Start(profile,token,account["host"]!.GetValue<string>());token.ThrowIfCancellationRequested();Status=State.Connected;ConnectedAt=DateTimeOffset.UtcNow;Message="Managed Lightway connected.";Location="Private VIP exit verified";Notify();return;
             }
             if(Mode=="dns"){Endpoint="Cloudflare · DNS over HTTPS";Stage("Checking encrypted DNS…");await engine.StartConfig(DnsOnlyConfig.Build,token);await DnsOnlyConfig.Verify(token);token.ThrowIfCancellationRequested();Status=State.Connected;ConnectedAt=DateTimeOffset.UtcNow;Location="DNS only · your IP stays unchanged";Message="Encrypted DNS is active. Ordinary traffic uses your normal connection.";Notify();return;}
+            if(Mode=="psiphon"){await ConnectPsiphon(run,token);return;}
             if(Mode=="tor"){await ConnectTor(run,token);return;}
             if(Mode is "shadowsocks" or "vless" or "vless-public" or "vip" or "lightway"){await ConnectProxy(run,token);return;}
             if(Preferences.FreeVpn){await ConnectFree(run,token);return;}
@@ -133,9 +134,9 @@ public sealed class VpnController:IDisposable {
     }
     public bool CheckAlive(){
         if(Status==State.Connected&&Mode=="lightway"&&VipAccess.State(ManagedLightway.Read())!="Active"){StopEngines();Status=State.Error;Message="Managed Lightway access is no longer active.";Notify();return false;}
-        _ = CheckVip();if(Status==State.Connected&&(Mode=="lightway"?lightway?.Alive!=true:!engine.Alive||Mode=="tor"&&tor?.Alive!=true)){StopEngines();Status=State.Error;Message="The VPN engine stopped. Reconnect to restore protection.";Location="";Notify();return false;}return true;}
-    public async Task Disconnect(){Interlocked.Increment(ref generation);cancellation?.Cancel();await gate.WaitAsync();try{StopEngines();AutoUsingReality=false;Status=State.Idle;Message=(Mode is "openvpn-private" or "openvpn-managed")?"Ready to connect to your private OpenVPN UDP server.":AutoMode?"Ready to try WARP, then REALITY.":Mode=="dns"?"Encrypt DNS queries; keep your normal internet route.":Mode=="tor"?"Connect for free through the Tor network.":Preferences.FreeVpn?"Choose a country and connect with Free VPN.":"One tap to connect with free WARP.";Location="";Notify();}finally{gate.Release();}}
-    internal static bool SupportsMode(string mode)=>mode is "warp" or "dns" or "tor" or "openvpn" or "shadowsocks" or "vless" or "vless-public" or "vip" or "lightway" or "auto" or "openvpn-private" or "openvpn-managed";
+        _ = CheckVip();if(Status==State.Connected&&(Mode=="lightway"?lightway?.Alive!=true:!engine.Alive||Mode=="tor"&&tor?.Alive!=true||Mode=="psiphon"&&psiphon?.Alive!=true)){StopEngines();Status=State.Error;Message="The VPN engine stopped. Reconnect to restore protection.";Location="";Notify();return false;}return true;}
+    public async Task Disconnect(){Interlocked.Increment(ref generation);cancellation?.Cancel();await gate.WaitAsync();try{StopEngines();AutoUsingReality=false;Status=State.Idle;Message=Mode=="psiphon"?"Ready to connect to your private Psiphon server.":(Mode is "openvpn-private" or "openvpn-managed")?"Ready to connect to your private OpenVPN UDP server.":AutoMode?"Ready to try WARP, then REALITY.":Mode=="dns"?"Encrypt DNS queries; keep your normal internet route.":Mode=="tor"?"Connect for free through the Tor network.":Preferences.FreeVpn?"Choose a country and connect with Free VPN.":"One tap to connect with free WARP.";Location="";Notify();}finally{gate.Release();}}
+    internal static bool SupportsMode(string mode)=>mode is "warp" or "dns" or "tor" or "openvpn" or "shadowsocks" or "vless" or "vless-public" or "vip" or "lightway" or "auto" or "openvpn-private" or "openvpn-managed" or "psiphon";
     public async Task SelectNetworkAfterDisconnect(string mode,string country="AUTO",bool automatic=false){
         if(Busy)throw new IOException("Wait for the current connection operation to finish.");
         if(!SupportsMode(mode))throw new IOException("Invalid mode.");
@@ -188,6 +189,18 @@ public sealed class VpnController:IDisposable {
             try{for(int refresh=0;refresh<2&&attempts<6;refresh++)foreach(string country in countries){budget.Token.ThrowIfCancellationRequested();if(attempts>=6)break;Stage("Getting public REALITY keys · "+new RegionInfo(country).EnglishName+"…");List<ProxyProfile> keys;try{keys=await ProxyDirectory.Vless(country,refresh>0,budget.Token);}catch(IOException){continue;}int sampled=0;foreach(var profile in keys){if(sampled>=(Preferences.ProxyCountry=="AUTO"?1:3)||attempts>=6)break;if(!tried.Add(profile.Original))continue;sampled++;attempts++;if(await VerifyProxy(profile,run,"REALITY · "+new RegionInfo(country).EnglishName,null,budget.Token))return;}}}catch(OperationCanceledException)when(!token.IsCancellationRequested){}
         }
         throw new IOException("No verified proxy server responded. Refresh keys, choose another country or use WARP. Saved profiles were kept.");
+    }
+    private async Task ConnectPsiphon(int run,CancellationToken token){
+        if(!Preferences.PsiphonTerms)throw new IOException("Review the private Psiphon notice first.");
+        var profile=PsiphonProfile.Parse(ProxySecrets.Load("psiphon-private"));Endpoint="VIP · Psiphon · Private server";Stage("Connecting private Psiphon…");
+        int socks=TorRuntime.ReservePort();psiphon=new PsiphonProcess();await psiphon.Start(profile,socks,token);
+        await engine.StartConfig(port=>PsiphonConfig.Build(port,socks,true,profile,PsiphonRuntime.Ensure()),token);
+        Stage("Verifying private Psiphon…");using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);deadline.CancelAfter(TimeSpan.FromSeconds(35));
+        using var proxy=engine.Client();proxy.Timeout=TimeSpan.FromSeconds(25);string proxyIp=(await proxy.GetStringAsync("https://api.ipify.org",deadline.Token)).Trim();
+        using var system=engine.Client(false);system.Timeout=TimeSpan.FromSeconds(25);string systemIp=(await system.GetStringAsync("https://api.ipify.org",deadline.Token)).Trim();
+        if(proxyIp!=profile.Host||systemIp!=profile.Host)throw new IOException("Private Psiphon exit did not verify. The connection was stopped.");
+        await system.GetStringAsync("https://example.com/",deadline.Token);token.ThrowIfCancellationRequested();
+        Status=State.Connected;ConnectedAt=DateTimeOffset.UtcNow;Message="Private Psiphon connected.";Location="Private VIP exit verified";Notify();_=Locate(run,token);
     }
     private async Task ConnectTor(int run,CancellationToken token){
         if(!Preferences.TorTerms)throw new IOException("Review the Tor notice first.");Profile? transport=null;if(Preferences.TermsAccepted&&vault.Exists("personal"))try{transport=vault.Load("personal");}catch{}

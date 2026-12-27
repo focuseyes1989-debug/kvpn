@@ -20,6 +20,7 @@ public sealed class Preferences {
     public bool PrivateOpenVpnTerms {get;set;}
     public bool AutoTerms {get;set;}
     public bool TorTerms {get;set;}
+    public bool PsiphonTerms {get;set;}
     public bool TorPreferWarp {get;set;}
     public string ProxyMode {get;set;}="";
     public string ProxyCountry {get;set;}="AUTO";

@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -11,9 +11,10 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <permission android:name="${applicationId}.permission.INTERNAL_VPN" android:protectionLevel="signature" />
     <uses-permission android:name="${applicationId}.permission.INTERNAL_VPN" />
-    <application android:name=".KApplication" android:label="K VPN" android:theme="@style/AppTheme"
+    <application tools:replace="android:fullBackupContent" android:name=".KApplication" android:label="K VPN" android:theme="@style/AppTheme"
         android:icon="@drawable/ic_launcher" android:roundIcon="@drawable/ic_launcher"
         android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules" android:usesCleartextTraffic="false" android:supportsRtl="true">
+        <service android:name=".PsiphonProxyService" android:exported="false" android:process=":psiphon" android:permission="${applicationId}.permission.INTERNAL_VPN" />
         <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

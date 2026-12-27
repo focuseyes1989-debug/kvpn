@@ -1,0 +1,9 @@
+package com.kvpn.app;
+import org.junit.Test;import static org.junit.Assert.*;import org.json.JSONObject;import java.nio.charset.StandardCharsets;
+public class PsiphonProfileTest {
+ private String entry(String ip)throws Exception{String value=ip+" 0 0 0 "+new JSONObject().put("ipAddress",ip).put("sshHostKey","fixture-public-key").put("sshPassword","fixture-only");StringBuilder hex=new StringBuilder();for(byte b:value.getBytes(StandardCharsets.UTF_8))hex.append(String.format("%02x",b&255));return hex.toString();}
+ @Test public void acceptsPrivateBundleWithoutExposingServerSettings()throws Exception{PsiphonProfile p=PsiphonProfile.parse(new JSONObject().put("entry",entry("8.8.8.8")).put("name","Family").put("RemoteServerListURLs","ignored").toString());assertEquals("8.8.8.8",p.host);JSONObject c=new JSONObject(p.config("/private/data"));assertTrue(c.getBoolean("DisableRemoteServerListFetcher"));assertEquals(p.entry,c.getString("TargetServerEntry"));assertFalse(c.has("RemoteServerListURLs"));assertFalse(c.getBoolean("EmitDiagnosticNotices"));assertEquals(1,c.getInt("TunnelPoolSize"));}
+ @Test public void acceptsRawEntry()throws Exception{assertEquals("8.8.4.4",PsiphonProfile.parse(entry("8.8.4.4")).host);}
+ @Test public void acceptsGeneratedPlaceholderHeader()throws Exception{String raw="0 0 0 0 "+new JSONObject().put("ipAddress","8.8.4.4").put("sshHostKey","fixture").put("sshPassword","fixture");StringBuilder hex=new StringBuilder();for(byte b:raw.getBytes(StandardCharsets.UTF_8))hex.append(String.format("%02x",b&255));assertEquals("8.8.4.4",PsiphonProfile.parse(hex.toString()).host);}
+ @Test public void rejectsInvalidOrInternalTargets()throws Exception{for(String value:new String[]{"invalid",entry("127.0.0.1"),entry("10.0.0.1"),"a".repeat(131073)})try{PsiphonProfile.parse(value);fail("Must reject invalid profile");}catch(IllegalArgumentException expected){}}
+}

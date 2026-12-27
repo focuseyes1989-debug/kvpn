@@ -42,8 +42,9 @@ public final class VpnController {
     public boolean privateOutlineMode(){return privateTrojanMode()||outlineMode()&&"PRIVATE".equals(context.getSharedPreferences("settings",0).getString("outline_server","AUTO"));}
     public boolean outlineMode(){return !dnsMode()&&!torMode()&&!vlessMode()&&freeMode()&&context.getSharedPreferences("settings",0).getBoolean("outline_mode",false);}
     public boolean privateOpenVpnMode(){return freeMode()&&!dnsMode()&&!torMode()&&!vlessMode()&&!outlineMode()&&context.getSharedPreferences("settings",0).getBoolean("private_openvpn",false);}
+    public boolean psiphonMode(){return freeMode()&&context.getSharedPreferences("settings",0).getBoolean("psiphon_mode",false)&&!dnsMode()&&!torMode()&&!vlessMode()&&!outlineMode()&&!privateOpenVpnMode();}
     public boolean freeAuto(){return context.getSharedPreferences("settings",0).getBoolean("free_auto",false);}
-    public String freeCountryName(){return !freeMode()?"WARP":dnsMode()?"DNS only":torMode()?"Tor":privateOpenVpnMode()?"VIP OpenVPN UDP":lightwayMode()?"Lightway":vlessMode()?"VLESS + REALITY":privateTrojanMode()?"Trojan":outlineMode()?"Shadowsocks":freeAuto()?"Auto":new Locale("",freeCountry()).getDisplayCountry(Locale.ENGLISH);}
+    public String freeCountryName(){return psiphonMode()?"VIP Psiphon":!freeMode()?"WARP":dnsMode()?"DNS only":torMode()?"Tor":privateOpenVpnMode()?"VIP OpenVPN UDP":lightwayMode()?"Lightway":vlessMode()?"VLESS + REALITY":privateTrojanMode()?"Trojan":outlineMode()?"Shadowsocks":freeAuto()?"Auto":new Locale("",freeCountry()).getDisplayCountry(Locale.ENGLISH);}
     public VpnController(Context context){this(context,false);}
     public VpnController(Context context,boolean nativeProcess){this.context=context.getApplicationContext();this.nativeProcess=nativeProcess;store=new ProfileRepository(context);}
     public void connectRemoteFree(){if(busy()||status==Status.CONNECTED)return;autoUsingReality=false;status=Status.CONNECTING;message=freeMode()?"Preparing Free VPN…":"Preparing WARP…";connectedAt=rx=tx=0;exitLocation=exitIp=verification="";remoteSeen=SystemClock.elapsedRealtime();remoteSession=NativeVpnIpc.start(context);}
@@ -177,7 +178,7 @@ public final class VpnController {
     }
     private void connectFree(android.net.VpnService protector,int token)throws Exception {
         if(!(protector instanceof FreeVpnService))throw new IOException("Restart Free VPN from the app.");
-        freeService=(FreeVpnService)protector;if(dnsMode()){connectDns(token);return;}if(torMode()){connectTor(token);return;}if(vlessMode()){connectVless(token);return;}if(privateOpenVpnMode()){connectPrivateOpenVpn(token);return;}if(outlineMode()){connectOutline(token);return;}message="Refreshing community servers…";
+        freeService=(FreeVpnService)protector;if(psiphonMode()){connectPsiphon(token);return;}if(dnsMode()){connectDns(token);return;}if(torMode()){connectTor(token);return;}if(vlessMode()){connectVless(token);return;}if(privateOpenVpnMode()){connectPrivateOpenVpn(token);return;}if(outlineMode()){connectOutline(token);return;}message="Refreshing community servers…";
         List<GateDirectory.Server> directory=GateRepository.forConnection(context).servers;
         message=freeAuto()?"Auto · checking available countries…":"Checking country servers…";
         GateQuality.Result quality=GateQuality.scan(directory,freeAuto()?null:freeCountry(),(GateQuality.Protector)protector::protect,()->token!=generation.get());
@@ -203,6 +204,12 @@ public final class VpnController {
             }
         }
         if(token==generation.get())throw new IOException("No tested community server responded. Choose another country or connect WARP to refresh its transport. Your profiles were kept.");
+    }
+    private void connectPsiphon(int token)throws Exception{
+        if(!context.getSharedPreferences("settings",0).getBoolean("psiphon_terms",false))throw new IOException("Review the private Psiphon notice first.");
+        PsiphonProfile profile=PsiphonProfile.parse(new ProfileStore(context,"psiphon_private").load());usingWarpTransport=false;endpoint="VIP · Psiphon · Private server";message="Connecting private Psiphon…";freeService.startPsiphon(()->token==generation.get());
+        long until=SystemClock.elapsedRealtime()+30000;while(token==generation.get()&&SystemClock.elapsedRealtime()<until){try{String ip="",country="";for(String line:freeTrace().split("\n")){if(line.startsWith("ip="))ip=line.substring(3).trim();if(line.startsWith("loc="))country=line.substring(4).trim();}if(profile.host.equals(ip)){if(token!=generation.get()){down();return;}verification="Psiphon verified";exitIp=ip;exitLocation=ExitCountry.label(country);connectedAt=SystemClock.elapsedRealtime();message="Private Psiphon connection active";status=Status.CONNECTED;lookupExitLocation(token);return;}}catch(Exception ignored){}Thread.sleep(1000);}
+        freeService.stopEngine();if(token==generation.get())throw new IOException("Private Psiphon internet access could not be verified. Check the profile, server and network.");
     }
     private void connectTor(int token)throws Exception{
         var prefs=context.getSharedPreferences("settings",0);
