@@ -1,5 +1,11 @@
 # Changelog
 
+## Android 1.17.1
+
+- Swipe left or right between Home, Networks, VIP and Settings using the existing direct page transition and selected navigation indicator.
+- Keep vertical scrolling, system-edge gestures, text fields and the Connect switch independent; cancel touched rows before a page swipe to prevent accidental selection.
+- Render message and import dialog actions as text with press feedback, without filled button backgrounds; preserve action handlers and accessible touch height.
+
 ## Windows 1.14.0
 
 - Match Android portrait with a titleless Home header, capsule connect switch, left-position blue loading ring, right-position green connected thumb and anchored status/network/traffic areas.

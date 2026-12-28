@@ -25,6 +25,7 @@ public final class PowerView extends View {
   }invalidate();
  }
  private void bounds(){float density=getResources().getDisplayMetrics().density;float width=PowerButtonGeometry.width(getWidth(),density),height=PowerButtonGeometry.height(getHeight(),width,density);track.set((getWidth()-width)/2,(getHeight()-height)/2,(getWidth()+width)/2,(getHeight()+height)/2);}
+ boolean containsTouch(float x,float y){return inside(x,y);}
  private boolean inside(float x,float y){bounds();return PowerButtonGeometry.contains(x-getWidth()/2f,y-getHeight()/2f,track.width(),track.height());}
  @Override public boolean onTouchEvent(MotionEvent event){
   if(event.getActionMasked()==MotionEvent.ACTION_DOWN&&!inside(event.getX(),event.getY()))return false;
