@@ -1,5 +1,13 @@
 # Changelog
 
+## Android 1.17.5
+
+- Place Choose Network below the compact Connect switch and above bottom navigation.
+
+- Add Recent networks in the Networks header. Keep six distinct recently selected protocol/country/server references, newest first, with colored icons and a Clear recent action.
+- Re-select a saved choice using the existing disconnect-before-switch flow. Import/managed slots are checked before disconnecting; normal connection-time validation and consent remain in place.
+- Store selection references only, not private server addresses, profile keys, credentials or acceptance flags. Imported/profile entries refer to the current saved slot; public country/server availability may change.
+
 ## Android 1.17.4
 
 - Group traffic counters and the network selector at the top. Fill the middle with the connection-status timeline and place a smaller 176×68 dp Connect switch beneath it; keep bottom navigation fixed.

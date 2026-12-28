@@ -27,6 +27,7 @@ public final class ProfileRepository {
     String personalTransportProfile()throws Exception{return personal.load();}
     public boolean needsDeviceProfile(){return usingDefault()&&!hasPersonalDefault();}
     public boolean exists(){return usingDefault()||hasImported();}
+    public void useImported()throws IOException{if(!hasImported())throw new IOException("Imported profile unavailable");preferences.edit().putBoolean("use_imported",true).apply();}
     public void useDefault(){preferences.edit().putBoolean("use_imported",false).apply();}
     public synchronized String load()throws Exception {
         if(!usingDefault())return imported.load();
