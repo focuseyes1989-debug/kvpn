@@ -101,11 +101,11 @@ public final class MainActivity extends Activity {
         vipBadgeText=text("VIP",13,MUTED,true);vipBadgeText.setPadding(dp(7),0,0,0);vipBadgeText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);vipBadge.addView(vipBadgeText);
         vipBadge.setOnClickListener(v->navigatePage("VIP",null));header.addView(vipBadge,new LinearLayout.LayoutParams(-2,dp(48)));header.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
         updateNotification=iconButton(R.drawable.ic_update_notification,"App update available");header.addView(updateNotification,new LinearLayout.LayoutParams(dp(48),dp(48)));updateNotification.setOnClickListener(v->{if(availableUpdate!=null)showUpdate(availableUpdate);else checkUpdates(true);});refreshUpdateNotification();
-        ImageButton theme=iconButton(dark?R.drawable.ic_sun:R.drawable.ic_moon,dark?"Switch to light theme":"Switch to dark theme");
+        ImageButton theme=iconButton(dark?R.drawable.ic_material_light_mode:R.drawable.ic_material_dark_mode,dark?"Switch to light theme":"Switch to dark theme");
         header.addView(theme,new LinearLayout.LayoutParams(dp(48),dp(48)));
         theme.setOnClickListener(v->{getSharedPreferences("settings",0).edit().putBoolean("dark_theme",!dark).apply();recreate();});
-        ImageButton speed=iconButton(R.drawable.ic_speed_test,"Internet speed test");header.addView(speed,new LinearLayout.LayoutParams(dp(48),dp(48)));speed.setOnClickListener(v->speedTest());
-        ImageButton settings=iconButton(R.drawable.ic_settings,"Settings and WARP profile");
+        ImageButton speed=iconButton(R.drawable.ic_material_speed,"Internet speed test");header.addView(speed,new LinearLayout.LayoutParams(dp(48),dp(48)));speed.setOnClickListener(v->speedTest());
+        ImageButton settings=iconButton(R.drawable.ic_material_settings,"Settings and WARP profile");
         header.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(48)));settings.setOnClickListener(v->navigatePage("Settings",null));root.addView(header);
 
         gap(root,14);
@@ -184,8 +184,14 @@ public final class MainActivity extends Activity {
         connectionLogScroll=new ScrollView(this);connectionLogScroll.setFillViewport(false);connectionLogScroll.setVerticalScrollBarEnabled(true);connectionLogScroll.setContentDescription("Connection events");connectionLogText=text("",11,MUTED,false);connectionLogText.setTypeface(Typeface.MONOSPACE);connectionLogText.setLineSpacing(dp(5),1);connectionLogText.setTextIsSelectable(true);connectionLogText.setPadding(0,dp(3),0,dp(6));connectionLogScroll.addView(connectionLogText,new ScrollView.LayoutParams(-1,-2));panel.addView(connectionLogScroll,new LinearLayout.LayoutParams(-1,0,1));renderedLogRevision=-1;
         clear.setOnClickListener(v->{vpn.history.clear();refreshConnectionLog();});refreshConnectionLog();return panel;
     }
+    private CharSequence coloredConnectionLog(String text){
+        android.text.SpannableString styled=new android.text.SpannableString(text);
+        var connected=java.util.regex.Pattern.compile("\\[INFO\\] (Connected)\\b").matcher(text);while(connected.find())styled.setSpan(new android.text.style.ForegroundColorSpan(GREEN),connected.start(1),connected.end(1),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        var failed=java.util.regex.Pattern.compile("\\[ERROR\\][^\\n]*").matcher(text);while(failed.find())styled.setSpan(new android.text.style.ForegroundColorSpan(dark?0xFFFFA0A8:0xFFB54752),failed.start(),failed.end(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return styled;
+    }
     private void refreshConnectionLog(){
-        vpn.observeLog();long revision=vpn.history.revision();if(connectionLogText==null||revision==renderedLogRevision)return;boolean follow=!connectionLogScroll.canScrollVertically(1);connectionLogText.setText(vpn.history.text());renderedLogRevision=revision;if(follow)connectionLogScroll.post(()->{if(connectionLogScroll!=null)connectionLogScroll.fullScroll(View.FOCUS_DOWN);});
+        vpn.observeLog();long revision=vpn.history.revision();if(connectionLogText==null||revision==renderedLogRevision)return;boolean follow=!connectionLogScroll.canScrollVertically(1);connectionLogText.setText(coloredConnectionLog(vpn.history.text()));renderedLogRevision=revision;if(follow)connectionLogScroll.post(()->{if(connectionLogScroll!=null)connectionLogScroll.fullScroll(View.FOCUS_DOWN);});
     }
     private void buildDashboard(LinearLayout header,LinearLayout chip,LinearLayout connection,LinearLayout stats){
         boolean wide=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;

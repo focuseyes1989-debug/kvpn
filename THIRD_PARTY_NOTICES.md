@@ -1,5 +1,14 @@
 # Third-party notices
 
+## Google Material Icons
+
+The Refresh, History, Light Mode, Dark Mode, Speed and Settings icons are from
+Google Material Design Icons, licensed
+under Apache License 2.0. The official 24px SVG paths were converted to Android
+VectorDrawable resources; color is controlled by the app theme.
+Source: https://github.com/google/material-design-icons
+The full license is included in APK assets as Material-Icons-LICENSE.txt.
+
 ## VIP QR scanning and activation display
 
 ZXing Android Embedded 4.3.0 (Copyright 2012-2022 ZXing authors, Journey Mobile)

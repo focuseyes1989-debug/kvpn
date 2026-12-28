@@ -21,7 +21,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Psiphon preparation failed.' }
 & ./gradlew.bat :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease --console=plain
 if ($LASTEXITCODE -ne 0) { throw 'Build failed. See Gradle output.' }
 New-Item -ItemType Directory -Force 'dist' | Out-Null
-Copy-Item 'app/build/outputs/apk/release/app-release.apk' 'dist/K-VPN-1.17.5.apk'
-python tools/compact_apk.py dist/K-VPN-1.17.5.apk $JavaHome
+Copy-Item 'app/build/outputs/apk/release/app-release.apk' 'dist/K-VPN-1.17.7.apk'
+python tools/compact_apk.py dist/K-VPN-1.17.7.apk $JavaHome
 if ($LASTEXITCODE -ne 0) { throw 'APK compatibility packaging failed.' }
-Write-Output "Signed APK: $PSScriptRoot/dist/K-VPN-1.17.5.apk"
+Write-Output "Signed APK: $PSScriptRoot/dist/K-VPN-1.17.7.apk"

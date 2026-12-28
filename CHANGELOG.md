@@ -1,5 +1,18 @@
 # Changelog
 
+## Android 1.17.7
+
+- Use official Google Material Light Mode, Dark Mode, Speed and Settings icons in the Home header.
+
+- Highlight successful Connected text in green and failed/error events in red, with theme-aware contrast.
+
+- Expand the connection timeline with setup/route/server attempt counters, Tor bootstrap progress, transport/relay, selected country, WARP UDP port and verified connection timing.
+- Add INFO/RETRY/ERROR labels and safe error categories. Retain only numeric counters and allowlisted metadata, never raw endpoints, hostnames, keys or credentials. Keep elapsed time stable after an attempt finishes.
+
+## Android 1.17.6
+
+- Replace speed-test Refresh and Networks Recent glyphs with official Google Material Icons Refresh and History vector paths. Retain theme tint, click handling and accessibility labels; include the Apache-2.0 license.
+
 ## Android 1.17.5
 
 - Place Choose Network below the compact Connect switch and above bottom navigation.
