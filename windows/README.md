@@ -1,3 +1,23 @@
+# Windows 1.14.0: Android portrait layout
+
+Home, Networks, VIP and Settings now share one window with a fixed bottom
+navigation bar, sliding selection and page transitions. The Home screen uses the
+Android-style capsule connect switch, blue loading ring at the off position,
+green connected thumb, fixed status/location areas and glass traffic cards.
+
+Networks expands countries inside one card with borderless rows and a single
+scroll area. VIP keeps existing activation/import actions with distinct buttons;
+Settings is a page with profile, appearance, update and startup controls. The
+header has theme, speed-test and settings icons; the update bell appears only for
+a newer release. The speed-test control downloads up to 8 MB through the current
+Windows connection when requested.
+
+The window is 360 × 740 logical pixels, clamped to the monitor work area and placed
+bottom-right. Maximize stays disabled; close-to-tray and optional startup remain.
+UI verification covered light/dark, three connection states, all four pages and
+530/710-pixel content heights. All 36 existing encrypted profile/settings files
+were unchanged. No new live VPN or speed benchmark was required for this UI change.
+
 # Windows 1.13.0: managed VIP Psiphon
 
 Manager 1.9.0 → Psiphon creates installation-bound kvip:// activation keys.

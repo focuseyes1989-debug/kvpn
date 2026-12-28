@@ -1,33 +1,30 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Effects;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 namespace KVpn.Windows;
+/** Android-style capsule switch: blue busy thumb stays at the off position. */
 public sealed class PowerButton:Button {
     public bool Dark {get;set;}
-    private VpnController.State status;
-    public VpnController.State Status {get=>status;set{if(status==value)return;status=value;AnimateIfNeeded();InvalidateVisual();}}
-    private double phase;
-    private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(30)};
-    private Brush? frost;private Size frostSize;private Point frostOffset,hotspot=new(.25,.1);private bool frostDark;
-    public PowerButton(){Template=new ControlTemplate(typeof(Button)){VisualTree=new FrameworkElementFactory(typeof(Border))};Effect=new DropShadowEffect{BlurRadius=15,ShadowDepth=4,Opacity=.14};timer.Tick+=(_,_)=>{phase=(phase+4)%360;InvalidateVisual();};Loaded+=(_,_)=>AnimateIfNeeded();Unloaded+=(_,_)=>timer.Stop();IsVisibleChanged+=(_,_)=>AnimateIfNeeded();}
-    private void AnimateIfNeeded(){if(IsVisible&&Status==VpnController.State.Connecting&&SystemParameters.ClientAreaAnimation)timer.Start();else timer.Stop();}
-    protected override void OnMouseEnter(System.Windows.Input.MouseEventArgs e){base.OnMouseEnter(e);InvalidateVisual();}
-    protected override void OnMouseLeave(System.Windows.Input.MouseEventArgs e){base.OnMouseLeave(e);InvalidateVisual();}
-    protected override void OnMouseMove(System.Windows.Input.MouseEventArgs e){base.OnMouseMove(e);var p=e.GetPosition(this);hotspot=new(p.X/Math.Max(1,ActualWidth),p.Y/Math.Max(1,ActualHeight));InvalidateVisual();}
-    protected override HitTestResult? HitTestCore(PointHitTestParameters parameters){var p=parameters.HitPoint;double r=Math.Min(ActualWidth,ActualHeight)/2;return Math.Pow(p.X-ActualWidth/2,2)+Math.Pow(p.Y-ActualHeight/2,2)<=r*r?new PointHitTestResult(this,p):null;}
+    public static readonly DependencyProperty PositionProperty=DependencyProperty.Register(nameof(Position),typeof(double),typeof(PowerButton),new FrameworkPropertyMetadata(0d,FrameworkPropertyMetadataOptions.AffectsRender));
+    public double Position {get=>(double)GetValue(PositionProperty);set=>SetValue(PositionProperty,value);}
+    VpnController.State status;double phase;readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(30)};
+    public VpnController.State Status {get=>status;set{if(status==value)return;status=value;double target=value==VpnController.State.Connected?1:0,current=Position;BeginAnimation(PositionProperty,null);Position=target;if(IsVisible&&SystemParameters.ClientAreaAnimation)BeginAnimation(PositionProperty,new DoubleAnimation(current,target,TimeSpan.FromMilliseconds(200)){EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}});Animate();InvalidateVisual();}}
+    public PowerButton(){Template=new ControlTemplate(typeof(Button)){VisualTree=new FrameworkElementFactory(typeof(Border))};timer.Tick+=(_,_)=>{phase=(phase+7)%360;InvalidateVisual();};Loaded+=(_,_)=>Animate();Unloaded+=(_,_)=>timer.Stop();IsVisibleChanged+=(_,_)=>Animate();}
+    void Animate(){if(IsVisible&&Status==VpnController.State.Connecting&&SystemParameters.ClientAreaAnimation)timer.Start();else timer.Stop();}
+    protected override HitTestResult? HitTestCore(PointHitTestParameters p){double r=ActualHeight/2,x=Math.Clamp(p.HitPoint.X,r,Math.Max(r,ActualWidth-r)),dy=p.HitPoint.Y-r;return Math.Pow(p.HitPoint.X-x,2)+dy*dy<=r*r?new PointHitTestResult(this,p.HitPoint):null;}
     protected override void OnRender(DrawingContext dc){
-        bool busy=Status==VpnController.State.Connecting,up=Status==VpnController.State.Connected;
-        Color accent=(Color)ColorConverter.ConvertFromString(busy?(Dark?"#7DB8FF":"#2563EB"):up?(Dark?"#39E58C":"#087A45"):(Dark?"#FFA0A8":"#B54752"));
-        double r=Math.Min(ActualWidth,ActualHeight)/2-2;var center=new Point(ActualWidth/2,ActualHeight/2);var brush=new SolidColorBrush(accent);var anchor=Window.GetWindow(this)?.Content as FrameworkElement;Size size=anchor?.RenderSize??RenderSize;Point offset=anchor==null?new Point():TranslatePoint(new Point(),anchor);
-        if(frost==null||frostSize!=size||frostOffset!=offset||frostDark!=Dark){frost=GlassArtwork.Sample(this,Dark);frostSize=size;frostOffset=offset;frostDark=Dark;}
-        GlassArtwork.Material(dc,new Rect(center.X-r,center.Y-r,r*2,r*2),r,frost,Dark,false,IsPressed?.9:IsMouseOver?.4:0,hotspot);
-        if(!Dark){var white=new RadialGradientBrush{GradientOrigin=new Point(.3,.2),Center=new Point(.5,.5),RadiusX=.8,RadiusY=.8};white.GradientStops.Add(new GradientStop(Colors.White,0));white.GradientStops.Add(new GradientStop(GlassArtwork.Color("#F5FFFFFF"),.6));white.GradientStops.Add(new GradientStop(GlassArtwork.Color("#DEEDF6FF"),1));dc.DrawEllipse(white,null,center,r-1,r-1);}
-        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(Dark?(byte)42:(byte)8,accent.R,accent.G,accent.B)),new Pen(brush,busy?2.2:.9),center,r-1,r-1);
-        if(busy){dc.PushTransform(new RotateTransform(phase,center.X,center.Y));var arc=new StreamGeometry();using(var c=arc.Open()){c.BeginFigure(new Point(center.X,center.Y-r),false,false);c.ArcTo(new Point(center.X+r,center.Y),new Size(r,r),0,false,SweepDirection.Clockwise,true,false);}dc.DrawGeometry(null,new Pen(Brushes.White,2.7){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round},arc);dc.Pop();}
-        var inner=new StreamGeometry();using(var c=inner.Open()){c.BeginFigure(new Point(center.X-r*.8,center.Y-r*.52),false,false);c.ArcTo(new Point(center.X+r*.8,center.Y-r*.52),new Size(r-3,r-3),0,false,SweepDirection.Clockwise,true,false);}dc.DrawGeometry(null,new Pen(new SolidColorBrush(Color.FromArgb(Dark?(byte)70:(byte)210,255,255,255)),1),inner);
-        var power=new StreamGeometry();using(var c=power.Open()){c.BeginFigure(new Point(center.X-r*.20,center.Y-r*.24),false,false);c.ArcTo(new Point(center.X+r*.20,center.Y-r*.24),new Size(r*.29,r*.29),0,true,SweepDirection.Counterclockwise,true,false);}var pen=new Pen(brush,r*.075){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round};dc.DrawGeometry(null,pen,power);dc.DrawLine(pen,new Point(center.X,center.Y-r*.43),new Point(center.X,center.Y-r*.04));
-        var label=new FormattedText(busy?"PLEASE WAIT":up?"DISCONNECT":"CONNECT",System.Globalization.CultureInfo.CurrentUICulture,FlowDirection.LeftToRight,new Typeface("Segoe UI"),12,brush,VisualTreeHelper.GetDpi(this).PixelsPerDip);dc.DrawText(label,new Point(center.X-label.Width/2,center.Y+r*.5));
+        bool busy=status==VpnController.State.Connecting,up=status==VpnController.State.Connected;double h=Math.Max(1,ActualHeight-4),w=Math.Max(h,ActualWidth-4),r=h/2;
+        var color=(Color)ColorConverter.ConvertFromString(busy?(Dark?"#7DB8FF":"#2563EB"):up?(Dark?"#39E58C":"#087A45"):(Dark?"#FFA0A8":"#B54752"));var accent=new SolidColorBrush(color);
+        var track=new Rect(2,2,w,h);GlassArtwork.Material(dc,track,r,GlassArtwork.Sample(this,Dark),Dark,false,IsPressed?.7:IsMouseOver?.25:0,new Point(.3,.15));
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(Dark?(byte)35:(byte)12,color.R,color.G,color.B)),null,track,r,r);
+        double radius=r-6,cx=2+r+(w-2*r)*Math.Clamp(Position,0,1),cy=2+r;var center=new Point(cx,cy);
+        var white=new RadialGradientBrush{GradientOrigin=new Point(.3,.2),Center=new Point(.5,.5),RadiusX=.9,RadiusY=.9};white.GradientStops.Add(new GradientStop(Colors.White,0));white.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(Dark?"#B8CEDD":"#D4E5F1"),1));
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(30,0,0,0)),null,new Point(cx,cy+3),radius+1,radius+1);dc.DrawEllipse(white,new Pen(new SolidColorBrush(Color.FromArgb(210,255,255,255)),1.2),center,radius,radius);
+        var pen=new Pen(accent,3.5){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round,LineJoin=PenLineJoin.Round};
+        if(up){var check=new StreamGeometry();using(var c=check.Open()){c.BeginFigure(new Point(cx-radius*.36,cy),false,false);c.LineTo(new Point(cx-radius*.08,cy+radius*.25),true,false);c.LineTo(new Point(cx+radius*.4,cy-radius*.3),true,false);}dc.DrawGeometry(null,pen,check);}
+        else {var power=new StreamGeometry();using(var c=power.Open()){c.BeginFigure(new Point(cx-radius*.24,cy-radius*.22),false,false);c.ArcTo(new Point(cx+radius*.24,cy-radius*.22),new Size(radius*.45,radius*.45),0,true,SweepDirection.Counterclockwise,true,false);}dc.DrawGeometry(null,pen,power);dc.DrawLine(pen,new Point(cx,cy-radius*.48),new Point(cx,cy-radius*.04));}
+        if(busy){dc.PushTransform(new RotateTransform(phase,cx,cy));var arc=new StreamGeometry();using(var c=arc.Open()){c.BeginFigure(new Point(cx,cy-radius-1),false,false);c.ArcTo(new Point(cx-radius-1,cy),new Size(radius+1,radius+1),0,true,SweepDirection.Clockwise,true,false);}dc.DrawGeometry(null,new Pen(accent,2.8){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round},arc);dc.Pop();}
     }
 }

@@ -20,6 +20,7 @@ internal sealed class TunnelTraffic {
 internal static class ConnectionUi {
  internal static string Status(VpnController.State state,bool switching=false)=>switching?"Disconnecting…":state==VpnController.State.Connecting?"Connecting…":state==VpnController.State.Connected?"Connected":"Not connected";
  internal static string Bytes(long count){double n=Math.Max(0,count);string[] units={"B","KB","MB","GB","TB"};int i=0;while(n>=1024&&i<units.Length-1){n/=1024;i++;}return i==0?$"{n:0} B":$"{n:0.0} {units[i]}";}
+ internal static string Location(string text,bool privateRoute)=>privateRoute?string.Join("\n",text.Split('\n').Where(line=>!line.TrimStart().StartsWith("VPN IP",StringComparison.OrdinalIgnoreCase))).Trim():text;
  internal static string Error(string? message,bool privateServer){string text=string.IsNullOrWhiteSpace(message)?"Could not connect. Check your network and try again.":message.Trim();text=new string(text.Where(c=>!char.IsControl(c)||c is '\n' or '\t').ToArray());if(privateServer)text=System.Text.RegularExpressions.Regex.Replace(text,@"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])","[private server]");return text.Length>1200?text[..1200]+"…":text;}
 }
 /// <summary>One modal per error episode. Hidden-window failures wait until the app is reopened.</summary>

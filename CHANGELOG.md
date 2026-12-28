@@ -1,5 +1,15 @@
 # Changelog
 
+## Windows 1.14.0
+
+- Match Android portrait with a titleless Home header, capsule connect switch, left-position blue loading ring, right-position green connected thumb and anchored status/network/traffic areas.
+- Add fixed Home, Networks, VIP and Settings navigation with a moving selection pill and direct animated page transitions inside the same window.
+- Embed existing country and VIP actions as pages. Group expanded country rows into one glass container with borderless choices; match VIP action button colors and move settings into grouped cards.
+- Add the matching header speed-test control and update-only notification bell; hide the old Home version/footer. Private VIP locations display the country without an IP placeholder row.
+- Preserve device activation, profiles, close-to-tray, optional startup, bottom-right placement and disabled maximize. Use a 360×740 portrait window that clamps to the work area.
+- Cancel background quality probes safely when leaving Networks. Respect disabled system animations and stop the loading animation when Home is hidden.
+- 256 self-checks and 37 theme/state/page/dialog previews passed, including stable Home/control/navigation bounds at two content heights. Hashes of 36 existing encrypted profile/settings files were unchanged. No new live VPN or bandwidth benchmark is claimed.
+
 ## Android 1.17.0 and Windows 1.13.0
 
 - Add managed Psiphon key activation to VIP, alongside the existing separate raw private-profile option. Manager 1.9.0 creates one-installation keys with creation-date expiry and combined upload/download allowance.
