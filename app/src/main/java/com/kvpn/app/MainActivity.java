@@ -27,6 +27,7 @@ public final class MainActivity extends Activity {
     private VpnController vpn;
     private TextView status, title, subtitle, duration, download, upload, route, profileStatus,exitLocation,networkLabel;
     private PowerView power;
+    private TextView connectionLogText;private ScrollView connectionLogScroll;private long renderedLogRevision=-1;
     private final ConnectionErrorNotice connectionError=new ConnectionErrorNotice();private AlertDialog connectionErrorDialog;private boolean resumed;
     private LinearLayout vipBadge;private ImageView vipBadgeIcon;private TextView vipBadgeText;private org.json.JSONObject vipAccount;private boolean vipLoading,vipPageShowing,vipRefreshQueued;private Runnable vipPageRender;private long vipFileTime=-1;
     private Dialog networkPicker;
@@ -90,9 +91,8 @@ public final class MainActivity extends Activity {
         return button;
     }
     private void buildUi() {
-        ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true);scroll.setBackground(new NetworkBackdrop(this,dark,BG)); scroll.setClipToPadding(false);
-        LinearLayout root=column();root.setPadding(dp(8),dp(6),dp(8),dp(8));scroll.addView(root);
-        LinearLayout homePage=column();homePage.setBackground(new NetworkBackdrop(this,dark,BG));scroll.setBackgroundColor(android.graphics.Color.TRANSPARENT);homePage.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));homePage.addView(navigationBar("Home",null));applyPageInsets(homePage);
+        ResponsiveHomeLayout root=new ResponsiveHomeLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(8),dp(6),dp(8),dp(8));
+        LinearLayout homePage=column();homePage.setBackground(new NetworkBackdrop(this,dark,BG));homePage.addView(root,new LinearLayout.LayoutParams(-1,0,1));homePage.addView(navigationBar("Home",null));applyPageInsets(homePage);
         setContentView(homePage);homePage.requestApplyInsets();
         LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);
         vipBadge=row();vipBadge.setPadding(dp(12),0,dp(12),0);vipBadge.setFocusable(true);
@@ -113,7 +113,7 @@ public final class MainActivity extends Activity {
         status=text("●  Not connected",13,MUTED,true);status.setPadding(dp(16),dp(10),dp(16),dp(10)); status.setBackgroundColor(android.graphics.Color.TRANSPARENT);status.setSingleLine(true);status.setEllipsize(android.text.TextUtils.TruncateAt.END);status.setGravity(Gravity.CENTER);status.setIncludeFontPadding(false);chipRow.addView(status,new LinearLayout.LayoutParams(-1,dp(40)));root.addView(chipRow,new LinearLayout.LayoutParams(-1,dp(40)));
         title=text("",24,TEXT,true);title.setVisibility(View.GONE);root.addView(title);
         subtitle=text("",12,MUTED,false);center(subtitle);subtitle.setPadding(0,dp(6),0,0);subtitle.setVisibility(View.GONE);subtitle.setMaxLines(2);subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);reserveSlot(root,subtitle,36);
-        power=new PowerView(this);power.theme(dark);power.setMinimumHeight(dp(200));root.addView(power,new LinearLayout.LayoutParams(-1,0,1));power.setOnClickListener(v->toggle());
+        power=new PowerView(this);power.theme(dark);power.setMinimumHeight(0);root.addView(power,new LinearLayout.LayoutParams(-1,0,1));power.setOnClickListener(v->toggle());
         exitLocation=text("",12,GREEN,true);center(exitLocation);exitLocation.setPadding(0,0,0,dp(8));exitLocation.setVisibility(View.INVISIBLE);root.addView(exitLocation,new LinearLayout.LayoutParams(-1,dp(56)));
         duration=text("",12,TEXT,false);duration.setVisibility(View.GONE);duration.setMinLines(1);duration.setMaxLines(2);duration.setEllipsize(android.text.TextUtils.TruncateAt.END);center(duration);reserveSlot(root,duration,36);gap(root,12);
         LinearLayout networkDock=column();root.addView(networkDock,new LinearLayout.LayoutParams(-1,dp(190)));
@@ -125,8 +125,7 @@ public final class MainActivity extends Activity {
         LinearLayout stats=row();download=stat(stats,"DOWNLOAD",R.drawable.ic_download); View spacer=new View(this);stats.addView(spacer,new LinearLayout.LayoutParams(dp(12),1));upload=stat(stats,"UPLOAD",R.drawable.ic_upload);networkDock.addView(stats,new LinearLayout.LayoutParams(-1,dp(76)));gap(networkDock,10);
         profileStatus=text("✓  Built-in Free WARP · ready",12,TEXT,false);center(profileStatus);profileStatus.setPadding(0,dp(6),0,dp(6));profileStatus.setOnClickListener(v->{if(vpn.vipMode())vipPage();else profileMenu();});profileStatus.setVisibility(vpn.vipMode()||vpn.psiphonMode()?View.INVISIBLE:View.VISIBLE);profileStatus.setSingleLine(true);profileStatus.setEllipsize(android.text.TextUtils.TruncateAt.END);reserveSlot(networkDock,profileStatus,32);
 
-        if(getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE)
-            buildLandscape(header,chipRow,connection,stats);
+        buildDashboard(header,chipRow,connection,stats);
     }
     private void applyPageInsets(View page){
         page.setPadding(dp(12),dp(4),dp(12),dp(4));page.setOnApplyWindowInsetsListener((v,insets)->{
@@ -162,7 +161,7 @@ public final class MainActivity extends Activity {
     }
     private boolean swipeControlAt(View view,float x,float y){
         if(view.getVisibility()!=View.VISIBLE)return false;android.graphics.Rect rect=new android.graphics.Rect();if(!view.getGlobalVisibleRect(rect)||!rect.contains((int)x,(int)y))return false;
-        if(view instanceof EditText||view instanceof SeekBar||view instanceof HorizontalScrollView)return true;
+        if(view instanceof EditText||view instanceof SeekBar||view instanceof HorizontalScrollView||view instanceof TextView&&((TextView)view).isTextSelectable())return true;
         if(view instanceof PowerView){int[] origin=new int[2];view.getLocationOnScreen(origin);return ((PowerView)view).containsTouch(x-origin[0],y-origin[1]);}
         if(view instanceof ViewGroup){ViewGroup group=(ViewGroup)view;for(int i=group.getChildCount()-1;i>=0;i--)if(swipeControlAt(group.getChildAt(i),x,y))return true;}return false;
     }
@@ -179,6 +178,28 @@ public final class MainActivity extends Activity {
         FrameLayout slot=new FrameLayout(this);slot.addView(content,new FrameLayout.LayoutParams(-1,-1));parent.addView(slot,new LinearLayout.LayoutParams(-1,dp(height)));
     }
     private void detach(View view){if(view.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)view.getParent()).removeView(view);}
+    private LinearLayout connectionLogPanel(){
+        LinearLayout panel=column();panel.setPadding(dp(12),dp(6),dp(12),dp(10));panel.setBackground(vipCardSurface(false));panel.setContentDescription("Connection log panel");
+        LinearLayout heading=row();heading.addView(text("Connection log",12,TEXT,true),new LinearLayout.LayoutParams(0,-2,1));ImageButton clear=iconButton(R.drawable.ic_log_clear,"Clear connection log");clear.setPadding(dp(8),dp(8),dp(8),dp(8));heading.addView(clear,new LinearLayout.LayoutParams(dp(40),dp(36)));panel.addView(heading);
+        connectionLogScroll=new ScrollView(this);connectionLogScroll.setFillViewport(false);connectionLogScroll.setVerticalScrollBarEnabled(true);connectionLogScroll.setContentDescription("Connection events");connectionLogText=text("",11,MUTED,false);connectionLogText.setTypeface(Typeface.MONOSPACE);connectionLogText.setLineSpacing(dp(5),1);connectionLogText.setTextIsSelectable(true);connectionLogText.setPadding(0,dp(3),0,dp(6));connectionLogScroll.addView(connectionLogText,new ScrollView.LayoutParams(-1,-2));panel.addView(connectionLogScroll,new LinearLayout.LayoutParams(-1,0,1));renderedLogRevision=-1;
+        clear.setOnClickListener(v->{vpn.history.clear();refreshConnectionLog();});refreshConnectionLog();return panel;
+    }
+    private void refreshConnectionLog(){
+        vpn.observeLog();long revision=vpn.history.revision();if(connectionLogText==null||revision==renderedLogRevision)return;boolean follow=!connectionLogScroll.canScrollVertically(1);connectionLogText.setText(vpn.history.text());renderedLogRevision=revision;if(follow)connectionLogScroll.post(()->{if(connectionLogScroll!=null)connectionLogScroll.fullScroll(View.FOCUS_DOWN);});
+    }
+    private void buildDashboard(LinearLayout header,LinearLayout chip,LinearLayout connection,LinearLayout stats){
+        boolean wide=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        for(View view:new View[]{header,chip,power,exitLocation,connection,stats,title,subtitle,duration,profileStatus})detach(view);
+        LinearLayout page=column();page.setBackground(new NetworkBackdrop(this,dark,BG));page.addView(header,new LinearLayout.LayoutParams(-1,dp(48)));
+        power.compact(true);
+        if(!wide){
+            HomeDashboardLayout body=new HomeDashboardLayout(this);body.setPadding(dp(8),0,dp(8),dp(6));page.addView(body,new LinearLayout.LayoutParams(-1,0,1));body.addView(chip,new LinearLayout.LayoutParams(-1,dp(28)));body.addView(stats,new LinearLayout.LayoutParams(-1,dp(68)));LinearLayout.LayoutParams networkSize=new LinearLayout.LayoutParams(-1,dp(56));networkSize.topMargin=dp(5);body.addView(connection,networkSize);body.addView(exitLocation,new LinearLayout.LayoutParams(-1,dp(26)));LinearLayout.LayoutParams logSize=new LinearLayout.LayoutParams(-1,0,1);logSize.topMargin=dp(4);body.addView(connectionLogPanel(),logSize);body.addView(power,new LinearLayout.LayoutParams(-1,dp(84)));body.bind(chip,power,connection,stats,exitLocation);
+        }else{
+            LinearLayout columns=row();columns.setGravity(Gravity.TOP);page.addView(columns,new LinearLayout.LayoutParams(-1,0,1));LinearLayout controls=column(),details=column();LinearLayout.LayoutParams controlSize=new LinearLayout.LayoutParams(0,-1,.43f);controlSize.setMarginEnd(dp(10));columns.addView(controls,controlSize);columns.addView(details,new LinearLayout.LayoutParams(0,-1,.57f));
+            status.setPadding(dp(8),dp(2),dp(8),dp(2));status.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(24)));controls.addView(chip,new LinearLayout.LayoutParams(-1,dp(24)));for(int i=0;i<stats.getChildCount();i++)if(stats.getChildAt(i) instanceof LinearLayout)stats.getChildAt(i).setPadding(dp(10),dp(5),dp(10),dp(5));download.setTextSize(17);upload.setTextSize(17);controls.addView(stats,new LinearLayout.LayoutParams(-1,dp(54)));connection.setPadding(dp(12),dp(6),dp(12),dp(6));networkLabel.setTextSize(13);controls.addView(connection,new LinearLayout.LayoutParams(-1,dp(48)));LinearLayout.LayoutParams logSize=new LinearLayout.LayoutParams(-1,0,1);logSize.topMargin=dp(6);details.addView(connectionLogPanel(),logSize);details.addView(power,new LinearLayout.LayoutParams(-1,dp(84)));
+        }
+        page.addView(navigationBar("Home",null));applyPageInsets(page);setContentView(page);page.requestApplyInsets();
+    }
     private void buildLandscape(LinearLayout header,LinearLayout chip,LinearLayout connection,LinearLayout stats){
         // Two columns use the available height directly; rotation does not restart the VPN.
         LinearLayout page=column();page.setBackground(new NetworkBackdrop(this,dark,BG));page.setPadding(dp(12),dp(4),dp(12),dp(4));
@@ -218,7 +239,7 @@ public final class MainActivity extends Activity {
     @Override protected void onPause(){pageTransition.cancel();syncNavigationSelection();resumed=false;if(connectionErrorDialog!=null)connectionErrorDialog.dismiss();if(speedTestDialog!=null){speedTestDialog.close();speedTestDialog=null;}handler.removeCallbacks(refresh);NativeVpnIpc.observe(this,false);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);super.onPause();}
     @Override protected void onDestroy(){pageTransition.cancel();if(connectionErrorDialog!=null)connectionErrorDialog.dismiss();networkSelection.clear();if(speedTestDialog!=null)speedTestDialog.close();retirePicker();io.shutdown();super.onDestroy();}
     private void render() {
-        vpn.checkRemote();showConnectionError();
+        vpn.checkRemote();refreshConnectionLog();showConnectionError();
         networkSelection.complete(vpn.status==VpnController.Status.IDLE);
         if(vpn.status==VpnController.Status.ERROR)networkSelection.clear();
         renderVipBadge();checkVipFile();
@@ -405,7 +426,7 @@ public final class MainActivity extends Activity {
         LinearLayout psiManaged=vipSection(managedParent,"Psiphon","Device locked · Managed expiry & allowance",R.drawable.ic_network_lock);TextView psiDetails=text("",12,MUTED,false);psiManaged.addView(psiDetails);Button psiManagedUse=new Button(this),psiKey=new Button(this);psiManagedUse.setText("Use managed Psiphon");psiKey.setText("Import Psiphon key");vipActionPair(psiManaged,psiManagedUse,"Use Psiphon",psiKey,"Import key");
         Runnable psiRender=()->{org.json.JSONObject a=null;try{a=new com.kvpn.vip.DeviceVip(this,"device-psiphon").load();}catch(Exception ignored){}org.json.JSONObject k=a==null?null:a.optJSONObject("license");psiManagedUse.setEnabled("Active".equals(vipState(a)));psiDetails.setText(k==null?"Import a Psiphon key from VIP Manager.":k.optString("name")+" · "+vipState(a)+"\nExpires  "+android.text.format.DateFormat.getMediumDateFormat(this).format(new java.util.Date(k.optLong("expires")*1000))+"\nUsed  "+vipBytes(k.optLong("up")+k.optLong("down"))+(k.isNull("quota")?" · Unlimited":" / "+vipBytes(k.optLong("quota"))));};psiRender.run();
         psiManagedUse.setOnClickListener(v->chooseNetwork(()->{selectManagedPsiphon();dialog.dismiss();render();}));psiKey.setOnClickListener(v->{dialog.dismiss();importManagedPsiphon("");});Button psiRefresh=new Button(this);psiRefresh.setText("Refresh access");psiRefresh.setBackgroundColor(android.graphics.Color.TRANSPARENT);psiRefresh.setTextColor(MUTED);psiManaged.addView(psiRefresh,new LinearLayout.LayoutParams(-1,dp(34)));psiRefresh.setOnClickListener(v->{psiRefresh.setEnabled(false);io.execute(()->{try{new com.kvpn.vip.DeviceVip(this,"device-psiphon").refresh(null);}catch(Exception ignored){}runOnUiThread(()->{psiRender.run();psiRefresh.setEnabled(true);});});});
-        LinearLayout psiphonCard=vipSection(privateParent,"Psiphon","Private VPS · TCP & DNS · Imported profile",R.drawable.ic_network_lock);Button psiUse=new Button(this),psiImport=new Button(this);psiUse.setText("Use Psiphon");psiImport.setText("Import Psiphon profile");vipActionPair(psiphonCard,psiUse,"Use Psiphon",psiImport,"Import profile");psiUse.setOnClickListener(v->{try{PsiphonProfile.parse(new ProfileStore(this,"psiphon_private").load());chooseNetwork(()->{getSharedPreferences("settings",0).edit().putBoolean("psiphon_managed",false).putBoolean("psiphon_mode",true).putBoolean("psiphon_terms",false).putBoolean("free_vpn",true).putBoolean("dns_only",false).putBoolean("tor_mode",false).putBoolean("vless_mode",false).putBoolean("outline_mode",false).putBoolean("vip_mode",false).putBoolean("lightway_mode",false).apply();dialog.dismiss();render();});}catch(Exception error){notice("Import Psiphon profile","Import your private server profile first.");}});psiImport.setOnClickListener(v->{dialog.dismiss();importPsiphon();});
+        LinearLayout psiphonCard=vipSection(privateParent,"Psiphon profile","Private VPS · TCP & DNS · Imported profile",R.drawable.ic_network_lock);Button psiUse=new Button(this),psiImport=new Button(this);psiUse.setText("Use Psiphon");psiImport.setText("Import Psiphon profile");vipActionPair(psiphonCard,psiUse,"Use Psiphon",psiImport,"Import profile");psiUse.setOnClickListener(v->{try{PsiphonProfile.parse(new ProfileStore(this,"psiphon_private").load());chooseNetwork(()->{getSharedPreferences("settings",0).edit().putBoolean("psiphon_managed",false).putBoolean("psiphon_mode",true).putBoolean("psiphon_terms",false).putBoolean("free_vpn",true).putBoolean("dns_only",false).putBoolean("tor_mode",false).putBoolean("vless_mode",false).putBoolean("outline_mode",false).putBoolean("vip_mode",false).putBoolean("lightway_mode",false).apply();dialog.dismiss();render();});}catch(Exception error){notice("Import Psiphon profile","Import your private server profile first.");}});psiImport.setOnClickListener(v->{dialog.dismiss();importPsiphon();});
         LinearLayout trojanCard=vipSection(privateParent,"Trojan","TLS / TCP · No device lock",R.drawable.ic_network_lock);vipActionPair(trojanCard,trojanUse,"Use Trojan",trojanImport,"Import key");
         LinearLayout udpManaged=vipSection(managedParent,"OpenVPN UDP","Device locked · Managed expiry & allowance",R.drawable.ic_network_lock);
         TextView udpDetails=text("",12,MUTED,false);udpManaged.addView(udpDetails);Button udpManagedUse=new Button(this),udpManagedImport=new Button(this);udpManagedUse.setText("Use managed OpenVPN UDP");udpManagedImport.setText("Import OpenVPN UDP key");vipActionPair(udpManaged,udpManagedUse,"Use OpenVPN UDP",udpManagedImport,"Import key");
@@ -428,8 +449,18 @@ public final class MainActivity extends Activity {
         return clickable?new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(dark?0x227fc5ff:0x222b75c5),surface,shape(0xffffffff,radius,0)):surface;
     }
     private LinearLayout vipSection(LinearLayout parent,String title,String hint,int drawable){
-        LinearLayout card=column();card.setPadding(dp(14),dp(12),dp(14),dp(10));card.setBackground(vipCardSurface(false));LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(-1,-2);size.bottomMargin=dp(10);parent.addView(card,size);
-        LinearLayout header=row();ImageView icon=new ImageView(this);icon.setImageResource(drawable);icon.setImageTintList(android.content.res.ColorStateList.valueOf(TEXT));icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams iconSize=new LinearLayout.LayoutParams(dp(21),dp(21));iconSize.setMarginEnd(dp(9));header.addView(icon,iconSize);header.addView(text(title,15,TEXT,true));card.addView(header);TextView subtitle=text(hint,11,MUTED,false);subtitle.setPadding(0,dp(4),0,dp(9));card.addView(subtitle);return card;
+        LinearLayout card=column();card.setBackground(vipCardSurface(false));card.setClipToOutline(true);LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(-1,-2);size.bottomMargin=dp(8);parent.addView(card,size);
+        int tint=dark?0xFFF5C467:0xFFA36308;
+        if(title.equals("Lightway")){drawable=R.drawable.ic_vip_lightway;tint=dark?0xFFFFC66D:0xFFC46C09;}
+        else if(title.startsWith("Outline")){tint=dark?0xFF7DB8FF:0xFF2563EB;}
+        else if(title.startsWith("Psiphon")){drawable=R.drawable.ic_vip_psiphon;tint=dark?0xFFFFA0A8:0xFFCC4F64;}
+        else if(title.startsWith("Trojan")){drawable=R.drawable.ic_vip_trojan;tint=dark?0xFFC4A7FF:0xFF7952B3;}
+        else if(title.startsWith("OpenVPN")){tint=GREEN;}
+        LinearLayout header=row();header.setPadding(dp(12),0,dp(12),0);header.setBackground(networkCountrySurface(false));header.setFocusable(true);header.setTag("vip_section_"+title);
+        ImageView icon=new ImageView(this);icon.setImageResource(drawable);icon.setImageTintList(android.content.res.ColorStateList.valueOf(tint));icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams iconSize=new LinearLayout.LayoutParams(dp(22),dp(22));iconSize.setMarginEnd(dp(10));header.addView(icon,iconSize);header.addView(text(title,13,TEXT,true),new LinearLayout.LayoutParams(0,-2,1));ImageView arrow=networkChevron(true);header.addView(arrow,new LinearLayout.LayoutParams(dp(28),-1));card.addView(header,new LinearLayout.LayoutParams(-1,dp(48)));
+        LinearLayout content=column();content.setPadding(dp(14),0,dp(14),dp(12));content.setVisibility(View.GONE);TextView subtitle=text(hint,11,MUTED,false);subtitle.setPadding(0,dp(3),0,dp(10));content.addView(subtitle);card.addView(content,new LinearLayout.LayoutParams(-1,-2));header.setContentDescription("Show "+title);if(Build.VERSION.SDK_INT>=30)header.setStateDescription("Collapsed");
+        header.setOnClickListener(v->{android.transition.TransitionManager.endTransitions(parent);boolean show=content.getVisibility()!=View.VISIBLE;boolean animate=android.animation.ValueAnimator.areAnimatorsEnabled();if(animate){android.transition.AutoTransition transition=new android.transition.AutoTransition();transition.setDuration(200);transition.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());android.transition.TransitionManager.beginDelayedTransition(parent,transition);}content.setVisibility(show?View.VISIBLE:View.GONE);arrow.animate().cancel();if(animate)arrow.animate().rotation(show?180f:0f).setDuration(200).start();else arrow.setRotation(show?180f:0f);header.setContentDescription((show?"Hide ":"Show ")+title);if(Build.VERSION.SDK_INT>=30)header.setStateDescription(show?"Expanded":"Collapsed");});
+        return content;
     }
     private android.graphics.drawable.Drawable vipActionBackground(){
         android.graphics.drawable.StateListDrawable states=new android.graphics.drawable.StateListDrawable();

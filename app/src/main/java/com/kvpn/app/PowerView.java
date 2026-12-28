@@ -10,11 +10,12 @@ import android.view.accessibility.AccessibilityNodeInfo;
 public final class PowerView extends View {
  private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
  private final RectF track=new RectF(),arc=new RectF();
- private boolean connected,busy,dark;private float position;
+ private boolean connected,busy,dark,compact;private float position;
  private ValueAnimator movement;
  private android.graphics.drawable.Drawable trackGlass;
  private Shader glass,edge,thumb;private int glassKey=-1;private float glassWidth,glassHeight;private final Matrix thumbMatrix=new Matrix();
  public PowerView(Context context){super(context);setLayerType(View.LAYER_TYPE_SOFTWARE,null);setFocusable(true);setClickable(true);}
+ public void compact(boolean value){compact=value;invalidate();}
  public void theme(boolean value){dark=value;trackGlass=SoftGlassDrawable.create(dark,getResources().getDisplayMetrics().density,999,true);trackGlass.setCallback(this);invalidate();}
  public void state(boolean up,boolean waiting){
   boolean changed=connected!=up||busy!=waiting;connected=up;busy=waiting;
@@ -24,7 +25,7 @@ public final class PowerView extends View {
    sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
   }invalidate();
  }
- private void bounds(){float density=getResources().getDisplayMetrics().density;float width=PowerButtonGeometry.width(getWidth(),density),height=PowerButtonGeometry.height(getHeight(),width,density);track.set((getWidth()-width)/2,(getHeight()-height)/2,(getWidth()+width)/2,(getHeight()+height)/2);}
+ private void bounds(){float density=getResources().getDisplayMetrics().density;float width=PowerButtonGeometry.width(getWidth(),density),height=PowerButtonGeometry.height(getHeight(),width,density);if(compact){width=Math.min(width,176*density);height=Math.max(0,Math.min(68*density,Math.min(width*.4f,getHeight()-16*density)));}track.set((getWidth()-width)/2,(getHeight()-height)/2,(getWidth()+width)/2,(getHeight()+height)/2);}
  boolean containsTouch(float x,float y){return inside(x,y);}
  private boolean inside(float x,float y){bounds();return PowerButtonGeometry.contains(x-getWidth()/2f,y-getHeight()/2f,track.width(),track.height());}
  @Override public boolean onTouchEvent(MotionEvent event){

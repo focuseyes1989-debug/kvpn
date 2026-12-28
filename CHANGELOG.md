@@ -1,5 +1,28 @@
 # Changelog
 
+## Android 1.17.4
+
+- Group traffic counters and the network selector at the top. Fill the middle with the connection-status timeline and place a smaller 176×68 dp Connect switch beneath it; keep bottom navigation fixed.
+- Keep up to 80 distinct status/phase events in memory, retained across page changes and rotation while the app process remains alive. Add Clear and follow new entries only when the log is already at the bottom.
+- Store only fixed, safe status wording and protocol names in the timeline. Never retain raw engine text, profile keys, server addresses or access tokens.
+
+## Android 1.17.3
+
+- Replace the zoomed globe with a newly generated full-screen portrait VPN wallpaper: smooth Earth detail and fine network arcs, with a calm upper region for controls. Preserve aspect ratio with center-crop and theme tint; remove the old zoom and software blur.
+- Package the 852×1846 wallpaper as a high-quality JPEG without resizing. Retain the generated PNG separately.
+- Remove the Home scrolling container. Fit portrait spacing, status slots and cards to available inset-adjusted height while keeping navigation fixed. Compact screens omit the supplementary profile line and the shortest layout omits elapsed time.
+- Verified Home at native Redmi size, 360×640 dp and 320×568 dp; existing profiles and selection actions retained.
+
+## Android 1.17.2
+
+- Match VIP Private Server to Networks with collapsed-by-default protocol cards, distinct colored icons and right-aligned animated chevrons.
+- Keep key details, import, refresh and selection actions inside each expanded card. Distinguish managed Psiphon from the private Psiphon profile.
+
+## Windows 1.14.1
+
+- Use shared text-only actions for connection notices, messages, connection errors and update dialogs, matching Android. Preserve hover/press feedback, keyboard focus and cancellation; closing a connection notice never accepts it.
+- Replace app-owned native message boxes with themed, scrollable message dialogs. Keep page buttons unchanged.
+
 ## Android 1.17.1
 
 - Swipe left or right between Home, Networks, VIP and Settings using the existing direct page transition and selected navigation indicator.

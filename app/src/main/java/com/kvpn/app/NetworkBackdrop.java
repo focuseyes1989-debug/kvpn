@@ -3,25 +3,19 @@ package com.kvpn.app;
 import android.graphics.*;
 import android.graphics.drawable.Drawable;
 
-/** Icon-matched multicolor glass wallpaper, recorded once when the viewport changes. */
+/** Full-screen portrait VPN artwork, aspect-preserving and recorded once per viewport. */
 final class NetworkBackdrop extends Drawable {
     private final boolean dark;private Picture picture;private int alpha=255;private final Paint layer=new Paint();
-    private static Drawable.ConstantState iconPalette;
-    private static java.lang.ref.WeakReference<Bitmap> globe=new java.lang.ref.WeakReference<>(null);
-    NetworkBackdrop(android.content.Context context,boolean dark,int surface){this.dark=dark;if(iconPalette==null){Drawable palette=context.getDrawable(R.drawable.ic_launcher_background);if(palette!=null)iconPalette=palette.getConstantState();}if(globe.get()==null)globe=new java.lang.ref.WeakReference<>(BitmapFactory.decodeResource(context.getResources(),R.drawable.vpn_network_globe));}
-    @Override protected void onBoundsChange(Rect b){picture=new Picture();Canvas c=picture.beginRecording(Math.max(1,b.width()),Math.max(1,b.height()));drawWallpaper(c,Math.max(1,b.width()),Math.max(1,b.height()),dark);picture.endRecording();}
+    private static java.lang.ref.WeakReference<Bitmap> wallpaper=new java.lang.ref.WeakReference<>(null);
+    NetworkBackdrop(android.content.Context context,boolean dark,int surface){this.dark=dark;if(wallpaper.get()==null)wallpaper=new java.lang.ref.WeakReference<>(BitmapFactory.decodeResource(context.getResources(),R.drawable.vpn_phone_background));}
+    @Override protected void onBoundsChange(Rect b){picture=new Picture();Canvas canvas=picture.beginRecording(Math.max(1,b.width()),Math.max(1,b.height()));drawWallpaper(canvas,Math.max(1,b.width()),Math.max(1,b.height()),dark);picture.endRecording();}
     static void drawWallpaper(Canvas canvas,int width,int height,boolean dark){
-        int save=canvas.save();canvas.scale(width/400f,height/840f);Paint p=new Paint(3);
-        // Use the launcher's actual vector palette, without the K foreground or the old blue wave.
-        if(iconPalette!=null){Drawable palette=iconPalette.newDrawable();palette.setBounds(0,0,400,840);palette.draw(canvas);}
-        else{p.setShader(new LinearGradient(0,0,400,840,new int[]{0xff087EBC,0xff3452E8,0xff8B37DD,0xffE43E8B},new float[]{0,.4f,.73f,1},Shader.TileMode.CLAMP));canvas.drawRect(0,0,400,840,p);}
-        p.setShader(null);p.setColor(dark?0xB20B1018:0xA8FFFFFF);canvas.drawRect(0,0,400,840,p);
-        Bitmap network=globe.get();if(network!=null){
-            int content=canvas.saveLayer(0,0,400,840,null);p.setShader(null);p.setColor(Color.WHITE);p.setAlpha(dark?58:48);p.setFilterBitmap(true);canvas.drawBitmap(network,null,new RectF(-155,90,555,800),p);p.setAlpha(255);
-            p.setShader(new RadialGradient(200,445,360,new int[]{0xffffffff,0x9cffffff,0x00ffffff},new float[]{0,.6f,1},Shader.TileMode.CLAMP));p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));canvas.drawRect(0,0,400,840,p);p.setXfermode(null);canvas.restoreToCount(content);
-        }canvas.restoreToCount(save);
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG|Paint.DITHER_FLAG);Bitmap image=wallpaper.get();
+        if(image!=null){float scale=Math.max(width/(float)image.getWidth(),height/(float)image.getHeight()),drawWidth=image.getWidth()*scale,drawHeight=image.getHeight()*scale;canvas.drawBitmap(image,null,new RectF((width-drawWidth)/2,(height-drawHeight)/2,(width+drawWidth)/2,(height+drawHeight)/2),paint);}
+        else canvas.drawColor(0xff172b55);
+        paint.setShader(new LinearGradient(0,0,0,height,dark?new int[]{0x1807101c,0x3807101c}:new int[]{0xc8ffffff,0xa8ffffff},null,Shader.TileMode.CLAMP));canvas.drawRect(0,0,width,height,paint);
     }
-    @Override public void draw(Canvas c){if(picture==null)return;int save=c.save();c.translate(getBounds().left,getBounds().top);if(alpha<255){layer.setAlpha(alpha);int l=c.saveLayer(0,0,getBounds().width(),getBounds().height(),layer);c.drawPicture(picture);c.restoreToCount(l);}else c.drawPicture(picture);c.restoreToCount(save);}
+    @Override public void draw(Canvas canvas){if(picture==null)return;int save=canvas.save();canvas.translate(getBounds().left,getBounds().top);if(alpha<255){layer.setAlpha(alpha);int fade=canvas.saveLayer(0,0,getBounds().width(),getBounds().height(),layer);canvas.drawPicture(picture);canvas.restoreToCount(fade);}else canvas.drawPicture(picture);canvas.restoreToCount(save);}
     @Override public void setAlpha(int value){alpha=value;invalidateSelf();}
     @Override public void setColorFilter(ColorFilter filter){}
     @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}

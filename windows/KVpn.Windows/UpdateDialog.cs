@@ -13,7 +13,7 @@ public sealed class UpdateDialog:Window {
         var status=new TextBlock{Text=$"Installed: {WindowsUpdater.DisplayVersion}\nDownload: {release.Size/1_000_000d:0.0} MB\n\nYour profiles and theme will be kept. The VPN will disconnect and K VPN will restart to finish installation.",Margin=new Thickness(0,12,0,18),Foreground=Foreground,TextWrapping=TextWrapping.Wrap};root.Children.Add(status);
         var progress=new ProgressBar{Minimum=0,Maximum=100,Height=7,Visibility=Visibility.Collapsed};root.Children.Add(progress);
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,18,0,0)};root.Children.Add(buttons);
-        var later=new Button{Content="Later",Padding=new Thickness(14,8,14,8),Margin=new Thickness(0,0,8,0)};var install=new Button{Content="Download & install",Padding=new Thickness(14,8,14,8),IsDefault=true};buttons.Children.Add(later);buttons.Children.Add(install);
+        var later=new Button{Content="Later",Padding=new Thickness(14,8,14,8),Margin=new Thickness(0,0,8,0)};var install=new Button{Content="Download & install",Padding=new Thickness(14,8,14,8),IsDefault=true};DialogTextAction.Apply(later);DialogTextAction.Apply(install);buttons.Children.Add(later);buttons.Children.Add(install);
         later.Click+=(_,_)=>{if(downloading){cancel.Cancel();later.IsEnabled=false;}else Close();};
         Closing+=(_,e)=>{if(installing)e.Cancel=true;else if(downloading){cancel.Cancel();e.Cancel=true;}};
         Closed+=(_,_)=>cancel.Dispose();

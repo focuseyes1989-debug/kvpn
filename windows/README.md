@@ -1,3 +1,9 @@
+# Windows 1.14.1: Text-only dialog actions
+
+Message, connection consent, error and update dialogs now use text actions without
+filled button backgrounds or borders, matching Android. Hover, press and keyboard
+focus feedback remain available. Escape and closing consent cancel the action.
+
 # Windows 1.14.0: Android portrait layout
 
 Home, Networks, VIP and Settings now share one window with a fixed bottom

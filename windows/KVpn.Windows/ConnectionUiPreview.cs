@@ -24,6 +24,13 @@ internal static class ConnectionUiPreview {
    }
   }
   owner.PreviewConnection(VpnController.State.Idle,false);owner.PreviewPage(1);owner.PreviewExpandedNetwork();Save((FrameworkElement)owner.Content,360,710,"light-networks-expanded");
+  foreach(bool dark in new[]{false,true}){
+   owner.PreviewConnection(VpnController.State.Idle,dark);string theme=dark?"dark":"light";
+   var consent=new TextMessageWindow(owner,"Connect to the selected VPN? Existing profiles and settings are kept.","Connection notice",MessageBoxButton.OKCancel,"Agree & connect");Save((FrameworkElement)consent.Content,340,245,theme+"-text-consent");
+   var notice=new TextMessageWindow(owner,"Your settings were kept. You can connect when ready.","Update complete",MessageBoxButton.OK);Save((FrameworkElement)notice.Content,340,210,theme+"-text-ok");
+   var update=new UpdateDialog(owner,new WindowsRelease("windows-v99.0.0",new Version(99,0,0),"preview.zip",new Uri("https://github.com/focuseyes1989-debug/kvpn/releases/download/windows-v99.0.0/preview.zip"),120000000,new string('a',64)));Save((FrameworkElement)update.Content,380,320,theme+"-text-update");
+   foreach(int action in new[]{0,1,2}){var check=new TextMessageWindow(owner,"Preview action check only.","Text actions",MessageBoxButton.OKCancel,"Agree & connect");check.Loaded+=(_,_)=>check.Dispatcher.BeginInvoke(new Action(()=>{if(action==0)check.Accept.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));else if(action==1)check.CancelAction!.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));else check.Close();}));check.ShowDialog();if(check.Result!=(action==0?MessageBoxResult.OK:MessageBoxResult.Cancel))throw new Exception("Dialog confirmation/cancel result changed");}
+  }
   File.WriteAllText(Path.Combine(folder,"results.txt"),captured+" theme/state/dialog previews rendered; compact layout bounds passed.");}finally{owner.Cleanup();}
  }
 }
