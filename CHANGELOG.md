@@ -1,5 +1,12 @@
 # Changelog
 
+## Windows 1.14.4
+
+- Show original and VPN exit providers side by side above Connect. Enable ISP details from Home. IPinfo sees the public address used for each lookup. Turn off in Settings.
+- Add a local network log with route attempts, connection timing, color-coded results and a clear button. Keep up to 80 entries in memory.
+- Match the Android switch with a smaller power symbol, a blue spinner during setup and a green checkmark when connected.
+- Rotate WARP setup profiles across multiple UDP 500 hosts and allow longer retries on slow networks.
+
 ## Android 1.17.10
 
 - Show the original ISP and VPN exit provider side by side above Connect, including ASN, approximate location, IP and HTTPS timing. Private VIP exit addresses stay hidden.

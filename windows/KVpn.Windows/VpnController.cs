@@ -25,9 +25,13 @@ public sealed class VpnController:IDisposable {
         if(rejection==null)return;await gate.WaitAsync();try{if(run==generation&&Status==State.Connected&&(Mode is "vip" or "lightway"||Mode=="psiphon"&&Preferences.PsiphonManaged)){StopEngines();Status=State.Error;Message=rejection;Location="";Notify();}}finally{gate.Release();}
     }
     private void StopEngines(){traffic.Sample();psiphon?.Dispose();psiphon=null;psiphonBridge?.Dispose();psiphonBridge=null;managedUdp?.Dispose();managedUdp=null;lightway?.Dispose();lightway=null;lightwayBridge?.Dispose();lightwayBridge=null;vipBridge?.Dispose();vipBridge=null;tor?.Dispose();tor=null;engine.Stop();TorUsesWarp=false;}
+    internal Func<Task>? BeforeTunnel;
+    internal int? IspPort=>Mode=="lightway"?null:engine.Alive?engine.Port:0;
     private readonly Engine engine=new();private readonly ProfileVault vault=new();
     public Preferences Preferences {get;}=Preferences.Load();
-    public VpnController(){if(Mode=="dns")Message="Encrypt DNS queries; keep your normal internet route.";else if(Mode=="tor")Message="Connect for free through the Tor network.";}
+    internal readonly NetworkHistory History=new();
+    void LogState()=>History.Observe(Status,PrivateTrojan?"trojan":PrivateOutline?"outline":Mode,Message,Endpoint);
+    public VpnController(){LogState();if(Mode=="dns")Message="Encrypt DNS queries; keep your normal internet route.";else if(Mode=="tor")Message="Connect for free through the Tor network.";}
     private CancellationTokenSource? cancellation;
     private readonly SemaphoreSlim gate=new(1,1);
     private int generation;
@@ -39,7 +43,7 @@ public sealed class VpnController:IDisposable {
     public string SelectedMode=>!Preferences.FreeVpn?"warp":Preferences.ProxyMode is "dns" or "tor" or "shadowsocks" or "vless" or "vless-public" or "vip" or "lightway" or "auto" or "openvpn-private" or "openvpn-managed" or "psiphon"?Preferences.ProxyMode:"openvpn";
     public bool SwitchingNetwork {get;private set;}
     public bool Busy=>SwitchingNetwork||Status==State.Connecting;
-    private void Notify(){try{Directory.CreateDirectory(ProfileVault.DirectoryPath);File.WriteAllText(Path.Combine(ProfileVault.DirectoryPath,"connection-status.json"),JsonSerializer.Serialize(new{at=DateTimeOffset.UtcNow,state=Status.ToString(),mode=Mode=="openvpn"?"free-vpn":Mode,country=Mode=="vless-public"?Preferences.ProxyCountry:Mode=="openvpn"?(Preferences.FreeAuto?"AUTO":Preferences.FreeCountry):null,reason=engine.FailureCode,engineAlive=engine.Alive}));}catch(IOException){}catch(UnauthorizedAccessException){}Changed?.Invoke();}
+    private void Notify(){LogState();try{Directory.CreateDirectory(ProfileVault.DirectoryPath);File.WriteAllText(Path.Combine(ProfileVault.DirectoryPath,"connection-status.json"),JsonSerializer.Serialize(new{at=DateTimeOffset.UtcNow,state=Status.ToString(),mode=Mode=="openvpn"?"free-vpn":Mode,country=Mode=="vless-public"?Preferences.ProxyCountry:Mode=="openvpn"?(Preferences.FreeAuto?"AUTO":Preferences.FreeCountry):null,reason=engine.FailureCode,engineAlive=engine.Alive}));}catch(IOException){}catch(UnauthorizedAccessException){}Changed?.Invoke();}
     private void Stage(string message){Message=message;Notify();}
     private async Task<Profile?> TryProfile(Profile profile,bool tun,CancellationToken token){
         var elapsed=System.Diagnostics.Stopwatch.StartNew();int attempt=0;
@@ -66,9 +70,13 @@ public sealed class VpnController:IDisposable {
     public async Task Connect(){
         if(Busy||Status==State.Connected)return;
         AutoUsingReality=false;
-        traffic.Begin();int run=Interlocked.Increment(ref generation);cancellation=new();var token=cancellation.Token;Status=State.Connecting;Location="";Notify();
+        traffic.Begin();int run=Interlocked.Increment(ref generation);cancellation=new();var token=cancellation.Token;Status=State.Connecting;Message="Connecting";Location="";Notify();
         await gate.WaitAsync();
         try{
+            if(Preferences.IspEnabled&&BeforeTunnel!=null){
+                Message="Checking original ISP…";Notify();
+                await BeforeTunnel().WaitAsync(token);
+            }
             if(AutoMode){await ConnectAuto(run,token);return;}
             if(Mode is "openvpn-private" or "openvpn-managed"){await ConnectPrivateOpenVpn(run,token);return;}
             if(Mode=="lightway"){
@@ -111,7 +119,8 @@ public sealed class VpnController:IDisposable {
         Profile? pending=null;if(vault.PendingFresh()){try{pending=vault.Load("pending");}catch(Exception error)when(error is IOException or System.Security.Cryptography.CryptographicException or JsonException){throw new IOException("Could not read the pending profile. The saved file was kept; retry or import a profile.");}}
         int attempt=0;var ops=new WarpFirstSetupPolicy.Operations{
             Bootstrap=i=>Profile.Parse(ProfileVault.Bootstrap(i)),
-            Probe=async(profile,personal,ct)=>{Endpoint=profile.Endpoint;Stage(personal?"First setup · 3/3 · checking personal route "+(++attempt):"First setup · 1/3 · trying setup profile / route "+(++attempt));await engine.Start(profile,personal,ct);return await engine.Verify(ct)&&(!personal||await engine.Verify(ct,false));},
+            Progress=Stage,
+            Probe=async(profile,personal,ct)=>{Endpoint=profile.Endpoint;if(personal)Stage("First setup · 3/3 · checking personal route "+(++attempt));await engine.Start(profile,personal,ct);return await engine.Verify(ct)&&(!personal||await engine.Verify(ct,false));},
             Register=async(route,ct)=>{Stage("First setup · 2/3 · creating this PC's profile…");return await engine.Register(route,ct);},
             Registered=(profile,ct)=>{ct.ThrowIfCancellationRequested();vault.Save("pending",profile);return Task.CompletedTask;},
             Commit=(profile,ct)=>{ct.ThrowIfCancellationRequested();vault.Save("personal",profile);vault.ClearPending();return Task.CompletedTask;},

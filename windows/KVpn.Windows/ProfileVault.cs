@@ -17,6 +17,7 @@ public sealed class ProfileVault {
     public static string Bootstrap(int slot){var assembly=typeof(ProfileVault).Assembly;var name=assembly.GetManifestResourceNames().Single(n=>n.EndsWith("warp-bootstrap-"+slot+".conf"));using var stream=assembly.GetManifestResourceStream(name)!;using var reader=new StreamReader(stream);return reader.ReadToEnd();}
 }
 public sealed class Preferences {
+    public bool IspEnabled {get;set;}
     public bool PrivateOpenVpnTerms {get;set;}
     public bool AutoTerms {get;set;}
     public bool TorTerms {get;set;}

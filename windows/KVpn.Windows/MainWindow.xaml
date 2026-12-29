@@ -39,10 +39,52 @@
   <local:GlassBackdrop x:Name="GlobeBackdrop"/>
  <Grid Margin="12,10,12,10"><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="68"/></Grid.RowDefinitions>
  <Grid x:Name="HomeContent"><Grid.RowDefinitions><RowDefinition Height="44"/><RowDefinition Height="66"/><RowDefinition Height="*"/><RowDefinition Height="56"/><RowDefinition Height="70"/><RowDefinition Height="86"/><RowDefinition Height="0"/></Grid.RowDefinitions>
-  <DockPanel LastChildFill="False"><Button x:Name="VipAccessButton" Style="{StaticResource HeaderIconButton}" Width="Auto" MinWidth="84" MaxWidth="220" Height="36" Background="Transparent" DockPanel.Dock="Left" Click="VipClick" ToolTip="VIP Private Server" AutomationProperties.Name="VIP Private Server"><StackPanel Orientation="Horizontal" Margin="12,0"><local:HeaderIcon x:Name="VipHeaderIcon" Kind="vip" Width="20" Height="20" Foreground="{DynamicResource Muted}"/><TextBlock x:Name="ModeBadge" Text="FREE" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/></StackPanel></Button><Button x:Name="SettingsButton" Style="{StaticResource HeaderIconButton}" ToolTip="Settings" AutomationProperties.Name="Settings" Click="SettingsClick" DockPanel.Dock="Right"><local:HeaderIcon x:Name="SettingsIcon" Kind="settings" Width="23" Height="23" Foreground="{DynamicResource Ink}"/></Button><Button x:Name="SpeedButton" Style="{StaticResource HeaderIconButton}" ToolTip="Speed test" AutomationProperties.Name="Speed test" Click="SpeedClick" DockPanel.Dock="Right"><local:HeaderIcon Kind="speed" Width="23" Height="23" Foreground="{DynamicResource Ink}"/></Button><Button x:Name="UpdateNoticeButton" Visibility="Collapsed" Style="{StaticResource HeaderIconButton}" ToolTip="Update available" AutomationProperties.Name="Update available" Click="UpdatesClick" DockPanel.Dock="Right"><local:HeaderIcon Kind="bell" Width="22" Height="22" Foreground="{DynamicResource Action}"/></Button><Button x:Name="ThemeButton" Style="{StaticResource HeaderIconButton}" Margin="0,0,4,0" ToolTip="Switch to dark theme" AutomationProperties.Name="Switch to dark theme" Click="ThemeClick" DockPanel.Dock="Right"><local:HeaderIcon x:Name="ThemeIcon" Kind="moon" Width="23" Height="23" Foreground="{DynamicResource Ink}"/></Button></DockPanel>
+  <DockPanel LastChildFill="True"><Button x:Name="VipAccessButton" Style="{StaticResource HeaderIconButton}" Width="Auto" MinWidth="84" MaxWidth="220" Height="36" Background="Transparent" DockPanel.Dock="Left" Click="VipClick" ToolTip="VIP Private Server" AutomationProperties.Name="VIP Private Server"><StackPanel Orientation="Horizontal" Margin="12,0"><local:HeaderIcon x:Name="VipHeaderIcon" Kind="vip" Width="20" Height="20" Foreground="{DynamicResource Muted}"/><TextBlock x:Name="ModeBadge" Text="FREE" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/></StackPanel></Button><Button x:Name="SettingsButton" Style="{StaticResource HeaderIconButton}" ToolTip="Settings" AutomationProperties.Name="Settings" Click="SettingsClick" DockPanel.Dock="Right"><local:HeaderIcon x:Name="SettingsIcon" Kind="settings" Width="23" Height="23" Foreground="{DynamicResource Ink}"/></Button><Button x:Name="SpeedButton" Style="{StaticResource HeaderIconButton}" ToolTip="Speed test" AutomationProperties.Name="Speed test" Click="SpeedClick" DockPanel.Dock="Right"><local:HeaderIcon Kind="speed" Width="23" Height="23" Foreground="{DynamicResource Ink}"/></Button><Button x:Name="UpdateNoticeButton" Visibility="Collapsed" Style="{StaticResource HeaderIconButton}" ToolTip="Update available" AutomationProperties.Name="Update available" Click="UpdatesClick" DockPanel.Dock="Right"><local:HeaderIcon Kind="bell" Width="22" Height="22" Foreground="{DynamicResource Action}"/></Button><Button x:Name="ThemeButton" Style="{StaticResource HeaderIconButton}" Margin="0,0,4,0" ToolTip="Switch to dark theme" AutomationProperties.Name="Switch to dark theme" Click="ThemeClick" DockPanel.Dock="Right"><local:HeaderIcon x:Name="ThemeIcon" Kind="moon" Width="23" Height="23" Foreground="{DynamicResource Ink}"/></Button>
+    <Button x:Name="IspHeader" Style="{StaticResource HeaderIconButton}" Width="Auto" Click="IspClick" AutomationProperties.Name="ISP information">
+      <DockPanel Margin="2,0"><local:HeaderIcon x:Name="IspIcon" Kind="network" Width="16" Height="16" Foreground="{DynamicResource Ink}" Margin="0,0,4,0"/><TextBlock x:Name="IspHeaderLabel" Text="ISP" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/></DockPanel>
+    </Button></DockPanel>
   <StackPanel Grid.Row="1" Margin="0,8,0,0"><TextBlock x:Name="StatusLabel" Text="●  Not connected" FontSize="17" FontWeight="Medium" Foreground="#B54752" HorizontalAlignment="Center"/><TextBlock x:Name="Heading" Visibility="Collapsed"/><TextBlock x:Name="MessageLabel" Visibility="Collapsed" TextAlignment="Center" TextWrapping="Wrap" FontSize="12" Margin="4,8,4,0" MaxHeight="30" Foreground="{DynamicResource Muted}"/></StackPanel>
-  <local:PowerButton x:Name="Power" Grid.Row="2" Width="224" Height="98" HorizontalAlignment="Center" VerticalAlignment="Center" Click="PowerClick" AutomationProperties.Name="Connect VPN"/>
-  <StackPanel x:Name="ConnectionLocation" Grid.Row="3"><StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><Image x:Name="ExitFlag" Width="22" Height="16" Margin="0,2,6,0" VerticalAlignment="Top" Visibility="Collapsed"/><TextBlock x:Name="LocationLabel" MinHeight="30" TextAlignment="Center" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/></StackPanel><TextBlock x:Name="DurationLabel" Text="" Visibility="Collapsed" HorizontalAlignment="Center" FontSize="12" Margin="0,3,0,6" Foreground="{DynamicResource Muted}"/></StackPanel>
+  <Grid Grid.Row="2">
+   <Grid.RowDefinitions><RowDefinition Height="*" MinHeight="62"/><RowDefinition x:Name="SwitchArea" Height="2.3*" MaxHeight="92"/></Grid.RowDefinitions>
+   <local:GlassSurface x:Name="LogPanel" CornerRadius="18" Padding="11,3,9,6" Margin="0,0,0,8">
+    <DockPanel>
+     <DockPanel DockPanel.Dock="Top" Height="26">
+      <Button DockPanel.Dock="Right" Style="{StaticResource HeaderIconButton}" Width="28" Height="26" ToolTip="Clear network log" AutomationProperties.Name="Clear network log" Click="ClearLogClick">
+       <Path Data="M2,4 H16 M6,4 V2 H12 V4 M4,4 L5,16 H13 L14,4 M7,7 V13 M11,7 V13" Stroke="{DynamicResource Muted}" StrokeThickness="1.4" StrokeLineJoin="Round" Width="18" Height="18"/>
+      </Button>
+      <TextBlock Text="Network log" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+     </DockPanel>
+     <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False">
+      <TextBlock x:Name="NetworkLog" FontSize="11" LineHeight="17" TextWrapping="Wrap" Margin="0,0,3,0"/>
+     </ScrollViewer>
+    </DockPanel>
+   </local:GlassSurface>
+   <Viewbox Grid.Row="1" Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Center">
+   <StackPanel Width="318">
+    <local:GlassSurface x:Name="IspPanel" CornerRadius="20" Padding="0,9" Margin="0,0,0,12" Visibility="Collapsed">
+      <Grid TextElement.FontSize="11"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="1"/><ColumnDefinition/></Grid.ColumnDefinitions>
+       <StackPanel Grid.Column="0" Margin="10,0,8,0">
+        <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource Action}" Text="Original ISP"/>
+        <TextBlock x:Name="OriginalProvider" FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Height="34" Margin="0,2,0,1"/>
+        <TextBlock x:Name="OriginalMeta" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="OriginalPlace" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="OriginalIp" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+       </StackPanel>
+       <Border Grid.Column="1" Background="{DynamicResource Muted}" Opacity="0.22" Margin="0,3"/>
+       <StackPanel Grid.Column="2" Margin="10,0,8,0">
+        <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource BadgeInk}" Text="VPN exit ISP"/>
+        <TextBlock x:Name="ExitProvider" FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Height="34" Margin="0,2,0,1"/>
+        <TextBlock x:Name="ExitMeta" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="ExitPlace" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="ExitAddress" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+       </StackPanel>
+      </Grid>
+    </local:GlassSurface>
+  <local:PowerButton x:Name="Power" Width="184" Height="78" HorizontalAlignment="Center" VerticalAlignment="Center" Click="PowerClick" AutomationProperties.Name="Connect VPN"/>
+   </StackPanel>
+  </Viewbox>
+  </Grid>
+  <StackPanel x:Name="ConnectionLocation" Grid.Row="3"><StackPanel x:Name="LocationRow" Orientation="Horizontal" HorizontalAlignment="Center"><Image x:Name="ExitFlag" Width="22" Height="16" Margin="0,2,6,0" VerticalAlignment="Top" Visibility="Collapsed"/><TextBlock x:Name="LocationLabel" MinHeight="30" TextAlignment="Center" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/></StackPanel><TextBlock x:Name="DurationLabel" Text="" Visibility="Collapsed" HorizontalAlignment="Center" FontSize="12" Margin="0,3,0,6" Foreground="{DynamicResource Muted}"/></StackPanel>
   <Button x:Name="NetworkButton" Click="NetworkClick" Style="{StaticResource NetworkCardButton}" ToolTip="Choose VPN mode and country" ToolTipService.InitialShowDelay="1200" AutomationProperties.Name="Choose VPN mode and country" Grid.Row="4">
    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
     <local:HeaderIcon x:Name="RouteIcon" Kind="route" Width="30" Height="30" Foreground="{DynamicResource Action}" Margin="0,0,12,0"/><Image x:Name="SelectedFlag" Width="24" Height="18" Margin="0,0,10,0" Visibility="Collapsed"/>

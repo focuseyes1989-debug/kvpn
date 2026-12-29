@@ -238,3 +238,7 @@ First install tries the four bundled public setup identities across WARP endpoin
 An unverified personal identity is retained only in the encrypted pending slot for retry; public setup identities are never promoted. Existing personal/imported profiles keep their previous connection/recovery path. Standalone first setup has a 120-second search budget; Auto retains its existing 45-second WARP deadline. Cancellation and Windows network-access denial stop the attempt.
 
 The explicit `--first-setup-proxy-test` diagnostic uses workspace DPAPI files and a local proxy, leaves system routes and production profile/settings files alone, and requires prior WARP consent. It does not validate full-system TUN behavior.
+
+## ISP information (Windows 1.14.3)
+
+Click ISP on Home to enable optional IPinfo lookups. The original provider is checked before connecting and may reflect an upstream router VPN. A separate VPN exit sample appears above Connect. Private VIP addresses stay hidden. Locations are approximate, and ms measures HTTPS request time. Refresh from the header. Settings → Appearance → Turn off ISP details clears the in-memory results. Only the enable preference persists.

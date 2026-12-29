@@ -6,6 +6,23 @@ public static class SelfTests {
     private static void Check(bool condition,string message){if(!condition)throw new Exception(message);}
     public static void Run(){
         Engine.CheckBinary();int count=0;
+        long time=0;
+        var history=new NetworkHistory(()=>time);
+        history.Observe(VpnController.State.Connecting,"warp","Connecting · route 1","192.0.2.1:500");
+        time=2500;
+        history.Observe(VpnController.State.Connected,"warp","","192.0.2.1:500");
+        history.Observe(VpnController.State.Connected,"warp","Updated location","192.0.2.1:500");
+        var log=history.Read(-1).Rows!;
+        Check(log.Length==2&&log.Last().Message.Contains("UDP 500 · 2.5 s")&&log.Last().Level==NetworkHistory.Kind.Connected,"connection timing and deduplication");count++;
+        history.Observe(VpnController.State.Error,"vip","Failed private 192.0.2.1 key SECRET","SECRET");
+        log=history.Read(-1).Rows!;
+        Check(log.All(row=>!row.Message.Contains("SECRET")&&!row.Message.Contains("192.0.2.1"))&&log.Last().Level==NetworkHistory.Kind.Failed,"log redaction");count++;
+        for(int i=1;i<=90;i++)history.Observe(VpnController.State.Connecting,"warp","Connecting · route "+i,"");
+        Check(history.Read(-1).Rows!.Length==80,"log bounded");count++;
+        history.Clear();Check(history.Read(-1).Rows!.Length==0,"log clear");count++;
+        var isp=IspSample.Parse("""{"ip":"2001:db8::1","org":"AS1234 Example Telecom","country":"MM","city":"Myawaddy"}""",52);
+        Check(isp.Provider=="Example Telecom"&&isp.Asn=="AS1234"&&isp.Place=="MM · Myawaddy","ISP fields");count++;
+        Check(isp.IpLabel(true)=="IP hidden"&&isp.IpLabel(false).Contains(isp.Address),"ISP VIP redaction");count++;
         for(int i=0;i<4;i++){
             string source=ProfileVault.Bootstrap(i);var profile=Profile.Parse(source);Check(profile.Reserved.Length==3,"Reserved bytes");count++;
             foreach(bool tun in new[]{false,true}){
