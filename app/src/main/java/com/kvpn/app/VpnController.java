@@ -34,6 +34,7 @@ public final class VpnController {
     private final AtomicInteger generation = new AtomicInteger();
     private FreeVpnService freeService;
     public boolean freeMode(){return autoUsingReality||context.getSharedPreferences("settings",0).getBoolean("free_vpn",false);}
+    GateTransport gateTransport(){return GateTransport.read(context.getSharedPreferences("settings",0).getString(GateTransport.KEY,"AUTO"));}
     public String freeCountry(){return context.getSharedPreferences("settings",0).getString("free_country","JP");}
     public boolean publicVlessMode(){return autoUsingReality||vlessMode()&&context.getSharedPreferences("settings",0).getBoolean("vless_public_mode",false);}
     public boolean vipMode(){return !autoUsingReality&&vlessMode()&&!publicVlessMode()&&context.getSharedPreferences("settings",0).getBoolean("vip_mode",false);}
@@ -187,22 +188,51 @@ public final class VpnController {
         freeService=(FreeVpnService)protector;if(psiphonMode()){connectPsiphon(token);return;}if(dnsMode()){connectDns(token);return;}if(torMode()){connectTor(token);return;}if(vlessMode()){connectVless(token);return;}if(privateOpenVpnMode()){connectPrivateOpenVpn(token);return;}if(outlineMode()){connectOutline(token);return;}message="Refreshing community servers…";
         List<GateDirectory.Server> directory=GateRepository.forConnection(context).servers;
         message=freeAuto()?"Auto · checking available countries…":"Checking country servers…";
-        GateQuality.Result quality=GateQuality.scan(directory,freeAuto()?null:freeCountry(),(GateQuality.Protector)protector::protect,()->token!=generation.get());
+        GateTransport protocol=gateTransport();
+        String region=freeAuto()?null:freeCountry();
+        List<GateDirectory.Server> tcp=protocol==GateTransport.UDP?Collections.emptyList():GateTransport.TCP.filter(directory);
+        GateQuality.Result quality=tcp.isEmpty()?new GateQuality.Result(Collections.emptyMap(),Collections.emptySet()):
+                GateQuality.scan(tcp,region,(GateQuality.Protector)protector::protect,()->token!=generation.get());
         if(token!=generation.get())return;
-        List<GateDirectory.Server> servers=quality.ordered(directory,freeAuto()?null:freeCountry(),5);
-        if(servers.isEmpty())throw new IOException("No compatible servers in this country. Choose another country or WARP.");
         String transport=null;var prefs=context.getSharedPreferences("settings",0);
         if(prefs.getBoolean("warp_terms_accepted",false)&&store.hasPersonalDefault()){try{transport=store.personalTransportProfile();}catch(Exception ignored){}}
+        List<String> warpRoutes=transport==null?Collections.emptyList():
+                WarpRoutePolicy.candidates(ConfigTools.endpoint(transport),prefs.getBoolean("auto_endpoint",true));
         boolean preferWarp=transport!=null&&prefs.getBoolean("free_prefer_warp",false);
+        String lastUdp=prefs.getString("gate_last_UDP","");
+        String lastTcp=prefs.getString("gate_last_TCP","");
+        String lastRelay=prefs.getString("gate_verified_route","");
+        if(warpRoutes.contains(lastRelay)){
+            warpRoutes.remove(lastRelay);
+            warpRoutes.add(0,lastRelay);
+        }
+        boolean triedTcp=false;
         for(int phase=0;phase<(transport==null?1:2);phase++){
             boolean chained=transport!=null&&(preferWarp?phase==0:phase==1);
-            int count=Math.min(chained||transport==null?5:2,servers.size());
+            GateTransport phaseProtocol=protocol==GateTransport.AUTO&&triedTcp?GateTransport.TCP:protocol;
+            int budget=protocol==GateTransport.UDP?10:5;
+            List<GateDirectory.Server> servers=phaseProtocol.attempts(directory,quality,region,budget,lastUdp,lastTcp);
+            int count=servers.size();
+            if(count==0)throw new IOException("No compatible OpenVPN "+protocol.label()+" servers. Refresh countries or choose another protocol.");
             for(int i=0;i<count;i++){
-                if(token!=generation.get())return;GateDirectory.Server server=servers.get(i);usingWarpTransport=chained;endpoint=server.name()+" · "+server.ip;message=(chained?"Via WARP transport":"Connecting")+" · "+server.name()+" · server "+(i+1)+" / "+count;
-                try{freeService.startEngine(server,chained?transport:null);long until=SystemClock.elapsedRealtime()+(chained||transport==null?35000:20000);
+                if(token!=generation.get())return;GateDirectory.Server server=servers.get(i);usingWarpTransport=chained;endpoint=server.name()+" · OpenVPN "+server.transport();message=(chained?"Via WARP transport":"Connecting")+" · OpenVPN "+server.transport()+" · "+server.name()+" · server "+(i+1)+" / "+count;
+                try{
+                    String route=chained?transport:null;
+                    if(server.transport()==GateTransport.TCP)triedTcp=true;
+                    // Give both protocols a chance on the preferred relay, then vary the path.
+                    if(chained&&!warpRoutes.isEmpty()){
+                        int slot=i<2||i%2==1?0:i/2;
+                        route=ConfigTools.withEndpoint(transport,warpRoutes.get(slot%warpRoutes.size()));
+                    }
+                    freeService.startEngine(server,route);
+                    int timeout=server.transport()==GateTransport.UDP?(protocol==GateTransport.AUTO?8500:12000):15000;
+                    long until=SystemClock.elapsedRealtime()+timeout;
                     while(token==generation.get()&&SystemClock.elapsedRealtime()<until){
                         String trace=freeTrace();String ip="",country="";for(String line:trace.split("\n")){if(line.startsWith("ip="))ip=line.substring(3).trim();if(line.startsWith("loc="))country=line.substring(4).trim();}
-                        if(GateDirectory.publicIp(ip)){if(token!=generation.get()){down();return;}verification="VPN verified";exitIp=ip;exitLocation=ExitCountry.label(country);connectedAt=SystemClock.elapsedRealtime();message=chained?"Community VPN is active via WARP transport":"Your community VPN is active";prefs.edit().putBoolean("free_prefer_warp",chained).apply();status=Status.CONNECTED;lookupExitLocation(token);return;}
+                        if(GateDirectory.publicIp(ip)){if(token!=generation.get()){down();return;}verification="VPN verified";exitIp=ip;exitLocation=ExitCountry.label(country);connectedAt=SystemClock.elapsedRealtime();message="OpenVPN "+server.transport()+(chained?" active via WARP transport":" active");var verified=prefs.edit().putBoolean("free_prefer_warp",chained)
+                                .putString("gate_last_"+server.transport(),server.ip);
+                            if(chained)verified.putString("gate_verified_route",ConfigTools.endpoint(route));
+                            verified.apply();status=Status.CONNECTED;lookupExitLocation(token);return;}
                         Thread.sleep(1500);
                     }
                 }catch(Exception error){android.util.Log.w("KVPN","Community server attempt failed: "+error.getClass().getSimpleName());}

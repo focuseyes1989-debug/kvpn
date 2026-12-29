@@ -340,7 +340,7 @@ public final class MainActivity extends Activity {
         duration.setVisibility(up||busy?View.VISIBLE:View.INVISIBLE);
         if(vpn.vipMode())subtitle.setText(hideVipAddress(subtitle.getText().toString()));
         networkLabel.setText(vpn.psiphonMode()?"VIP · Psiphon  ›":vpn.privateOpenVpnMode()?"VIP · OpenVPN UDP  ›":vpn.autoMode()?"Auto · WARP → REALITY  ›":vpn.lightwayMode()?"VIP · Lightway  ›":vpn.vipMode()?"VIP · Private server  ›":vpn.dnsMode()?"1.1.1.1 · DNS only  ›":vpn.torMode()?"Tor · Automatic circuit  ›":vpn.vlessMode()?(vpn.publicVlessMode()?(vpn.vlessCountry().equals("AUTO")?"Auto":ExitCountry.label(vpn.vlessCountry()))+" · REALITY  ›":"VLESS + REALITY  ›"):vpn.outlineMode()?(vpn.privateTrojanMode()?"VIP · Trojan  ›":vpn.privateOutlineMode()?"VIP · Outline  ›":"Shadowsocks · VPNBook  ›"):vpn.freeMode()?(vpn.freeAuto()?"Auto · Best available":ExitCountry.label(vpn.freeCountry()))+"  ›":"WARP network  ›");
-        route.setText(up||vpn.busy() ? vpn.endpoint : vpn.psiphonMode()?"Private VPS · TCP & DNS":vpn.privateOpenVpnMode()?(vpn.managedUdpMode()?"Managed UDP · Device locked":"Private certificate · UDP"):vpn.autoMode()?"WARP first · public REALITY fallback":vpn.lightwayMode()?"Lightway · Managed TCP · Device locked":vpn.vipMode()?"Private server · Device locked":vpn.dnsMode()?"Cloudflare · DNS over HTTPS":vpn.torMode()?"Free Tor network · TCP only":vpn.vlessMode()?(vpn.publicVlessMode()?"Public servers · REALITY":"Imported server · REALITY"):vpn.outlineMode()?(vpn.privateTrojanMode()?"Private server · Trojan TLS":vpn.privateOutlineMode()?"Private server · Shadowsocks":"VPNBook · Shadowsocks"):vpn.freeMode()?"Community servers · OpenVPN":"Automatic route · WireGuard");
+        route.setText(up||vpn.busy() ? vpn.endpoint : vpn.psiphonMode()?"Private VPS · TCP & DNS":vpn.privateOpenVpnMode()?(vpn.managedUdpMode()?"Managed UDP · Device locked":"Private certificate · UDP"):vpn.autoMode()?"WARP first · public REALITY fallback":vpn.lightwayMode()?"Lightway · Managed TCP · Device locked":vpn.vipMode()?"Private server · Device locked":vpn.dnsMode()?"Cloudflare · DNS over HTTPS":vpn.torMode()?"Free Tor network · TCP only":vpn.vlessMode()?(vpn.publicVlessMode()?"Public servers · REALITY":"Imported server · REALITY"):vpn.outlineMode()?(vpn.privateTrojanMode()?"Private server · Trojan TLS":vpn.privateOutlineMode()?"Private server · Shadowsocks":"VPNBook · Shadowsocks"):vpn.freeMode()?"OpenVPN · "+vpn.gateTransport().label():"Automatic route · WireGuard");
         profileStatus.setVisibility(vpn.vipMode()||vpn.psiphonMode()?View.INVISIBLE:View.VISIBLE);
         profileStatus.setText(vpn.privateOpenVpnMode()?(vpn.managedUdpMode()?"Device locked · Managed expiry & allowance":"Private OpenVPN UDP · encrypted profile"):vpn.autoMode()?(up?(vpn.autoUsingReality?"Auto · REALITY fallback active":"Auto · WARP active"):"WARP first · REALITY if unavailable"):vpn.vipMode()?"":vpn.dnsMode()?"DNS only · Private DNS / app DNS may bypass this":vpn.torMode()?(vpn.usingWarpTransport?"Tor · WARP transport · experimental":"Tor · volunteer network · experimental"):vpn.vlessMode()?(vpn.publicVlessMode()?"Public directory · availability varies":"Imported key · encrypted on this device"):vpn.outlineMode()?(vpn.privateTrojanMode()?"Imported Trojan · encrypted on this device":vpn.privateOutlineMode()?"Imported Outline · encrypted on this device":vpn.usingWarpTransport?"VPNBook · WARP transport":"VPNBook · free personal service"):vpn.freeMode()?(vpn.usingWarpTransport?"VPN Gate · WARP transport":"VPN Gate · volunteer servers"):vpn.store.usingDefault() ? vpn.store.hasPersonalDefault()?"✓  Built-in Free WARP · personal profile":"✓  Built-in Free WARP · ready" : "✓  Imported configuration · active");
         if(up) vpn.updateStatistics();
@@ -569,7 +569,7 @@ public final class MainActivity extends Activity {
         else if(vpn.autoMode())kind=RecentNetwork.Kind.AUTO;else if(vpn.dnsMode())kind=RecentNetwork.Kind.DNS;else if(vpn.torMode())kind=RecentNetwork.Kind.TOR;
         else if(vpn.vlessMode()){kind=vpn.publicVlessMode()?RecentNetwork.Kind.VLESS:RecentNetwork.Kind.VLESS_IMPORTED;country=vpn.vlessCountry();}
         else if(vpn.outlineMode()){kind=RecentNetwork.Kind.SHADOWSOCKS;server=p.getString("outline_server","AUTO");country=p.getString("outline_country","AUTO");}
-        else if(vpn.freeMode()){kind=RecentNetwork.Kind.OPENVPN;country=vpn.freeAuto()?"AUTO":vpn.freeCountry();}else kind=RecentNetwork.Kind.WARP;
+        else if(vpn.freeMode()){kind=RecentNetwork.Kind.OPENVPN;server=vpn.gateTransport().name();country=vpn.freeAuto()?"AUTO":vpn.freeCountry();}else kind=RecentNetwork.Kind.WARP;
         return new RecentNetwork(kind,country,server,!vpn.store.usingDefault());
     }
     private void rememberRecentNetwork(boolean force){
@@ -577,7 +577,7 @@ public final class MainActivity extends Activity {
     }
     private String recentLabel(RecentNetwork entry){
         String region=entry.country.equals("AUTO")?"Auto":ExitCountry.label(entry.country);
-        switch(entry.kind){case WARP:return "WARP · "+(entry.importedWarp?"Imported profile":"Built-in profile");case AUTO:return "Auto · WARP → REALITY";case DNS:return "1.1.1.1 · DNS only";case TOR:return "Tor · Automatic circuit";case OPENVPN:return region+" · OpenVPN";case VLESS:return region+" · REALITY";case VLESS_IMPORTED:return "REALITY · Imported key";case SHADOWSOCKS:return region+" · Shadowsocks";case VIP:return "VIP · Private server";case LIGHTWAY:return "VIP · Lightway";case PSIPHON_MANAGED:return "VIP · Psiphon key";case PSIPHON_PROFILE:return "VIP · Psiphon profile";case UDP_MANAGED:return "VIP · OpenVPN UDP key";case UDP_PROFILE:return "VIP · OpenVPN UDP profile";case OUTLINE_PRIVATE:return "VIP · Outline";case TROJAN_PRIVATE:return "VIP · Trojan";default:return "VPN";}
+        switch(entry.kind){case WARP:return "WARP · "+(entry.importedWarp?"Imported profile":"Built-in profile");case AUTO:return "Auto · WARP → REALITY";case DNS:return "1.1.1.1 · DNS only";case TOR:return "Tor · Automatic circuit";case OPENVPN:return region+" · OpenVPN "+GateTransport.read(entry.server).label();case VLESS:return region+" · REALITY";case VLESS_IMPORTED:return "REALITY · Imported key";case SHADOWSOCKS:return region+" · Shadowsocks";case VIP:return "VIP · Private server";case LIGHTWAY:return "VIP · Lightway";case PSIPHON_MANAGED:return "VIP · Psiphon key";case PSIPHON_PROFILE:return "VIP · Psiphon profile";case UDP_MANAGED:return "VIP · OpenVPN UDP key";case UDP_PROFILE:return "VIP · OpenVPN UDP profile";case OUTLINE_PRIVATE:return "VIP · Outline";case TROJAN_PRIVATE:return "VIP · Trojan";default:return "VPN";}
     }
     private int recentIcon(RecentNetwork entry){switch(entry.kind){case WARP:case AUTO:return R.drawable.ic_network_cloud;case DNS:return R.drawable.ic_network_dns;case TOR:return R.drawable.ic_network_tor;case SHADOWSOCKS:case OUTLINE_PRIVATE:return R.drawable.ic_network_plane;case VIP:return R.drawable.ic_network_vip;case LIGHTWAY:return R.drawable.ic_vip_lightway;case PSIPHON_MANAGED:case PSIPHON_PROFILE:return R.drawable.ic_vip_psiphon;case TROJAN_PRIVATE:return R.drawable.ic_vip_trojan;default:return R.drawable.ic_network_lock;}}
     private void validateRecentNetwork(RecentNetwork entry)throws Exception{
@@ -618,13 +618,13 @@ public final class MainActivity extends Activity {
         ImageButton recent=iconButton(R.drawable.ic_recent,"Recent VPN selections");recent.setTooltipText("Recent networks");heading.addView(recent,new LinearLayout.LayoutParams(dp(44),dp(44)));recent.setOnClickListener(v->showRecentNetworks(dialog));
         TextView close=text("×",25,MUTED,false);center(close);close.setContentDescription("Close network chooser");close.setOnClickListener(v->navigatePage("Home",dialog));heading.addView(close,new LinearLayout.LayoutParams(dp(48),dp(44)));panel.addView(heading);
         LinearLayout countries=column();panel.addView(countries,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout automatic=row();automatic.setPadding(dp(12),0,dp(12),0);automatic.setBackground(vipCardSurface(true));ImageView autoIcon=new ImageView(this);autoIcon.setImageResource(R.drawable.ic_network_cloud);autoIcon.setImageTintList(android.content.res.ColorStateList.valueOf(GREEN));LinearLayout.LayoutParams autoIconSize=new LinearLayout.LayoutParams(dp(20),dp(20));autoIconSize.setMarginEnd(dp(10));automatic.addView(autoIcon,autoIconSize);automatic.addView(text("Auto · WARP → REALITY",13,TEXT,true),new LinearLayout.LayoutParams(0,-2,1));automatic.addView(networkChevron(false),new LinearLayout.LayoutParams(dp(28),-1));LinearLayout.LayoutParams autoSize=new LinearLayout.LayoutParams(-1,dp(44));autoSize.topMargin=dp(6);countries.addView(automatic,autoSize);automatic.setContentDescription("Use Auto WARP then REALITY");automatic.setOnClickListener(v->chooseNetwork(()->{getSharedPreferences("settings",0).edit().putBoolean("auto_mode",true).putBoolean("free_vpn",false).putBoolean("dns_only",false).putBoolean("tor_mode",false).putBoolean("outline_mode",false).putBoolean("vless_mode",false).apply();dialog.dismiss();render();}));
+        LinearLayout automatic=row();automatic.setPadding(dp(12),0,dp(12),0);automatic.setBackground(vipCardSurface(true));ImageView autoIcon=new ImageView(this);autoIcon.setImageResource(R.drawable.ic_network_cloud);autoIcon.setImageTintList(android.content.res.ColorStateList.valueOf(GREEN));LinearLayout.LayoutParams autoIconSize=new LinearLayout.LayoutParams(dp(20),dp(20));autoIconSize.setMarginEnd(dp(10));automatic.addView(autoIcon,autoIconSize);automatic.addView(text("Auto · WARP → REALITY",13,TEXT,true),new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams autoSize=new LinearLayout.LayoutParams(-1,dp(44));autoSize.topMargin=dp(6);countries.addView(automatic,autoSize);automatic.setContentDescription("Use Auto WARP then REALITY");automatic.setOnClickListener(v->chooseNetwork(()->{getSharedPreferences("settings",0).edit().putBoolean("auto_mode",true).putBoolean("free_vpn",false).putBoolean("dns_only",false).putBoolean("tor_mode",false).putBoolean("outline_mode",false).putBoolean("vless_mode",false).apply();dialog.dismiss();render();}));
         LinearLayout warp=row();warp.setPadding(dp(12),0,dp(12),0);warp.setBackground(vipCardSurface(true));
         android.widget.ImageView warpIcon=new android.widget.ImageView(this);warpIcon.setImageResource(R.drawable.ic_network_cloud);warpIcon.setImageTintList(android.content.res.ColorStateList.valueOf(dark?0xFFFFBC66:0xFFD96B16));warpIcon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams warpIconSize=new LinearLayout.LayoutParams(dp(20),dp(20));warpIconSize.setMarginEnd(dp(10));warp.addView(warpIcon,warpIconSize);
-        warp.addView(text("WARP · Automatic location",13,TEXT,true),new LinearLayout.LayoutParams(0,-2,1));ImageView warpArrow=networkChevron(false);warp.addView(warpArrow,new LinearLayout.LayoutParams(dp(28),-1));LinearLayout.LayoutParams warpSize=new LinearLayout.LayoutParams(-1,dp(44));warpSize.topMargin=dp(6);countries.addView(warp,warpSize);
+        warp.addView(text("WARP · Automatic location",13,TEXT,true),new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams warpSize=new LinearLayout.LayoutParams(-1,dp(44));warpSize.topMargin=dp(6);countries.addView(warp,warpSize);
         LinearLayout dnsChoice=row();dnsChoice.setPadding(dp(12),0,dp(12),0);dnsChoice.setBackground(vipCardSurface(true));
         android.widget.ImageView dnsIcon=new android.widget.ImageView(this);dnsIcon.setImageResource(R.drawable.ic_network_dns);dnsIcon.setImageTintList(android.content.res.ColorStateList.valueOf(dark?0xFF7DB8FF:0xFF2563EB));dnsIcon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams dnsIconSize=new LinearLayout.LayoutParams(dp(20),dp(20));dnsIconSize.setMarginEnd(dp(10));dnsChoice.addView(dnsIcon,dnsIconSize);
-        dnsChoice.addView(text("1.1.1.1 · DNS only",13,TEXT,true),new LinearLayout.LayoutParams(0,-2,1));ImageView dnsArrow=networkChevron(false);dnsChoice.addView(dnsArrow,new LinearLayout.LayoutParams(dp(28),-1));LinearLayout.LayoutParams dnsSize=new LinearLayout.LayoutParams(-1,dp(44));dnsSize.topMargin=dp(6);countries.addView(dnsChoice,dnsSize);dnsChoice.setContentDescription("Use 1.1.1.1 DNS only");
+        dnsChoice.addView(text("1.1.1.1 · DNS only",13,TEXT,true),new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams dnsSize=new LinearLayout.LayoutParams(-1,dp(44));dnsSize.topMargin=dp(6);countries.addView(dnsChoice,dnsSize);dnsChoice.setContentDescription("Use 1.1.1.1 DNS only");
         dnsChoice.setOnClickListener(v->{if(vpn.busy())return;chooseNetwork(()->{getSharedPreferences("settings",0).edit().putBoolean("free_vpn",true).putBoolean("dns_only",true).putBoolean("tor_mode",false).putBoolean("vless_mode",false).putBoolean("outline_mode",false).apply();dialog.dismiss();render();});});
         warp.setContentDescription("Use WARP automatic location");warp.setOnClickListener(v->{if(vpn.busy())return;chooseNetwork(()->{getSharedPreferences("settings",0).edit().putBoolean("dns_only",false).putBoolean("tor_mode",false).putBoolean("free_vpn",false).putBoolean("vless_mode",false).apply();dialog.dismiss();render();});});
         addTorChoice(countries,dialog);
@@ -633,18 +633,31 @@ public final class MainActivity extends Activity {
         LinearLayout outlineBody=column();addNetworkSection(countries,"Shadowsocks",outlineBody,()->{if(!outlineLoaded[0]){outlineLoaded[0]=true;populateOutline(dialog,outlineBody,false,inlineTask);}},true);
         java.lang.Runnable[] loadCountries={null};boolean[] requested={false};
         LinearLayout openVpnBody=column();addNetworkSection(countries,"OpenVPN",openVpnBody,()->{if(!requested[0]&&loadCountries[0]!=null){requested[0]=true;loadCountries[0].run();}},true);
-        TextView source=text("Loading…",10,MUTED,false);source.setSingleLine(true);source.setEllipsize(android.text.TextUtils.TruncateAt.END);source.setGravity(Gravity.CENTER_VERTICAL);openVpnBody.addView(source,new LinearLayout.LayoutParams(-1,dp(26)));
+        GateTransport[] protocol={vpn.gateTransport()};
+        LinearLayout chooser=row();chooser.setPadding(dp(5),0,dp(5),0);
+        openVpnBody.addView(chooser,new LinearLayout.LayoutParams(-1,dp(42)));
+        LinearLayout tabs=row();tabs.setBackground(glass(15,false));tabs.setPadding(dp(3),dp(3),dp(3),dp(3));
+        chooser.addView(tabs,new LinearLayout.LayoutParams(0,dp(38),1));
+        ImageButton reload=iconButton(R.drawable.ic_material_refresh,"Refresh OpenVPN countries");
+        reload.setPadding(dp(10),dp(10),dp(10),dp(10));chooser.addView(reload,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        TextView source=text("Loading…",10,MUTED,false);source.setGravity(Gravity.CENTER);
+        openVpnBody.addView(source,new LinearLayout.LayoutParams(-1,dp(21)));
         FrameLayout listArea=new FrameLayout(this);listArea.setBackgroundColor(android.graphics.Color.TRANSPARENT);openVpnBody.addView(listArea,new LinearLayout.LayoutParams(-1,0,1));
         GridView list=new GridView(this);list.setNumColumns(wide?Math.max(2,(getResources().getConfiguration().screenWidthDp-24)/260):1);list.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);list.setHorizontalSpacing(dp(8));list.setVerticalSpacing(dp(2));list.setPadding(dp(3),dp(3),dp(3),dp(3));listArea.addView(list,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout loading=column();loading.setGravity(Gravity.CENTER);loading.setPadding(dp(24),0,dp(24),0);
         ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleLarge);progress.setIndeterminate(true);progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(dark?0xFF7DB8FF:0xFF2563EB));progress.setContentDescription("Loading available countries");loading.addView(progress,new LinearLayout.LayoutParams(dp(40),dp(40)));
         TextView loadingLabel=text("Loading countries",12,MUTED,false);center(loadingLabel);LinearLayout.LayoutParams caption=new LinearLayout.LayoutParams(-2,-2);caption.topMargin=dp(12);loading.addView(loadingLabel,caption);listArea.addView(loading,new FrameLayout.LayoutParams(-1,-1));
-        java.util.List<String> codes=new java.util.ArrayList<>();java.util.Map<String,Integer> counts=new java.util.HashMap<>();String[] selected={vpn.freeMode()?(vpn.freeAuto()?"AUTO":vpn.freeCountry()):""};
-        GateQuality.Result[] quality={new GateQuality.Result(java.util.Collections.emptyMap(),java.util.Collections.emptySet())};java.util.List<GateDirectory.Server> measuredServers=new java.util.ArrayList<>();boolean[] measured={false};
+        java.util.List<String> codes=new java.util.ArrayList<>();java.util.Map<String,Integer> counts=new java.util.HashMap<>();String[] selected={currentRecentNetwork().kind==RecentNetwork.Kind.OPENVPN?(vpn.freeAuto()?"AUTO":vpn.freeCountry()):""};
+        GateQuality.Result[] quality={new GateQuality.Result(java.util.Collections.emptyMap(),java.util.Collections.emptySet())};java.util.List<GateDirectory.Server> measuredServers=new java.util.ArrayList<>(),allServers=new java.util.ArrayList<>();
+        java.util.Set<String> udpCountries=new java.util.HashSet<>();boolean[] measured={false};
         BaseAdapter adapter=new BaseAdapter(){public int getCount(){return codes.size();}public Object getItem(int position){return codes.get(position);}public long getItemId(int position){return position;}
-            public View getView(int position,View recycled,android.view.ViewGroup parent){String code=codes.get(position);LinearLayout item=row();item.setPadding(dp(10),0,dp(10),0);item.setMinimumHeight(dp(44));item.setBackground(networkCountrySurface(code.equals(selected[0])));TextView country=text(code.equals("AUTO")?"⚡ Auto":ExitCountry.label(code),12,TEXT,true);country.setSingleLine(true);country.setEllipsize(android.text.TextUtils.TruncateAt.END);item.addView(country,new LinearLayout.LayoutParams(0,-2,1));int count=counts.getOrDefault(code,0);
+            public View getView(int position,View recycled,android.view.ViewGroup parent){String code=codes.get(position);LinearLayout item=row();item.setPadding(dp(10),0,dp(10),0);item.setMinimumHeight(dp(44));item.setBackground(networkCountrySurface(protocol[0]==vpn.gateTransport()&&code.equals(selected[0])));TextView country=text(code.equals("AUTO")?"⚡ Auto":ExitCountry.label(code),12,TEXT,true);country.setSingleLine(true);country.setEllipsize(android.text.TextUtils.TruncateAt.END);item.addView(country,new LinearLayout.LayoutParams(0,-2,1));int count=counts.getOrDefault(code,0);
                 LinearLayout detail=column();detail.setGravity(Gravity.END);detail.setPadding(dp(8),0,0,0);
-                if(code.equals("AUTO")){}
+                if(code.equals("AUTO")){
+                    detail.addView(text(protocol[0]==GateTransport.AUTO?"UDP first · TCP fallback":protocol[0].name()+" only",10,MUTED,false));
+                }else if(protocol[0]==GateTransport.UDP||protocol[0]==GateTransport.AUTO&&udpCountries.contains(code)){
+                    detail.addView(text(protocol[0]==GateTransport.AUTO?"UDP available":"UDP · "+count+(count==1?" server":" servers"),11,MUTED,false));
+                }
                 else{
                     long ms=measured[0]?quality[0].best(code,measuredServers):Long.MAX_VALUE;
                     String label=measured[0]?quality[0].label(code,measuredServers):"Testing TCP…";
@@ -661,18 +674,101 @@ public final class MainActivity extends Activity {
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent,view,position,id)->{
             if(position<0||position>=codes.size()||vpn.busy())return;
-            String code=codes.get(position);chooseNetwork(()->{android.content.SharedPreferences.Editor choice=getSharedPreferences("settings",0).edit().putBoolean("dns_only",false).putBoolean("tor_mode",false).putBoolean("free_vpn",true).putBoolean("outline_mode",false).putBoolean("vless_mode",false).putBoolean("free_auto",code.equals("AUTO"));if(!code.equals("AUTO"))choice.putString("free_country",code);choice.apply();dialog.dismiss();render();});
+            String code=codes.get(position);
+            RecentNetwork entry=new RecentNetwork(RecentNetwork.Kind.OPENVPN,code,protocol[0].name(),false);
+            chooseNetwork(()->{applyRecentNetwork(entry);dialog.dismiss();render();});
         });
         showFullPicker(dialog,panel);
-        source.setContentDescription("Direct TCP samples, not VPN download speeds. Tap to test again");source.setTooltipText("TCP response samples do not measure VPN download speed.");source.setOnClickListener(v->{dialog.dismiss();networkMenu();});
-        java.util.concurrent.Future<?>[] directoryTask={null};dialog.setOnDismissListener(d->{if(directoryTask[0]!=null)directoryTask[0].cancel(true);if(inlineTask[0]!=null)inlineTask[0].cancel(true);if(vlessTask[0]!=null)vlessTask[0].cancel(true);});
-        loadCountries[0]=()->{directoryTask[0]=io.submit(()->{try{
-            GateRepository.Result result=GateRepository.load(this);java.util.Map<String,Integer> loaded=new java.util.HashMap<>();for(GateDirectory.Server server:result.servers)loaded.put(server.country,loaded.getOrDefault(server.country,0)+1);java.util.List<String> sorted=new java.util.ArrayList<>(loaded.keySet());sorted.sort((a,b)->new Locale("",a).getDisplayCountry(Locale.ENGLISH).compareTo(new Locale("",b).getDisplayCountry(Locale.ENGLISH)));
-            runOnUiThread(()->{if(isFinishing()||isDestroyed()||!dialog.isShowing())return;loading.setVisibility(View.GONE);counts.putAll(loaded);codes.add("AUTO");codes.addAll(sorted);adapter.notifyDataSetChanged();source.setText("Testing…");});
-            if(!dialog.isShowing())return;
-            GateQuality.Result tested=GateQuality.scan(result.servers,null,(GateQuality.Protector)null,()->!dialog.isShowing());
-            runOnUiThread(()->{if(isFinishing()||isDestroyed()||!dialog.isShowing())return;quality[0]=tested;measuredServers.addAll(result.servers);measured[0]=true;sorted.sort((a,b)->{int speed=Long.compare(tested.best(a,result.servers),tested.best(b,result.servers));return speed!=0?speed:new Locale("",a).getDisplayCountry(Locale.ENGLISH).compareTo(new Locale("",b).getDisplayCountry(Locale.ENGLISH));});codes.clear();codes.add("AUTO");codes.addAll(sorted);adapter.notifyDataSetChanged();String best=sorted.isEmpty()?"":sorted.get(0);String summary=!best.isEmpty()&&tested.best(best,result.servers)!=Long.MAX_VALUE?"Fastest TCP: "+new Locale("",best).getDisplayCountry(Locale.ENGLISH):"No TCP result · Auto uses directory ranking";source.setText("Refresh countries");});
-        }catch(Exception error){runOnUiThread(()->{if(isFinishing()||isDestroyed()||!dialog.isShowing())return;loading.setVisibility(View.GONE);source.setText("Could not test countries. Reopen to retry or use WARP.");});}});};
+        java.util.concurrent.Future<?>[] directoryTask={null},sampleTask={null};
+        int[] revision={0};
+        dialog.setOnDismissListener(d->{
+            revision[0]++;
+            for(java.util.concurrent.Future<?> task:new java.util.concurrent.Future<?>[]{directoryTask[0],sampleTask[0],inlineTask[0],vlessTask[0]})
+                if(task!=null)task.cancel(true);
+        });
+        String[] directoryLabel={""};
+        java.util.Map<String,Long> udpScores=new java.util.HashMap<>();
+        Runnable rankCountries=()->codes.sort((x,y)->{
+            if(x.equals(y))return 0;
+            if(x.equals("AUTO"))return -1;
+            if(y.equals("AUTO"))return 1;
+            if(protocol[0]!=GateTransport.TCP){
+                int score=Long.compare(udpScores.getOrDefault(y,Long.MIN_VALUE),udpScores.getOrDefault(x,Long.MIN_VALUE));
+                if(score!=0)return score;
+            }
+            if(measured[0]&&protocol[0]!=GateTransport.UDP){
+                int order=Long.compare(quality[0].best(x,measuredServers),quality[0].best(y,measuredServers));
+                if(order!=0)return order;
+            }
+            return new Locale("",x).getDisplayCountry(Locale.ENGLISH).compareTo(new Locale("",y).getDisplayCountry(Locale.ENGLISH));
+        });
+        Runnable filter=()->{
+            for(int i=0;i<tabs.getChildCount();i++){
+                TextView tab=(TextView)tabs.getChildAt(i);boolean active=protocol[0].ordinal()==i;
+                tab.setSelected(active);tab.setTextColor(active?(dark?0xff112438:Color.WHITE):MUTED);
+                tab.setBackground(active?shape(dark?0xff9ec7ff:0xff2563eb,12,0):null);
+            }
+            if(allServers.isEmpty())return;
+            counts.clear();codes.clear();
+            for(GateDirectory.Server server:protocol[0].filter(allServers))
+                counts.put(server.country,counts.getOrDefault(server.country,0)+1);
+            codes.addAll(counts.keySet());
+            rankCountries.run();
+            if(!codes.isEmpty())codes.add(0,"AUTO");
+            source.setText(codes.isEmpty()?"No "+protocol[0].label()+" servers · Refresh or change protocol":
+                    directoryLabel[0]+" · "+(protocol[0]==GateTransport.AUTO?"UDP first":protocol[0]==GateTransport.UDP?"VPN Gate score":"TCP response"));
+            adapter.notifyDataSetChanged();list.setSelection(0);
+            if(protocol[0]!=GateTransport.UDP&&sampleTask[0]==null&&!measuredServers.isEmpty()){
+                int id=revision[0];
+                var snapshot=new java.util.ArrayList<>(measuredServers);
+                sampleTask[0]=io.submit(()->{
+                    try{
+                        var tested=GateQuality.scan(snapshot,null,null,()->Thread.currentThread().isInterrupted());
+                        runOnUiThread(()->{
+                            if(id!=revision[0]||!dialog.isShowing()||isDestroyed())return;
+                            quality[0]=tested;measured[0]=true;rankCountries.run();adapter.notifyDataSetChanged();
+                        });
+                    }catch(InterruptedException canceled){Thread.currentThread().interrupt();}
+                });
+            }
+        };
+        for(GateTransport option:GateTransport.values()){
+            TextView tab=text(option.label(),12,TEXT,true);tab.setGravity(Gravity.CENTER);tab.setFocusable(true);
+            tab.setContentDescription("OpenVPN "+option.label());
+            tab.setOnClickListener(v->{protocol[0]=option;filter.run();});
+            tabs.addView(tab,new LinearLayout.LayoutParams(0,-1,1));
+        }
+        filter.run();
+        reload.setOnClickListener(v->loadCountries[0].run());
+        loadCountries[0]=()->{
+            int id=++revision[0];
+            if(sampleTask[0]!=null)sampleTask[0].cancel(true);
+            sampleTask[0]=null;measured[0]=false;
+            allServers.clear();measuredServers.clear();udpCountries.clear();codes.clear();adapter.notifyDataSetChanged();
+            reload.setEnabled(false);loading.setVisibility(View.VISIBLE);loadingLabel.setText("Loading countries");source.setText("");
+            directoryTask[0]=io.submit(()->{
+                try{
+                    GateRepository.Result result=GateRepository.load(this,id>1);
+                    var tcp=GateTransport.TCP.filter(result.servers);
+                    var udp=GateTransport.UDP.filter(result.servers);
+                    runOnUiThread(()->{
+                        if(id!=revision[0]||isFinishing()||isDestroyed()||!dialog.isShowing())return;
+                        allServers.addAll(result.servers);measuredServers.addAll(tcp);
+                        directoryLabel[0]=result.source;udpScores.clear();
+                        for(var server:udp){
+                            udpCountries.add(server.country);
+                            udpScores.merge(server.country,server.score,Math::max);
+                        }
+                        loading.setVisibility(View.GONE);reload.setEnabled(true);filter.run();
+                    });
+                }catch(Exception unavailable){
+                    runOnUiThread(()->{
+                        if(id!=revision[0]||isDestroyed()||!dialog.isShowing())return;
+                        loading.setVisibility(View.GONE);reload.setEnabled(true);source.setText("Countries unavailable · Tap refresh to retry");
+                    });
+                }
+            });
+        };
 
     }
     private ImageView networkChevron(boolean expandable){
@@ -681,7 +777,7 @@ public final class MainActivity extends Activity {
     private void addTorChoice(LinearLayout parent,Dialog dialog){
         LinearLayout tor=row();tor.setPadding(dp(12),0,dp(12),0);tor.setBackground(vipCardSurface(true));
         ImageView icon=new ImageView(this);icon.setImageResource(R.drawable.ic_network_tor);icon.setImageTintList(android.content.res.ColorStateList.valueOf(dark?0xFFC4A7FF:0xFF7952B3));icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(dp(20),dp(20));size.setMarginEnd(dp(10));tor.addView(icon,size);
-        tor.addView(text("Tor · Automatic circuit",13,TEXT,true),new LinearLayout.LayoutParams(0,-2,1));ImageView arrow=networkChevron(false);tor.addView(arrow,new LinearLayout.LayoutParams(dp(28),-1));LinearLayout.LayoutParams rowSize=new LinearLayout.LayoutParams(-1,dp(44));rowSize.topMargin=dp(6);parent.addView(tor,rowSize);
+        tor.addView(text("Tor · Automatic circuit",13,TEXT,true),new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams rowSize=new LinearLayout.LayoutParams(-1,dp(44));rowSize.topMargin=dp(6);parent.addView(tor,rowSize);
         tor.setContentDescription("Use Tor automatic circuit, experimental");tor.setOnClickListener(v->{if(vpn.busy())return;chooseNetwork(()->{getSharedPreferences("settings",0).edit().putBoolean("free_vpn",true).putBoolean("dns_only",false).putBoolean("tor_mode",true).putBoolean("vless_mode",false).putBoolean("outline_mode",false).apply();dialog.dismiss();render();});});
     }
     private void torConsent(){glassDialogs().setTitle("Tor · experimental")

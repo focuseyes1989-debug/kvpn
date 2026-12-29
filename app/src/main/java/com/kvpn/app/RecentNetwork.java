@@ -11,7 +11,7 @@ final class RecentNetwork {
  RecentNetwork(Kind kind,String country,String server,boolean importedWarp){
   this.kind=Objects.requireNonNull(kind);boolean regional=kind==Kind.OPENVPN||kind==Kind.VLESS||kind==Kind.SHADOWSOCKS;String code=country==null?"AUTO":country.toUpperCase(Locale.ROOT);
   if(regional&&!code.equals("AUTO")&&!Arrays.asList(Locale.getISOCountries()).contains(code))throw new IllegalArgumentException("Invalid country");this.country=regional?code:"AUTO";
-  if(kind==Kind.SHADOWSOCKS){String host=server==null?"AUTO":server;if(!host.equals("AUTO")&&(!host.matches("[A-Za-z0-9][A-Za-z0-9.-]{0,251}[A-Za-z0-9]")||host.equals("PRIVATE")||host.equals("TROJAN")))throw new IllegalArgumentException("Invalid public server reference");this.server=host;}else this.server="";
+  if(kind==Kind.SHADOWSOCKS){String host=server==null?"AUTO":server;if(!host.equals("AUTO")&&(!host.matches("[A-Za-z0-9][A-Za-z0-9.-]{0,251}[A-Za-z0-9]")||host.equals("PRIVATE")||host.equals("TROJAN")))throw new IllegalArgumentException("Invalid public server reference");this.server=host;}else this.server=kind==Kind.OPENVPN?GateTransport.read(server).name():"";
   this.importedWarp=(kind==Kind.WARP||kind==Kind.AUTO)&&importedWarp;
  }
  String id(){return kind+"|"+country+"|"+server+"|"+importedWarp;}
@@ -20,7 +20,7 @@ final class RecentNetwork {
    case WARP:break;case AUTO:values.put("auto_mode",true);break;
    case DNS:values.put("free_vpn",true);values.put("dns_only",true);break;
    case TOR:values.put("free_vpn",true);values.put("tor_mode",true);break;
-   case OPENVPN:values.put("free_vpn",true);values.put("free_auto",country.equals("AUTO"));if(!country.equals("AUTO"))values.put("free_country",country);break;
+   case OPENVPN:values.put(GateTransport.KEY,server);values.put("free_vpn",true);values.put("free_auto",country.equals("AUTO"));if(!country.equals("AUTO"))values.put("free_country",country);break;
    case VLESS:case VLESS_IMPORTED:values.put("free_vpn",true);values.put("vless_mode",true);values.put("vless_public_mode",kind==Kind.VLESS);if(kind==Kind.VLESS)values.put("vless_country",country);break;
    case SHADOWSOCKS:case OUTLINE_PRIVATE:case TROJAN_PRIVATE:values.put("free_vpn",true);values.put("outline_mode",true);values.put("outline_server",kind==Kind.OUTLINE_PRIVATE?"PRIVATE":kind==Kind.TROJAN_PRIVATE?"TROJAN":server);if(kind==Kind.SHADOWSOCKS)values.put("outline_country",country);break;
    case VIP:case LIGHTWAY:values.put("free_vpn",true);values.put("vless_mode",true);values.put("vip_mode",true);values.put("lightway_mode",kind==Kind.LIGHTWAY);break;

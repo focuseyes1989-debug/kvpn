@@ -172,7 +172,9 @@ Light is the default regardless of the phone dark-mode preference. Tap the moon/
 
 ## Android Free VPN mode
 
-Tap the network card to choose WARP (automatic location) or Free VPN (live VPN Gate countries with flags). Disconnect before changing modes. WARP retains its encrypted personal/imported slots and recovery. Free VPN uses a separate-process Android VpnService, certificate-only OpenVPN and same-country candidates. If you have already accepted and set up WARP, that personal profile can carry the community connection on blocked networks. The final exit remains the selected community VPN; it never silently changes countries.
+Android 1.18.0 adds **Networks → OpenVPN → Auto / UDP / TCP**. Choose the transport, then tap a country. Auto transport tries UDP first and falls back to TCP. Auto country selection can try multiple countries. Choosing a specific country restricts retries to that country. UDP shows server counts and TCP shows measured TCP response times. Refresh the directory to retry a live lookup.
+
+Free VPN runs certificate-only OpenVPN in a separate Android VpnService process. An accepted and configured personal WARP profile can carry the connection to the community server. The app prioritizes previously verified servers when they are still listed. WARP retains its separate encrypted personal and imported profiles.
 
 Free VPN asks for community logging consent before its first connection. VPN Gate logs connections for 3+ months and volunteer servers retain packet-header logs for 2+ weeks. Country availability, speed and IP geolocation can change. It is not a no-logs service. The country picker tries the live directory with a deadline, then a dated cache; connecting uses the validated cached list without waiting on a blocked API. Public directory caches are shared atomically between the UI and VPN processes. IP-country lookup goes through the VPN. DNS is tunneled, community IPv6 egress is blocked, and HTTPS verification is explicitly bound to the app-owned Android VPN network. Reconnect if the underlying Wi-Fi/mobile network changes. Traffic counters are unavailable in this community mode.
 

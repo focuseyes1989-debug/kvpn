@@ -9,15 +9,16 @@ final class GateRepository {
  private static final java.util.concurrent.ExecutorService network=java.util.concurrent.Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"vpn-directory");t.setDaemon(true);return t;});
  private static volatile long failedAt;
  private static volatile Result recent;
- static synchronized Result load(Context context)throws IOException {
-  if(System.currentTimeMillis()-failedAt>=5*60*1000L){try{java.util.concurrent.Future<List<GateDirectory.Server>> request=network.submit(GateDirectory::fetch);List<GateDirectory.Server> live;try{live=request.get(10,java.util.concurrent.TimeUnit.SECONDS);}catch(Exception error){request.cancel(true);if(error instanceof InterruptedException)Thread.currentThread().interrupt();throw new IOException("Live directory unavailable.",error);}if(live.isEmpty())throw new IOException("Empty directory");Result result=new Result(live,"Live directory");save(context,live);recent=result;return result;}catch(IOException error){failedAt=System.currentTimeMillis();}}
+ static synchronized Result load(Context context)throws IOException {return load(context,false);}
+ static synchronized Result load(Context context,boolean refresh)throws IOException {
+  if(refresh||System.currentTimeMillis()-failedAt>=5*60*1000L){try{java.util.concurrent.Future<List<GateDirectory.Server>> request=network.submit(GateDirectory::fetch);List<GateDirectory.Server> live;try{live=request.get(10,java.util.concurrent.TimeUnit.SECONDS);}catch(Exception error){request.cancel(true);if(error instanceof InterruptedException)Thread.currentThread().interrupt();throw new IOException("Live directory unavailable.",error);}if(live.isEmpty())throw new IOException("Empty directory");Result result=new Result(live,"Live directory");save(context,live);recent=result;return result;}catch(IOException error){failedAt=System.currentTimeMillis();}}
   return forConnection(context);
  }
  static Result forConnection(Context context)throws IOException {
   if(recent!=null)return new Result(recent.servers,"Cached directory (this session)");
-  File disk=new File(context.getCacheDir(),"public-vpn-directory.json");if(disk.isFile()){try(InputStream in=new FileInputStream(disk)){return decode(new String(Streams.read(in,8*1024*1024+1),StandardCharsets.UTF_8));}catch(Exception ignored){}}
   try(InputStream in=context.getAssets().open("vpngate-directory.csv");InputStream time=context.getAssets().open("vpngate-directory-time.txt")){
    String date=new String(Streams.read(time,128),StandardCharsets.UTF_8).trim();long age=System.currentTimeMillis()-java.time.Instant.parse(date).toEpochMilli();if(age< -86400000)throw new IOException("Invalid cached directory date.");
+  File disk=new File(context.getCacheDir(),"public-vpn-directory.json");if(disk.isFile()&&disk.lastModified()>=java.time.Instant.parse(date).toEpochMilli()){try(InputStream cache=new FileInputStream(disk)){return decode(new String(Streams.read(cache,8*1024*1024+1),StandardCharsets.UTF_8));}catch(Exception ignored){}}
    List<GateDirectory.Server> servers=GateDirectory.parse(new String(Streams.read(in,8*1024*1024+1),StandardCharsets.UTF_8));if(servers.isEmpty())throw new IOException("No compatible cached servers");return new Result(servers,"Cached directory · "+date.substring(0,10));
   }catch(java.time.format.DateTimeParseException error){throw new IOException("Invalid cached directory date.");}
  }

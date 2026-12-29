@@ -28,6 +28,10 @@ final class ConnectionHistory {
   lastState=state;String suffix="";
   if(state.equals("CONNECTING")||state.equals("CONNECTED")){
    if(mode.equals("Auto"))suffix+=" · transport "+(info.reality?"REALITY":"WARP");
+   if(mode.equals("OpenVPN")&&message!=null){
+    if(message.contains("OpenVPN UDP"))suffix+=" · UDP";
+    else if(message.contains("OpenVPN TCP"))suffix+=" · TCP";
+   }
    if(info.warpRelay)suffix+=" · via WARP relay";
    if(info.warpPort>0&&(mode.equals("WARP")||mode.equals("Auto")&&!info.reality))suffix+=" · UDP port "+info.warpPort;
    if(!info.selectedCountry.isEmpty()&&(mode.equals("OpenVPN")||mode.equals("VLESS + REALITY")||mode.equals("Shadowsocks")||mode.equals("Auto")&&info.reality))suffix+=" · selected "+new Locale("",info.selectedCountry).getDisplayCountry(Locale.ENGLISH);

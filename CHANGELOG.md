@@ -1,5 +1,14 @@
 # Changelog
 
+## Android 1.18.0
+
+- Choose Auto, UDP or TCP under Networks → OpenVPN. Auto tries UDP first and falls back to TCP. Choose a country to keep the exit in that country, or choose Auto for automatic country selection.
+- Show available UDP servers and TCP response times separately. Refresh the VPN Gate directory manually and see when a cached list is in use.
+- Prioritize previously verified servers that are still listed. Retry alternative WARP routes when a personal WARP relay is enabled.
+- Remove the arrows from the four direct network choices. Expandable sections keep their arrows.
+
+VPN Gate uses volunteer servers that can log connections. Availability varies. A successful test does not guarantee the next connection will work.
+
 ## Windows 1.14.4
 
 - Show original and VPN exit providers side by side above Connect. Enable ISP details from Home. IPinfo sees the public address used for each lookup. Turn off in Settings.

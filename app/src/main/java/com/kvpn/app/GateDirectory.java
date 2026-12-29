@@ -15,6 +15,11 @@ public final class GateDirectory {
   public final String ip,country,config;public final long score;
   Server(String ip,String country,long score,String config){this.ip=ip;this.country=country;this.score=score;this.config=config;}
   public String name(){return new Locale("",country).getDisplayCountry(Locale.ENGLISH);}
+  private volatile GateTransport transport;
+  GateTransport transport(){
+   if(transport==null)try{options();}catch(IOException invalid){throw new IllegalArgumentException("Invalid VPN Gate profile",invalid);}
+   return transport;
+  }
   Map<String,String> options()throws IOException{
    if(config.length()>65536)throw new IOException("Oversized community profile");
    Map<String,String> out=new HashMap<>();Matcher blocks=Pattern.compile("<(ca|cert|key)>\\s*(.*?)\\s*</\\1>",Pattern.DOTALL).matcher(config);StringBuffer rest=new StringBuffer();
@@ -22,7 +27,7 @@ public final class GateDirectory {
    Set<String> allowed=new HashSet<>(Arrays.asList("dev","proto","remote","cipher","data-ciphers","auth","resolv-retry","nobind","persist-key","persist-tun","client","verb"));
    for(String raw:rest.toString().split("\\n")){String line=raw.trim();if(line.isEmpty()||line.startsWith("#")||line.startsWith(";"))continue;String[] p=line.split("\\s+",2);if(!allowed.contains(p[0])||out.put(p[0],p.length==2?p[1]:"")!=null)throw new IOException("Unsupported community profile");}
    String[] remote=out.getOrDefault("remote","").split("\\s+");int port=0;try{if(remote.length==2)port=Integer.parseInt(remote[1]);}catch(NumberFormatException ignored){}
-   if(remote.length!=2||!remote[0].equals(ip)||!publicIp(ip)||port<1||port>65535||!"tun".equals(out.get("dev"))||!out.keySet().containsAll(Arrays.asList("ca","cert","key"))||!Arrays.asList("tcp","udp").contains(out.get("proto"))||!Arrays.asList("AES-128-CBC","AES-192-CBC","AES-256-CBC").contains(out.get("cipher"))||!Arrays.asList("SHA1","SHA256","SHA384","SHA512").contains(out.get("auth")))throw new IOException("Unsupported community settings");return out;
+   if(remote.length!=2||!remote[0].equals(ip)||!publicIp(ip)||port<1||port>65535||!"tun".equals(out.get("dev"))||!out.keySet().containsAll(Arrays.asList("ca","cert","key"))||!Arrays.asList("tcp","udp").contains(out.get("proto"))||!Arrays.asList("AES-128-CBC","AES-192-CBC","AES-256-CBC").contains(out.get("cipher"))||!Arrays.asList("SHA1","SHA256","SHA384","SHA512").contains(out.get("auth")))throw new IOException("Unsupported community settings");transport="udp".equals(out.get("proto"))?GateTransport.UDP:GateTransport.TCP;return out;
   }
   public String engineConfig()throws Exception{
    Map<String,String> p=options();String cipher=p.get("cipher");
@@ -38,7 +43,7 @@ public final class GateDirectory {
  }
  public static List<Server> parse(String csv)throws IOException{
   if(csv.length()>8*1024*1024)throw new IOException("Oversized server directory");List<Server> out=new ArrayList<>();Set<String> seen=new HashSet<>();Set<String> countries=new HashSet<>(Arrays.asList(Locale.getISOCountries()));
-  for(String line:csv.split("\\n")){if(line.startsWith("*")||line.startsWith("#")||line.trim().isEmpty())continue;List<String> r=csvRow(line.trim());if(r.size()!=15||!countries.contains(r.get(6))||!publicIp(r.get(1))||r.get(14).length()>90000)continue;try{Server s=new Server(r.get(1),r.get(6),Long.parseLong(r.get(2)),new String(Base64.getDecoder().decode(r.get(14)),StandardCharsets.UTF_8));s.options();if(seen.add(s.ip))out.add(s);}catch(IOException|IllegalArgumentException ignored){}if(out.size()>=2000)break;}return out;
+  for(String line:csv.split("\\n")){if(line.startsWith("*")||line.startsWith("#")||line.trim().isEmpty())continue;List<String> r=csvRow(line.trim());if(r.size()!=15||!countries.contains(r.get(6))||!publicIp(r.get(1))||r.get(14).length()>90000)continue;try{Server s=new Server(r.get(1),r.get(6),Long.parseLong(r.get(2)),new String(Base64.getDecoder().decode(r.get(14)),StandardCharsets.UTF_8));s.options();if(seen.add(s.ip+":"+s.transport()))out.add(s);}catch(IOException|IllegalArgumentException ignored){}if(out.size()>=2000)break;}return out;
  }
  static List<String> csvRow(String line){List<String> out=new ArrayList<>();StringBuilder b=new StringBuilder();boolean quote=false;for(int i=0;i<line.length();i++){char c=line.charAt(i);if(c=='"'){if(quote&&i+1<line.length()&&line.charAt(i+1)=='"'){b.append('"');i++;}else quote=!quote;}else if(c==','&&!quote){out.add(b.toString());b.setLength(0);}else b.append(c);}if(quote)return Collections.emptyList();out.add(b.toString());return out;}
 }
