@@ -90,6 +90,68 @@ public final class MainActivity extends Activity {
         button.setBackgroundResource(background.resourceId);
         return button;
     }
+    private TextView ispBadge;
+    private IspColumn originalDetails,exitDetails;
+    private boolean ispEnabled;
+    private final class IspColumn {
+        final TextView heading,name,meta,location,address;
+        final ScrollView scroller;
+        IspColumn(LinearLayout parent,int accent){
+            scroller=new ScrollView(MainActivity.this);
+            scroller.setVerticalScrollBarEnabled(false);
+            LinearLayout card=column();card.setPadding(dp(10),dp(9),dp(8),dp(9));
+            scroller.addView(card);
+            parent.addView(scroller,new LinearLayout.LayoutParams(0,-1,1));
+            heading=line(card,11,accent,true);
+            name=line(card,13,TEXT,true);name.setMinLines(2);name.setPadding(0,dp(3),0,dp(2));
+            meta=line(card,11,MUTED,false);
+            location=line(card,11,MUTED,false);
+            address=line(card,11,MUTED,false);
+        }
+        TextView line(LinearLayout card,int size,int color,boolean bold){
+            TextView v=text("",size,color,bold);v.setPadding(0,dp(1),0,dp(1));card.addView(v);return v;
+        }
+        void display(String title,IspLookup.Slot slot,String fallback,boolean hide){
+            IspInfo data=slot.info;
+            String provider=data==null?(slot.loading?"Checking…":fallback):data.provider;
+            if(!name.getText().toString().equals(provider))scroller.scrollTo(0,0);
+            put(heading,title);put(name,provider);
+            put(meta,data==null?"":(data.asn.isEmpty()?"":data.asn+" · ")+data.ms+" ms");
+            put(location,data==null?"":data.location);
+            put(address,data==null?"":data.addressLabel(hide));
+        }
+        void put(TextView label,String value){if(!value.contentEquals(label.getText()))label.setText(value);}
+    }
+    private View ispPanel(){
+        LinearLayout panel=row();panel.setBackground(vipCardSurface(false));
+        originalDetails=new IspColumn(panel,dark?0xff91c8ff:0xff2058ab);
+        View divider=new View(this);divider.setBackgroundColor(dark?0x30ffffff:0x20000000);
+        LinearLayout.LayoutParams rule=new LinearLayout.LayoutParams(dp(1),-1);rule.setMargins(0,dp(12),0,dp(12));panel.addView(divider,rule);
+        exitDetails=new IspColumn(panel,GREEN);
+        return panel;
+    }
+    private void enableIsp(){
+        glassDialogs().setTitle("Show ISP details?")
+            .setMessage("IPinfo sees your public IP before connection and your VPN exit IP when connected. Your router may already use a VPN. Locations are approximate and ms measures HTTPS response time. Results stay in memory. Turn off in Settings.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Enable",(d,w)->setIsp(true)).show();
+    }
+    private void setIsp(boolean enabled){
+        ispEnabled=enabled;getSharedPreferences("settings",0).edit().putBoolean("isp_enabled",enabled).apply();
+        vpn.isp.reset();
+        if(settingsPageShowing)settings();else showHomePage();
+    }
+    private void renderIsp(boolean force){
+        if(ispBadge==null||!resumed||!ispEnabled||originalDetails==null)return;
+        IspLookup lookup=vpn.isp;lookup.update(this,vpn,true,force);
+        IspLookup.Slot original=lookup.original,exit=lookup.exit;
+        boolean up=vpn.status==VpnController.Status.CONNECTED;
+        String label=original.info==null?lookup.link:original.info.provider;
+        if(!label.contentEquals(ispBadge.getText()))ispBadge.setText(label);
+        String type=original.network==null?"":" · "+original.type;
+        originalDetails.display("Original ISP"+type,original,original.network==null?(up?"Check before connecting":"No direct connection"):"Provider unavailable",false);
+        exitDetails.display("VPN exit ISP",exit,!up?(vpn.status==VpnController.Status.CONNECTING?"Connecting…":"Not connected"):vpn.dnsMode()?"DNS only · Same IP":"Provider unavailable",
+            vpn.vipMode()||vpn.privateOutlineMode()||vpn.privateOpenVpnMode()||vpn.psiphonMode());
+    }
     private void buildUi() {
         ResponsiveHomeLayout root=new ResponsiveHomeLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(8),dp(6),dp(8),dp(8));
         LinearLayout homePage=column();homePage.setBackground(new NetworkBackdrop(this,dark,BG));homePage.addView(root,new LinearLayout.LayoutParams(-1,0,1));homePage.addView(navigationBar("Home",null));applyPageInsets(homePage);
@@ -99,7 +161,18 @@ public final class MainActivity extends Activity {
         android.util.TypedValue vipFeedback=new android.util.TypedValue();getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless,vipFeedback,true);vipBadge.setBackgroundResource(vipFeedback.resourceId);
         vipBadgeIcon=new ImageView(this);vipBadgeIcon.setImageResource(R.drawable.ic_network_vip);vipBadgeIcon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);vipBadge.addView(vipBadgeIcon,new LinearLayout.LayoutParams(dp(24),dp(24)));
         vipBadgeText=text("VIP",13,MUTED,true);vipBadgeText.setPadding(dp(7),0,0,0);vipBadgeText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);vipBadge.addView(vipBadgeText);
-        vipBadge.setOnClickListener(v->navigatePage("VIP",null));header.addView(vipBadge,new LinearLayout.LayoutParams(-2,dp(48)));header.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+        vipBadge.setOnClickListener(v->navigatePage("VIP",null));header.addView(vipBadge,new LinearLayout.LayoutParams(-2,dp(48)));
+        ispEnabled=getSharedPreferences("settings",0).getBoolean("isp_enabled",false);
+        originalDetails=exitDetails=null;
+        ispBadge=text("ISP",12,TEXT,true);ispBadge.setGravity(Gravity.CENTER_VERTICAL);
+        ispBadge.setSingleLine();ispBadge.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        ispBadge.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_isp,0,0,0);
+        ispBadge.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(TEXT));
+        ispBadge.setCompoundDrawablePadding(dp(5));ispBadge.setPadding(0,0,dp(3),0);
+        ispBadge.setFocusable(true);ispBadge.setOnClickListener(v->{if(ispEnabled)renderIsp(true);else enableIsp();});
+        ispBadge.setTooltipText(ispEnabled?"Refresh ISP information":"Enable ISP information");
+        ispBadge.setContentDescription(ispBadge.getTooltipText());
+        header.addView(ispBadge,new LinearLayout.LayoutParams(0,dp(48),1));
         updateNotification=iconButton(R.drawable.ic_update_notification,"App update available");header.addView(updateNotification,new LinearLayout.LayoutParams(dp(48),dp(48)));updateNotification.setOnClickListener(v->{if(availableUpdate!=null)showUpdate(availableUpdate);else checkUpdates(true);});refreshUpdateNotification();
         ImageButton theme=iconButton(dark?R.drawable.ic_material_light_mode:R.drawable.ic_material_dark_mode,dark?"Switch to light theme":"Switch to dark theme");
         header.addView(theme,new LinearLayout.LayoutParams(dp(48),dp(48)));
@@ -199,10 +272,19 @@ public final class MainActivity extends Activity {
         LinearLayout page=column();page.setBackground(new NetworkBackdrop(this,dark,BG));page.addView(header,new LinearLayout.LayoutParams(-1,dp(48)));
         power.compact(true);
         if(!wide){
-            HomeDashboardLayout body=new HomeDashboardLayout(this);body.setPadding(dp(8),0,dp(8),dp(6));page.addView(body,new LinearLayout.LayoutParams(-1,0,1));body.addView(chip,new LinearLayout.LayoutParams(-1,dp(28)));body.addView(stats,new LinearLayout.LayoutParams(-1,dp(68)));LinearLayout.LayoutParams networkSize=new LinearLayout.LayoutParams(-1,dp(56));networkSize.topMargin=dp(5);body.addView(exitLocation,new LinearLayout.LayoutParams(-1,dp(26)));LinearLayout.LayoutParams logSize=new LinearLayout.LayoutParams(-1,0,1);logSize.topMargin=dp(4);body.addView(connectionLogPanel(),logSize);body.addView(power,new LinearLayout.LayoutParams(-1,dp(84)));body.addView(connection,networkSize);body.bind(chip,power,connection,stats,exitLocation);
+            HomeDashboardLayout body=new HomeDashboardLayout(this);body.setPadding(dp(8),0,dp(8),dp(6));page.addView(body,new LinearLayout.LayoutParams(-1,0,1));body.addView(chip,new LinearLayout.LayoutParams(-1,dp(28)));body.addView(stats,new LinearLayout.LayoutParams(-1,dp(68)));LinearLayout.LayoutParams networkSize=new LinearLayout.LayoutParams(-1,dp(56));networkSize.topMargin=dp(5);if(!ispEnabled)body.addView(exitLocation,new LinearLayout.LayoutParams(-1,dp(26)));LinearLayout.LayoutParams logSize=new LinearLayout.LayoutParams(-1,0,1);logSize.topMargin=dp(4);body.addView(connectionLogPanel(),logSize);
+            if(ispEnabled){
+                LinearLayout.LayoutParams infoSize=new LinearLayout.LayoutParams(-1,dp(128));
+                infoSize.topMargin=dp(6);body.addView(ispPanel(),infoSize);
+            }
+            body.addView(power,new LinearLayout.LayoutParams(-1,dp(84)));body.addView(connection,networkSize);body.bind(chip,power,connection,stats,ispEnabled?null:exitLocation);
         }else{
             LinearLayout columns=row();columns.setGravity(Gravity.TOP);page.addView(columns,new LinearLayout.LayoutParams(-1,0,1));LinearLayout controls=column(),details=column();LinearLayout.LayoutParams controlSize=new LinearLayout.LayoutParams(0,-1,.43f);controlSize.setMarginEnd(dp(10));columns.addView(controls,controlSize);columns.addView(details,new LinearLayout.LayoutParams(0,-1,.57f));
-            status.setPadding(dp(8),dp(2),dp(8),dp(2));status.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(24)));controls.addView(chip,new LinearLayout.LayoutParams(-1,dp(24)));for(int i=0;i<stats.getChildCount();i++)if(stats.getChildAt(i) instanceof LinearLayout)stats.getChildAt(i).setPadding(dp(10),dp(5),dp(10),dp(5));download.setTextSize(17);upload.setTextSize(17);controls.addView(stats,new LinearLayout.LayoutParams(-1,dp(54)));connection.setPadding(dp(12),dp(6),dp(12),dp(6));networkLabel.setTextSize(13);LinearLayout.LayoutParams logSize=new LinearLayout.LayoutParams(-1,0,1);logSize.topMargin=dp(6);details.addView(connectionLogPanel(),logSize);details.addView(power,new LinearLayout.LayoutParams(-1,dp(84)));details.addView(connection,new LinearLayout.LayoutParams(-1,dp(48)));
+            status.setPadding(dp(8),dp(2),dp(8),dp(2));status.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(24)));controls.addView(chip,new LinearLayout.LayoutParams(-1,dp(24)));for(int i=0;i<stats.getChildCount();i++)if(stats.getChildAt(i) instanceof LinearLayout)stats.getChildAt(i).setPadding(dp(10),dp(5),dp(10),dp(5));download.setTextSize(17);upload.setTextSize(17);controls.addView(stats,new LinearLayout.LayoutParams(-1,dp(54)));connection.setPadding(dp(12),dp(6),dp(12),dp(6));networkLabel.setTextSize(13);LinearLayout.LayoutParams logSize=new LinearLayout.LayoutParams(-1,0,1);logSize.topMargin=dp(6);if(ispEnabled){
+                controls.addView(connectionLogPanel(),logSize);
+                details.addView(ispPanel(),new LinearLayout.LayoutParams(-1,0,1));
+            }else details.addView(connectionLogPanel(),logSize);
+            details.addView(power,new LinearLayout.LayoutParams(-1,dp(84)));details.addView(connection,new LinearLayout.LayoutParams(-1,dp(48)));
         }
         page.addView(navigationBar("Home",null));applyPageInsets(page);setContentView(page);page.requestApplyInsets();
     }
@@ -248,7 +330,7 @@ public final class MainActivity extends Activity {
         vpn.checkRemote();rememberRecentNetwork(false);refreshConnectionLog();showConnectionError();
         networkSelection.complete(vpn.status==VpnController.Status.IDLE);
         if(vpn.status==VpnController.Status.ERROR)networkSelection.clear();
-        renderVipBadge();checkVipFile();
+        renderVipBadge();checkVipFile();renderIsp(false);
         boolean up=vpn.status==VpnController.Status.CONNECTED, busy=vpn.busy()||provisioning;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         exitLocation.setVisibility(up?View.VISIBLE:View.INVISIBLE);
@@ -715,7 +797,7 @@ public final class MainActivity extends Activity {
         LinearLayout header=row();ImageButton back=iconButton(R.drawable.ic_arrow_back,"Back to Home");back.setOnClickListener(v->navigatePage("Home",null));header.addView(back,new LinearLayout.LayoutParams(dp(44),dp(48)));header.addView(text("Settings",18,TEXT,true),new LinearLayout.LayoutParams(0,-2,1));page.addView(header);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);LinearLayout content=column();content.setPadding(dp(4),dp(8),dp(4),dp(12));scroll.addView(content);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout connection=settingsGroup(content,"Connection");settingsRow(connection,"Connection profile",R.drawable.ic_network_cloud,()->profileMenu());settingsRow(connection,"Endpoint & route",R.drawable.ic_network_dns,()->endpointDialog());
-        LinearLayout tools=settingsGroup(content,"App & tools");settingsRow(tools,"Check for updates",R.drawable.ic_update_notification,()->checkUpdates(true));settingsRow(tools,"Refresh Shadowsocks keys",R.drawable.ic_network_plane,()->outlineMenu(true));settingsRow(tools,"Internet speed test",R.drawable.ic_speed_test,()->speedTest());
+        LinearLayout tools=settingsGroup(content,"App & tools");settingsRow(tools,ispEnabled?"Turn off ISP details":"Show ISP details",R.drawable.ic_isp,()->{if(ispEnabled)setIsp(false);else enableIsp();});settingsRow(tools,"Check for updates",R.drawable.ic_update_notification,()->checkUpdates(true));settingsRow(tools,"Refresh Shadowsocks keys",R.drawable.ic_network_plane,()->outlineMenu(true));settingsRow(tools,"Internet speed test",R.drawable.ic_speed_test,()->speedTest());
         LinearLayout help=settingsGroup(content,"Help");settingsRow(help,"First connection setup",R.drawable.ic_connection_error,()->notice("First connection setup","The first connection finds a working WARP route, creates your device's personal profile, then reconnects and verifies that new profile.\n\nLater connections reuse the encrypted profile and saved endpoint, so they are faster. Timing also depends on your network."));settingsRow(help,"About & privacy",R.drawable.ic_network_lock,()->about());
         page.addView(navigationBar("Settings",null));applyPageInsets(page);setContentView(page);page.requestApplyInsets();
     }

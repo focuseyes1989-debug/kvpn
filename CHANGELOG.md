@@ -1,5 +1,12 @@
 # Changelog
 
+## Android 1.17.10
+
+- Show the original ISP and VPN exit provider side by side above Connect, including ASN, approximate location, IP and HTTPS timing. Private VIP exit addresses stay hidden.
+- Enable ISP details from Home and tap the header provider to refresh. Optional IPinfo lookups use the public IP before connection and the exit IP through the VPN. Turn them off in Settings.
+- Try different UDP 500 hosts and setup profiles earlier during first WARP setup. Allow longer retries on slow networks and show route diagnostics in the connection log.
+- Keep the Connect switch in place as the connection status changes.
+
 ## Android 1.17.7
 
 - Use official Google Material Light Mode, Dark Mode, Speed and Settings icons in the Home header.

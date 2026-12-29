@@ -47,9 +47,9 @@ No background pings or persistent keepalive changes were added.
 These are measurements on one Wi-Fi connection, not guaranteed connection times
 or a test of every fallback, new-device provisioning or profile recovery.
 
-## First install: profile and route rotation (Android 1.15.1 local)
+## First install and route rotation (Android 1.17.10)
 
-A fresh installation may need a different setup identity and port from a phone with an existing personal account. The coordinator tries each of the four public setup identities for a route before changing routes. Port 500 is prioritized; 1701, 4500 and 2408 enter early. A manual endpoint stays fixed while identities rotate.
+Automatic setup rotates the four bundled identities across three different UDP 500 hosts, then tries 1701, 2408 and 4500. After up to eight candidates, another sweep shifts the identity per host and extends the attempt limit from 4 to 8 seconds, subject to remaining time. A manual Android endpoint stays fixed while identities rotate. Android history reports numeric setup diagnostics without keys or IP addresses.
 
 Only a verified WARP setup tunnel can carry registration. Once registration succeeds, the public tunnel stops and the new personal identity receives its own route search, including a different port from the setup route when needed. Public setup profiles are never committed as personal profiles. Existing personal/imported slots take the prior path and are not replaced by first setup.
 

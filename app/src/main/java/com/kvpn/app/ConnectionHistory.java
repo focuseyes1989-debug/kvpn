@@ -60,6 +60,7 @@ final class ConnectionHistory {
  private static String failure(String raw){String text=raw==null?"":raw.toLowerCase(Locale.ROOT);
   if(text.contains("not responding"))return "VPN service not responding";
   if(text.contains("check")&&text.contains("key")&&text.contains("certificate")&&text.contains("allowance"))return "Connection failed · check key, TLS or allowance";
+  if(text.contains("first setup 1/3"))return "First setup 1/3 · no verified WARP route";
   if(text.contains("device registration")||text.contains("device profile")||text.contains("personal profile"))return "Device profile setup failed";
   if(text.contains("certificate")||text.contains("tls")||text.contains("ssl")||text.contains("handshake"))return "TLS or certificate negotiation failed";
   if(text.contains("expired"))return "Access expired · renew or import a valid key";
@@ -74,6 +75,12 @@ final class ConnectionHistory {
   if(text.contains("review")||text.contains("accept")||text.contains("consent"))return "Connection consent required";
   if(text.contains("unavailable"))return "Requested server or profile unavailable";
   return "Connection failed";
+ }
+ synchronized void setupMiss(int slot,int port,int budget,long elapsed){
+  String reason=elapsed>=budget-100?"Timed out":"Not verified";
+  entries.addLast(new Entry(System.currentTimeMillis(),"[RETRY] First setup 1/3 · profile "+(slot+1)+" · UDP "+port+" · "+reason+" ("+elapsed+"/"+budget+" ms)"));
+  while(entries.size()>LIMIT)entries.removeFirst();
+  revision++;
  }
  synchronized long revision(){return revision;}
  synchronized int size(){return entries.size();}

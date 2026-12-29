@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import javax.net.ssl.HttpsURLConnection;
 
 public final class VpnController {
+    final IspLookup isp=new IspLookup();
     final ConnectionHistory history=new ConnectionHistory();
     void observeLog(){String mode=logProtocol(),country="";int port=0;if((mode.equals("WARP")||mode.equals("Auto")&&!autoUsingReality)&&endpoint!=null&&(status==Status.CONNECTED||message!=null&&message.toLowerCase(Locale.ROOT).contains("route"))){var match=java.util.regex.Pattern.compile("^(?:[0-9]{1,3}\\.){3}[0-9]{1,3}:([0-9]{1,5})$").matcher(endpoint);if(match.matches())port=Integer.parseInt(match.group(1));}if(mode.equals("OpenVPN")&&!freeAuto())country=freeCountry();else if(mode.equals("VLESS + REALITY")&&publicVlessMode()||mode.equals("Auto")&&autoUsingReality)country=vlessCountry();else if(mode.equals("Shadowsocks"))country=context.getSharedPreferences("settings",0).getString("outline_country","");history.observe(status.name(),message,mode,new ConnectionHistory.Info(port,usingWarpTransport,autoUsingReality,verification!=null&&verification.toLowerCase(Locale.ROOT).contains("verified"),country));}
     private String logProtocol(){return psiphonMode()?"VIP Psiphon":privateOpenVpnMode()?"VIP OpenVPN UDP":lightwayMode()?"VIP Lightway":vipMode()?"VIP":privateTrojanMode()?"VIP Trojan":privateOutlineMode()?"VIP Outline":autoMode()?"Auto":dnsMode()?"DNS only":torMode()?"Tor":vlessMode()?"VLESS + REALITY":outlineMode()?"Shadowsocks":freeMode()?"OpenVPN":"WARP";}
@@ -126,6 +127,7 @@ public final class VpnController {
     private void connectFirstWarp(android.net.VpnService protector,int token,String original)throws Exception {
         boolean automatic=context.getSharedPreferences("settings",0).getBoolean("auto_endpoint",true);final int[] attempt={0};
         WarpFirstSetupPolicy.Result result=WarpFirstSetupPolicy.connect(ConfigTools.endpoint(original),store.setupSlot(),automatic,autoMode()?WarpFirstSetupPolicy.AUTO_MS:WarpFirstSetupPolicy.SETUP_MS,SystemClock::elapsedRealtime,()->token!=generation.get(),new WarpFirstSetupPolicy.Operations(){
+            public void missed(int slot,int port,int budget,long elapsed){history.setupMiss(slot,port,budget,elapsed);}
             public String setupProfile(int slot)throws Exception{return store.setupProfile(slot);}
             public boolean probe(String profile,String route,int budget,boolean personal,int slot)throws Exception{
                 endpoint=route;message=personal?"First setup · 3/3 · checking personal route "+(++attempt[0]):"First setup · 1/3 · profile "+(slot+1)+" · route "+(++attempt[0]);
@@ -241,7 +243,7 @@ public final class VpnController {
         }
         if(token==generation.get())throw last;
     }
-    private android.net.Network ownedFreeNetwork(){
+    android.net.Network ownedFreeNetwork(){
         android.net.ConnectivityManager cm=(android.net.ConnectivityManager)context.getSystemService(Context.CONNECTIVITY_SERVICE);
         android.net.Network newest=null,active=cm.getActiveNetwork();
         for(android.net.Network n:cm.getAllNetworks()){

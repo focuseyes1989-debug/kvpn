@@ -2,9 +2,9 @@ package com.kvpn.app;
 import org.junit.Test;import static org.junit.Assert.*;import java.io.IOException;import java.util.*;
 public class WarpFirstSetupPolicyTest {
  static final class Ops implements WarpFirstSetupPolicy.Operations {
-  long now;boolean canceled,committed;int registered,stopped;int readySlot=3;String readyRoute="188.114.98.1:1701",personalRoute="188.114.99.1:500",committedProfile,committedRoute;boolean failPersonal,registrationFails,cancelProbe,cancelRegistration;List<String> events=new ArrayList<>();
+  List<Integer> budgets=new ArrayList<>();long now;boolean canceled,committed;int registered,stopped;int readySlot=3;String readyRoute="188.114.98.1:1701",personalRoute="188.114.99.1:500",committedProfile,committedRoute;boolean failPersonal,registrationFails,cancelProbe,cancelRegistration;List<String> events=new ArrayList<>();
   public String setupProfile(int slot){return "PUBLIC-SETUP-"+slot;}
-  public boolean probe(String p,String r,int budget,boolean personal,int slot){events.add((personal?"personal:":"setup:"+slot+":")+r);boolean ok=personal?!failPersonal&&r.equals(personalRoute):slot==readySlot&&r.equals(readyRoute);now+=ok?1:budget;if(cancelProbe)canceled=true;return ok;}
+  public boolean probe(String p,String r,int budget,boolean personal,int slot){budgets.add(budget);events.add((personal?"personal:":"setup:"+slot+":")+r);boolean ok=personal?!failPersonal&&r.equals(personalRoute):slot==readySlot&&r.equals(readyRoute);now+=ok?1:budget;if(cancelProbe)canceled=true;return ok;}
   public String register(int budget)throws Exception{assertTrue(budget>0);registered++;events.add("register");if(cancelRegistration)canceled=true;if(registrationFails)throw new IOException("test network");now+=5;return "PRIVATE-NEW";}
   public void stop(){stopped++;events.add("stop");}
   public void commit(String p,String r){assertEquals("PRIVATE-NEW",p);assertFalse(canceled);committed=true;committedProfile=p;committedRoute=r;}
@@ -22,4 +22,15 @@ public class WarpFirstSetupPolicyTest {
  @Test public void cancellationDuringRegistrationCannotSaveOrProbePersonal()throws Exception{Ops o=new Ops();o.cancelRegistration=true;try{o.run(120000);fail();}catch(InterruptedException expected){}assertEquals(1,o.registered);assertFalse(o.committed);assertFalse(o.events.stream().anyMatch(e->e.startsWith("personal:")));}
  @Test public void alreadyCanceledStopsWithoutNetworkCalls()throws Exception{Ops o=new Ops();o.canceled=true;try{o.run(120000);fail();}catch(InterruptedException expected){}assertEquals(List.of("stop"),o.events);}
  @Test public void failedRegistrationIsBounded()throws Exception{Ops o=new Ops();o.readySlot=0;o.readyRoute="188.114.99.1:500";o.registrationFails=true;try{o.run(120000);fail();}catch(IOException expected){}assertTrue(o.registered>=1&&o.registered<=2);assertFalse(o.committed);}
+
+ @Test public void rotatesHostsAndSlotsBeforeSlowRetry()throws Exception{
+  Ops o=new Ops();o.readySlot=1;o.readyRoute="188.114.99.1:500";o.run(120000);
+  assertEquals(List.of("setup:0:188.114.99.1:500","stop","setup:1:188.114.98.1:500","stop","setup:2:188.114.97.1:500"),o.events.subList(0,5));
+  assertEquals(4000,(int)o.budgets.get(0));assertEquals(8000,(int)o.budgets.get(8));
+  assertTrue(o.committed);
+ }
+ @Test public void setupLogOnlyIncludesNumericDiagnostics(){
+  ConnectionHistory h=new ConnectionHistory();h.setupMiss(2,500,4000,4001);h.setupMiss(0,1701,8000,300);
+  assertTrue(h.text().contains("profile 3 · UDP 500 · Timed out"));assertTrue(h.text().contains("Not verified (300/8000 ms)"));
+ }
 }
